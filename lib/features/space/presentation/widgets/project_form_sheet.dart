@@ -91,8 +91,12 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
             controller: _name,
             autofocus: !_isEditing,
             onChanged: (_) => setState(() {}),
+            // ตรงกับ withLength(max: 120) ของคอลัมน์ name — ถ้าไม่กันตรงนี้
+            // drift จะโยนตอน insert ใน unawaited() แล้วโปรเจกต์หายเงียบ ๆ
+            maxLength: 120,
             decoration: const InputDecoration(
               hintText: 'เช่น รีแบรนด์เว็บไซต์',
+              counterText: '',
             ),
           ),
         ),
@@ -144,7 +148,7 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
             child: Text(
               'วันจบต้องไม่มาก่อนวันเริ่ม',
               style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                color: const Color(0xFFCE4636),
+                color: Theme.of(context).colorScheme.error,
               ),
             ),
           ),

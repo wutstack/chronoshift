@@ -4,7 +4,7 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
-import 'package:chronoshifts/features/space/domain/entities/task.dart';
+import 'package:chronoshifts/features/space/domain/task_grouping.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
@@ -14,38 +14,6 @@ import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart'
 import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
-/// กลุ่มหนึ่งกลุ่มในรายการ — กล่องเข้าคือกลุ่มที่ไม่มีโปรเจกต์
-typedef TaskGroup = ({Project? project, List<Task> tasks});
-
-/// จัดงานเข้ากลุ่มตามกติกาของดีไซน์
-///
-/// - กล่องเข้าปักบนสุด และโผล่เฉพาะตอนมีงานอยู่จริง
-/// - โปรเจกต์ที่ไม่มีงานถูกซ่อนในมุมมอง "ทั้งหมด" ไม่งั้นรายการจะเต็มไปด้วย
-///   หัวข้อว่าง ๆ แต่ถ้ากรองโปรเจกต์นั้นอยู่ต้องเห็น เพราะไม่งั้นจอจะว่างเปล่า
-///   จนผู้ใช้นึกว่าตัวกรองพัง
-List<TaskGroup> groupTasks({
-  required List<Project> projects,
-  required List<Task> tasks,
-  required String? filterId,
-}) {
-  final groups = <TaskGroup>[];
-
-  if (filterId == null) {
-    final inbox = tasks.where((t) => t.projectId == null).toList();
-    if (inbox.isNotEmpty) groups.add((project: null, tasks: inbox));
-  }
-
-  for (final project in projects) {
-    if (filterId != null && filterId != project.id) continue;
-    final list = tasks.where((t) => t.projectId == project.id).toList();
-    if (list.isNotEmpty || filterId == project.id) {
-      groups.add((project: project, tasks: list));
-    }
-  }
-
-  return groups;
-}
 
 /// Lens Space — งานจัดกลุ่มตามโปรเจกต์
 class SpacePage extends StatelessWidget {

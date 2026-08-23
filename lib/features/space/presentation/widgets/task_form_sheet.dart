@@ -56,7 +56,12 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
     text: widget.task?.note ?? '',
   );
 
-  late String? _projectId = widget.task?.projectId ?? widget.defaultProjectId;
+  // ค่าตั้งต้นมีไว้สำหรับงานใหม่เท่านั้น ห้ามใช้ `??` ตรงนี้ — งานเดิมที่อยู่
+  // กล่องเข้ามี projectId เป็น null อยู่แล้ว มันจะตกไปกินตัวกรองแล้วถูกย้าย
+  // เข้าโปรเจกต์ตอนกดบันทึกโดยที่ผู้ใช้ไม่ได้สั่ง
+  late String? _projectId = _isEditing
+      ? widget.task!.projectId
+      : widget.defaultProjectId;
   // งานใหม่ตั้งต้นเป็น "วันนี้ถึงวันนี้" ตามต้นแบบ
   // ผู้ใช้ล้างทิ้งได้ถ้างานนั้นไม่มีกำหนด
   late DateTime? _start = _isEditing ? widget.task!.startDate : today();
@@ -104,7 +109,13 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
             controller: _title,
             autofocus: !_isEditing,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(hintText: 'เช่น ออกแบบหน้าแรก'),
+            // ตรงกับ withLength(max: 200) ของคอลัมน์ title — ถ้าไม่กันตรงนี้
+            // drift จะโยนตอน insert ใน unawaited() แล้วงานหายเงียบ ๆ
+            maxLength: 200,
+            decoration: const InputDecoration(
+              hintText: 'เช่น ออกแบบหน้าแรก',
+              counterText: '',
+            ),
           ),
         ),
         SheetField(
@@ -147,7 +158,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
             child: Text(
               'วันจบต้องไม่มาก่อนวันเริ่ม',
               style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                color: const Color(0xFFCE4636),
+                color: Theme.of(context).colorScheme.error,
               ),
             ),
           ),

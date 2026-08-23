@@ -6,7 +6,6 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
-import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
@@ -92,75 +91,6 @@ void main() {
     await initializeDateFormatting('th');
   });
 
-  group('groupTasks', () {
-    test('กล่องเข้าปักบนสุด และมาก่อนโปรเจกต์เสมอ', () {
-      final groups = groupTasks(
-        projects: [_project()],
-        tasks: [
-          _task(projectId: 'p1'),
-          _task(id: 't2'),
-        ],
-        filterId: null,
-      );
-
-      expect(groups.map((g) => g.project?.id), [null, 'p1']);
-    });
-
-    test('ไม่มีงานในกล่องเข้า กลุ่มกล่องเข้าไม่โผล่', () {
-      final groups = groupTasks(
-        projects: [_project()],
-        tasks: [_task(projectId: 'p1')],
-        filterId: null,
-      );
-
-      expect(groups.single.project?.id, 'p1');
-    });
-
-    test('โปรเจกต์ที่ไม่มีงานถูกซ่อนในมุมมองทั้งหมด', () {
-      final groups = groupTasks(
-        projects: [
-          _project(),
-          _project(id: 'p2', name: 'สุขภาพ'),
-        ],
-        tasks: [_task(projectId: 'p2')],
-        filterId: null,
-      );
-
-      expect(groups.map((g) => g.project?.id), ['p2']);
-    });
-
-    test('กรองโปรเจกต์ที่ไม่มีงาน ยังต้องเห็นกลุ่มเปล่าของมัน', () {
-      final groups = groupTasks(
-        projects: [_project()],
-        tasks: const [],
-        filterId: 'p1',
-      );
-
-      expect(groups.single.project?.id, 'p1');
-      expect(groups.single.tasks, isEmpty);
-    });
-
-    test('กรองอยู่ กล่องเข้าไม่โผล่แม้จะมีงานค้าง', () {
-      final groups = groupTasks(
-        projects: [_project()],
-        tasks: [
-          _task(),
-          _task(id: 't2', projectId: 'p1'),
-        ],
-        filterId: 'p1',
-      );
-
-      expect(groups.map((g) => g.project?.id), ['p1']);
-    });
-
-    test('ยังไม่มีงานเลยทั้งแอป ไม่มีกลุ่มไหนเหลือ', () {
-      expect(
-        groupTasks(projects: [_project()], tasks: const [], filterId: null),
-        isEmpty,
-      );
-    });
-  });
-
   group('TaskFormSheet', () {
     testWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
       var saved = 0;
@@ -215,6 +145,31 @@ void main() {
       await tester.pump();
 
       expect(draft?.projectId, 'p1');
+    });
+
+    testWidgets('แก้งานที่อยู่กล่องเข้า ตัวกรองห้ามลากมันเข้าโปรเจกต์', (
+      tester,
+    ) async {
+      TaskDraft? draft;
+      await pumpInApp(
+        tester,
+        TaskFormSheet(
+          projects: [_project()],
+          // งานเดิมอยู่กล่องเข้า แต่ผู้ใช้กำลังกรองโปรเจกต์ p1 อยู่
+          task: _task(),
+          defaultProjectId: 'p1',
+          onSave: (value) => draft = value,
+        ),
+      );
+
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      await tester.pump();
+
+      expect(
+        draft?.projectId,
+        isNull,
+        reason: 'ค่าตั้งต้นใช้กับงานใหม่เท่านั้น',
+      );
     });
 
     testWidgets('ย้ายงานกลับกล่องเข้าได้', (tester) async {
