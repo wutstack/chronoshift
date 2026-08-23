@@ -17,3 +17,75 @@
 **ดีไซน์อ้างอิง:** `space.jsx` → `sortTasks` · `data.jsx` → `dateStatus` `fmtRange` `STATUS` `diffDays` · `ui.jsx` → `StatusChip`
 
 **เสร็จเมื่อ:** `flutter analyze` สะอาด · `flutter test` ผ่านทั้งหมด · coverage ยัง ≥ 80%
+
+---
+
+## หมายเหตุสำหรับผู้ทำ (เขียนหลัง ticket 05 เสร็จ)
+
+### เครื่องมือ — ต้องอ่านก่อนรันคำสั่งแรก
+
+โปรเจกต์นี้ใช้ **fvm** `flutter` กับ `dart` ที่อยู่ใน PATH เป็นคนละเวอร์ชัน (dart 3.9.0) ใช้ไม่ได้
+ต้องเรียกเต็ม ๆ เท่านั้น:
+
+```
+C:\Users\wutgii\fvm\versions\3.44.0\bin\flutter.bat analyze
+C:\Users\wutgii\fvm\versions\3.44.0\bin\flutter.bat test --coverage
+C:\Users\wutgii\fvm\versions\3.44.0\bin\dart.bat format lib test
+C:\Users\wutgii\fvm\versions\3.44.0\bin\dart.bat run tool/check_coverage.dart
+```
+
+### กับดักในไฟล์ดีไซน์ที่ ticket นี้สั่งห้ามลอก
+
+`data.jsx` มี `const TODAY = toISO(startOfToday())` เป็น **ตัวแปรระดับโมดูล** — ลอกมาแล้วแอปที่ถูก
+เปิดค้างข้ามคืนจะยังคิดว่าเมื่อวานคือวันนี้ ชิปทุกใบจะบอกสถานะผิดหมด
+
+ใช้ `today()` ใน `lib/core/utils/thai_date_format.dart` ที่อ่านนาฬิกาใหม่ทุกครั้งแทน และกติกาใน
+ชั้น domain ต้อง **รับ "วันนี้" เป็นพารามิเตอร์** ไม่ใช่ไปเรียก `today()` เอง (ไม่งั้นเทสต์จะเขียน
+edge case รอบเที่ยงคืนไม่ได้)
+
+### ของที่มีอยู่แล้ว อย่าเขียนใหม่
+
+- **ข้อความของชิป** `thaiRange(start, end)` ทำ `"9–14 มิ.ย."` / `"30 พ.ค. – 4 มิ.ย."` ได้แล้วและมี
+  เทสต์ครอบ — มันคืน `null` เมื่อไม่มีวันที่ทั้งสองฝั่ง ตรงนั้นคือจุดที่ต้องแสดงคำว่า "ไม่มีวันที่"
+- **ที่ทางของชิปในการ์ด** `task_card.dart` มีคอมเมนต์ `ticket 06 จะเติมชิปช่วงวันที่ด้านขวา` คาไว้
+  ตรงจุดที่ต้องเสียบ และ `task.done` มีให้ใช้แล้วสำหรับสถานะ "หรี่"
+- **ที่ทางของกติกาลำดับ** `lib/features/space/domain/task_grouping.dart` มี `groupTasks` กับ
+  extension `TaskGroupX` (`done` / `undone` / `key`) อยู่แล้ว `sortTasks` ควรไปนั่งข้างกันในไฟล์นี้
+- **การเข้าถึงกลุ่ม** `space_page.dart` เรียก `group.undone` / `group.done` อยู่แล้ว ถ้าเรียงลำดับใน
+  extension ทั้งจอจะได้ลำดับใหม่โดยไม่ต้องแก้ `_Group`
+
+### ลำดับงานห้ามไปทำใน SQL
+
+`TaskRepositoryImpl.watchAll()` เรียงตาม `createdAt` ไว้เฉย ๆ **อย่าย้ายกติกาลำดับไปเป็น `ORDER BY`**
+AGENTS.md กำหนดว่ากติกาโดเมนอยู่ในชั้น domain เป็น Dart ล้วน และ ticket นี้ก็เขียนไว้ตรง ๆ ว่า
+"กติกาลำดับงานใน domain"
+
+### หนี้ที่รอ ticket นี้มารับ
+
+ปุ่มลบใน `lib/core/widgets/app_sheet.dart` (ราวบรรทัด 181–187) ใช้สี hardcode สามค่า
+`#FBE9E6` / `#EFC9C2` / `#CE4636` ซึ่ง **คือชุด `STATUS.overdue` ใน `data.jsx` เป๊ะ ๆ** ที่ ticket นี้
+ต้องยกเป็น token อยู่แล้ว
+
+ยกทั้งชุดไปไว้ที่ `core/theme` ทีเดียวแล้วให้ปุ่มลบมาใช้ด้วย ไม่งั้นจะมีสองชุดที่เป็นสีเดียวกัน
+รีวิวรอบก่อนเลื่อนข้อนี้มาให้ ticket 06 โดยเฉพาะ
+
+### ธรรมเนียมของโค้ดในโปรเจกต์นี้
+
+- **คอมเมนต์และชื่อเทสต์เป็นภาษาไทยทั้งโปรเจกต์** — คอมเมนต์ควรบอก *ทำไม* ไม่ใช่ *ทำอะไร*
+- `very_good_analysis` เข้มมาก และ **ตัวอักษรไทยนับเป็นตัวอักษรเต็ม** บรรทัดคอมเมนต์ไทยเกิน
+  80 ตัวอักษรง่ายมาก
+- รัน `dart format lib test` ก่อนจบเสมอ ไม่งั้น CI ไม่ผ่าน
+- ห้ามเพิ่ม dependency ใหม่โดยไม่ถามก่อน
+- ห้าม hardcode สีหรือขนาดตัวอักษรในวิดเจ็ต — เพิ่ม token ใน `core/theme` แล้วอ้างผ่าน
+  `context.tokens` (ดูตัวอย่าง `controlBorder` กับ `inkOnAccent` ที่เพิ่มใน ticket 05)
+
+### เรื่องที่ ticket นี้ขอแต่ทำง่ายจะพลาด
+
+- **"รีเฟรชเมื่อแอปกลับมา foreground"** — `SpacePage` เป็น `StatefulWidget` อยู่แล้วตั้งแต่ ticket 05
+  เติม `WidgetsBindingObserver` ได้เลย เทสต์ได้ด้วย `tester.binding.handleAppLifecycleStateChanged`
+- **Semantics ของชิปต้องอ่านสถานะออกมาด้วย** (เช่น "9–14 มิ.ย. เลยกำหนด") ไม่ใช่สื่อด้วยสีอย่างเดียว
+  ดูตัวอย่างที่ `_DoneBox` ใน `task_card.dart` ที่ประกาศ `checked` พร้อมป้ายไทย
+
+### ตอนจบ
+
+รัน `/code-review` โดยตั้งจุดตรึงที่ `9ba1e9f` (commit ปิด ticket 05) แล้วแก้ตามผลก่อน commit
