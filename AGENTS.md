@@ -7,7 +7,7 @@
 1. `docs/spec-v1.md` — spec ของ v1 เป็นเอกสารหลัก **แทนที่** `spec/CONTEXT.md` ที่เป็นเอกสารส่งมอบจากดีไซน์
 2. `CONTEXT.md` — glossary ใช้คำตามนี้ทั้งในโค้ดและบนจอ
 3. `docs/adr/` — ทำไม v1 ถึงไม่มี auth, ไม่มี Supabase, ไม่มีการแจ้งเตือน
-4. `.scratch/chronoshift-v1/issues/` — ticket ทั้ง 14 ใบ ทำตามลำดับ blocked-by
+4. `docs/tickets/` — ticket ทั้ง 14 ใบ ทำตามลำดับ blocked-by
 5. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget
 
 ## กติกาที่ห้ามแหก
