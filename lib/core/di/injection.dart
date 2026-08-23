@@ -3,6 +3,8 @@ import 'package:chronoshifts/core/router/app_router.dart';
 import 'package:chronoshifts/features/space/data/repositories/project_repository_impl.dart';
 import 'package:chronoshifts/features/space/domain/repositories/project_repository.dart';
 import 'package:chronoshifts/features/space/domain/usecases/project_usecases.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,10 +18,15 @@ final GetIt getIt = GetIt.instance;
 /// - cubit ระดับ shell ที่ต้องอยู่ข้าม Lens (ธีม, ตัวกรองโปรเจกต์ของ Space)
 ///   → `registerLazySingleton` เพราะ Time ต้องสั่งให้ Space กรองโปรเจกต์ได้
 ///   ตอนผู้ใช้แตะชื่อโปรเจกต์บนไทม์ไลน์ ถ้าเป็น factory จะคนละตัวกัน
-void configureDependencies() {
+///
+/// [database] มีไว้ให้เทสต์ใส่ฐานข้อมูลในหน่วยความจำแทนไฟล์จริง
+void configureDependencies({AppDatabase? database}) {
   getIt
     ..registerLazySingleton<GoRouter>(createAppRouter)
-    ..registerLazySingleton<AppDatabase>(AppDatabase.new)
+    ..registerLazySingleton<AppDatabase>(
+      () => database ?? AppDatabase(),
+      dispose: (db) => db.close(),
+    )
     ..registerLazySingleton<ProjectRepository>(
       () => ProjectRepositoryImpl(getIt<AppDatabase>()),
     )
@@ -34,5 +41,16 @@ void configureDependencies() {
     )
     ..registerLazySingleton<DeleteProject>(
       () => DeleteProject(getIt<ProjectRepository>()),
-    );
+    )
+    // โปรเจกต์เป็นข้อมูลที่ทุก Lens ใช้ร่วมกัน (ไทม์ไลน์ใน ticket 07 ก็ต้องใช้)
+    // จึงเป็น singleton ระดับ shell ไม่ใช่ factory ของหน้า Space
+    ..registerLazySingleton<ProjectsCubit>(
+      () => ProjectsCubit(
+        watchProjects: getIt<WatchProjects>(),
+        createProject: getIt<CreateProject>(),
+        updateProject: getIt<UpdateProject>(),
+        deleteProject: getIt<DeleteProject>(),
+      ),
+    )
+    ..registerLazySingleton<ProjectFilterCubit>(ProjectFilterCubit.new);
 }

@@ -1,4 +1,5 @@
 import 'package:chronoshifts/app.dart';
+import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
@@ -9,6 +10,7 @@ import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -37,7 +39,8 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    configureDependencies();
+    // ฐานข้อมูลในหน่วยความจำ ไม่ต้องพึ่ง path_provider ที่ไม่มีใน widget test
+    configureDependencies(database: AppDatabase(NativeDatabase.memory()));
   });
 
   group('การเปิดแอป', () {
@@ -114,7 +117,11 @@ void main() {
 
     testWidgets('ปุ่ม + เปลี่ยนสีตาม Lens', (tester) async {
       await pumpToSpace(tester);
-      final add = find.byIcon(Icons.add_rounded);
+      // ในหน้า Space มีปุ่มบวกสองอัน (แถบล่างกับ "+ โปรเจกต์") จึงต้องเจาะจง
+      final add = find.descendant(
+        of: find.byType(LensNavBar),
+        matching: find.byIcon(Icons.add_rounded),
+      );
 
       expect(decorationColorOf(tester, add), spaceAccent.hex);
 
@@ -138,7 +145,12 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(LensNavBar),
+            matching: find.byIcon(Icons.add_rounded),
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text(lens.title), findsOneWidget);

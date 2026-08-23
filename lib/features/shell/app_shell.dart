@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -95,8 +97,53 @@ class _Header extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 11),
+          if (lens == Lens.space) ...[
+            const _AddProjectChip(),
+            const SizedBox(width: 8),
+          ],
           _LensBadge(lens: lens),
         ],
+      ),
+    );
+  }
+}
+
+/// ปุ่มสร้างโปรเจกต์ โผล่เฉพาะตอนอยู่ Lens Space ตามดีไซน์
+class _AddProjectChip extends StatelessWidget {
+  const _AddProjectChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: () => openProjectSheet(context),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
+          decoration: BoxDecoration(
+            color: t.surfaceOf(spaceAccent),
+            borderRadius: BorderRadius.circular(radiusChip),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.add_rounded,
+                size: 14,
+                color: t.inkOf(spaceAccent),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'โปรเจกต์',
+                style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                  color: t.inkOf(spaceAccent),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
