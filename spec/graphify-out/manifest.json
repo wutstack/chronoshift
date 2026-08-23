@@ -1,0 +1,104 @@
+{
+  "project/adaptive/browser-window.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "012473bf2dadc37459f85def9606449c",
+    "semantic_hash": ""
+  },
+  "project/adaptive/design-canvas.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "b512d2fa8e17140d08170e8a2f903dc3",
+    "semantic_hash": ""
+  },
+  "project/adaptive/frames.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "226338bd96e167d0386bf10cb0f1ee59",
+    "semantic_hash": ""
+  },
+  "project/adaptive/views.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "28e643639b742041e3d51397ca00815d",
+    "semantic_hash": ""
+  },
+  "project/app/app.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "ba3db73a6be4d9cfbfc4c39da06c06ca",
+    "semantic_hash": ""
+  },
+  "project/app/data.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "f6a70a292d390fad496de03845d55b88",
+    "semantic_hash": ""
+  },
+  "project/app/settings.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "fe80290d07ccad300d36ad2b3a2ca36b",
+    "semantic_hash": ""
+  },
+  "project/app/sheet.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "f449b373fda9e3764783a88e8a7fd84c",
+    "semantic_hash": ""
+  },
+  "project/app/space.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "1229c267de448c3ea1b64a0b9f76f82d",
+    "semantic_hash": ""
+  },
+  "project/app/sub.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "b0d4c7d38c249b36c21b2c15e191b262",
+    "semantic_hash": ""
+  },
+  "project/app/time.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "5db833e6224c2de51fddc1d931fc8ed9",
+    "semantic_hash": ""
+  },
+  "project/app/ui.jsx": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "e1558ec6d222a54910bff4ce6efc1367",
+    "semantic_hash": ""
+  },
+  "CONTEXT.md": {
+    "mtime": 1787129120.6077085,
+    "seen": 1787239455.7146535,
+    "ast_hash": "60dc6210c12f53915339db7362ed4196",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "f042b93ba3534aaff0efddcf2a513d5f",
+    "semantic_hash": ""
+  },
+  "chats/chat1.md": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "8ba67e99ac8d959ddebadcd49bc30358",
+    "semantic_hash": ""
+  },
+  "project/ChronoShift Adaptive.html": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "89fd286eae261f6983eab09e93185c13",
+    "semantic_hash": ""
+  },
+  "project/Space Time.html": {
+    "mtime": 1781699413.0,
+    "seen": 1787239455.7146535,
+    "ast_hash": "8b9feb510ba37c5d9cf52288c9381c4e",
+    "semantic_hash": ""
+  }
+}
