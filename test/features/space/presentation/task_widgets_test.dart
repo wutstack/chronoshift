@@ -3,23 +3,29 @@ import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/date_status_chip.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
-import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
-import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
+/// "วันนี้" ที่ตรึงไว้ให้เทสต์การ์ด — ไม่อ่านนาฬิกาจริง เทสต์จะได้ไม่เปลี่ยนผล
+/// ตามวันที่รัน
+final _fixedToday = DateTime(2026, 8, 24);
 
 Project _project({String id = 'p1', String name = 'รีแบรนด์เว็บไซต์'}) {
   final now = DateTime.utc(2026, 8, 23);
@@ -277,6 +283,7 @@ void main() {
         tester,
         TaskCard(
           task: _task(note: 'รอไฟล์โลโก้'),
+          today: _fixedToday,
           onTap: () {},
           onToggleDone: () {},
         ),
@@ -285,9 +292,58 @@ void main() {
 
       await pumpInApp(
         tester,
-        TaskCard(task: _task(), onTap: () {}, onToggleDone: () {}),
+        TaskCard(
+          task: _task(),
+          today: _fixedToday,
+          onTap: () {},
+          onToggleDone: () {},
+        ),
       );
       expect(find.text('หมายเหตุ'), findsNothing);
+    });
+
+    testWidgets('งานที่เสร็จแล้ว ชิปทิ้งสีสถานะไปใช้สีเทา', (tester) async {
+      final overdue = _task(title: 'เลยกำหนด').copyWith(
+        startDate: _fixedToday.subtract(const Duration(days: 3)),
+        endDate: _fixedToday.subtract(const Duration(days: 1)),
+      );
+
+      Color chipColor(WidgetTester tester) => tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(DateStatusChip),
+              matching: find.byType(Text),
+            ),
+          )
+          .style!
+          .color!;
+
+      await pumpInApp(
+        tester,
+        TaskCard(
+          task: overdue,
+          today: _fixedToday,
+          onTap: () {},
+          onToggleDone: () {},
+        ),
+      );
+      final live = chipColor(tester);
+
+      await pumpInApp(
+        tester,
+        TaskCard(
+          task: overdue.copyWith(done: true),
+          today: _fixedToday,
+          onTap: () {},
+          onToggleDone: () {},
+        ),
+      );
+
+      // งานที่ปิดไปแล้วแต่เลยกำหนด ห้ามยังโชว์ชิปแดง ไม่งั้นผู้ใช้กวาดตาแล้ว
+      // เห็นของค้างที่ไม่มีอยู่จริง
+      expect(chipColor(tester), isNot(live));
+      final tokens = buildLightTheme().extension<AppTokens>()!;
+      expect(chipColor(tester), tokens.ink3);
     });
 
     testWidgets('รายละเอียดยาวถูกตัดท้ายบรรทัดเดียว', (tester) async {
@@ -295,6 +351,7 @@ void main() {
         tester,
         TaskCard(
           task: _task(detail: 'ทำ hero section กับเมนูนำทางตาม style guide'),
+          today: _fixedToday,
           onTap: () {},
           onToggleDone: () {},
         ),
@@ -313,7 +370,12 @@ void main() {
       var toggled = 0;
       await pumpInApp(
         tester,
-        TaskCard(task: _task(), onTap: () {}, onToggleDone: () => toggled++),
+        TaskCard(
+          task: _task(),
+          today: _fixedToday,
+          onTap: () {},
+          onToggleDone: () => toggled++,
+        ),
       );
 
       expect(find.bySemanticsLabel('ยังไม่เสร็จ'), findsOneWidget);
@@ -326,6 +388,7 @@ void main() {
         tester,
         TaskCard(
           task: _task().copyWith(done: true),
+          today: _fixedToday,
           onTap: () {},
           onToggleDone: () {},
         ),
@@ -339,6 +402,7 @@ void main() {
         tester,
         TaskCard(
           task: _task(),
+          today: _fixedToday,
           onTap: () => opened++,
           onToggleDone: () {},
         ),
@@ -353,6 +417,7 @@ void main() {
         tester,
         TaskCard(
           task: _task(title: 'ร่างโครงเว็บใหม่').copyWith(done: true),
+          today: _fixedToday,
           onTap: () {},
           onToggleDone: () {},
         ),
@@ -371,6 +436,7 @@ void main() {
         tester,
         TaskCard(
           task: _task(startDate: start, endDate: end),
+          today: _fixedToday,
           onTap: () {},
           onToggleDone: () {},
         ),
@@ -386,7 +452,12 @@ void main() {
     ) async {
       await pumpInApp(
         tester,
-        TaskCard(task: _task(), onTap: () {}, onToggleDone: () {}),
+        TaskCard(
+          task: _task(),
+          today: _fixedToday,
+          onTap: () {},
+          onToggleDone: () {},
+        ),
       );
 
       expect(find.text('ไม่มีวันที่'), findsOneWidget);
@@ -400,6 +471,7 @@ void main() {
         tester,
         TaskCard(
           task: _task(startDate: current, endDate: current),
+          today: _fixedToday,
           onTap: () {},
           onToggleDone: () {},
         ),
@@ -414,6 +486,7 @@ void main() {
         tester,
         TaskCard(
           task: _task(startDate: futureStart, endDate: futureEnd),
+          today: _fixedToday,
           onTap: () {},
           onToggleDone: () {},
         ),
@@ -455,7 +528,9 @@ void main() {
         detail: '',
         note: '',
       );
-      await tester.pump();
+      // stream ของ drift ส่งค่าถึง cubit ข้าม microtask ต้องรอให้จบก่อน
+      // ไม่งั้นการ์ดยังไม่ถูกวาด เทสต์จะไปตกที่ finder แทนที่จะทดสอบ foreground
+      await tester.pumpAndSettle();
 
       final range = thaiRange(current, current)!;
       expect(find.bySemanticsLabel('$range กำลังทำ'), findsOneWidget);

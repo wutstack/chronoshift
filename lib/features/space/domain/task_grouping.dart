@@ -22,6 +22,7 @@ List<Task> sortTasks(Iterable<Task> tasks) {
     ..sort((a, b) {
       if (a.done != b.done) return a.done ? 1 : -1;
 
+      // ข้างที่ขาดใช้ค่าอีกฝั่งแทน กติกาเดียวกับ dateStatus()
       final aStart = a.startDate ?? a.endDate;
       final bStart = b.startDate ?? b.endDate;
       if (aStart == null && bStart != null) return 1;

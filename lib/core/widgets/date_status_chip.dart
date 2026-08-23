@@ -1,15 +1,17 @@
 import 'package:chronoshifts/core/domain/date_status.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
-import 'package:chronoshifts/core/utils/app_strings.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:flutter/material.dart';
 
-/// ชิปช่วงวันที่ที่ใช้ร่วมกันทุกส่วนของแอป
+/// ชิปช่วงวันที่ — ข้อความคือช่วงวันที่ ส่วนสีคือสถานะ
+///
+/// ไทม์ไลน์ (ticket 07) กับมุมมองวัน (ticket 08) จะใช้ตัวเดียวกันนี้
 class DateStatusChip extends StatelessWidget {
   const DateStatusChip({
     required this.start,
     required this.end,
     required this.today,
+    this.dim = false,
     super.key,
   });
 
@@ -17,13 +19,20 @@ class DateStatusChip extends StatelessWidget {
   final DateTime? end;
   final DateTime today;
 
+  /// งานที่เสร็จแล้วทิ้งสีสถานะไปใช้สีเทาแทน
+  ///
+  /// ไม่ใช่แค่เรื่องความสวย — งานที่ปิดไปแล้วแต่เลยกำหนดยังโชว์ชิปแดงอยู่
+  /// จะทำให้ผู้ใช้กวาดตาแล้วเห็นของค้างที่ไม่มีอยู่จริง
+  final bool dim;
+
   @override
   Widget build(BuildContext context) {
     final status = dateStatus(start, end, today: today);
     final range = thaiRange(start, end);
-    final statusLabel = AppStrings.dateStatus(status);
-    final text = range ?? statusLabel;
-    final semanticLabel = range == null ? statusLabel : '$range $statusLabel';
+    final text = range ?? status.label;
+    final semanticLabel = range == null
+        ? status.label
+        : '$range ${status.label}';
     final t = context.tokens;
     final colors = t.statusChipColors(status);
 
@@ -31,16 +40,16 @@ class DateStatusChip extends StatelessWidget {
       container: true,
       label: semanticLabel,
       child: Container(
-        padding: t.statusChipPadding,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: BorderRadius.circular(t.statusChipRadius),
+          color: dim ? t.inset : colors.background,
+          borderRadius: BorderRadius.circular(radiusStatusChip),
         ),
         child: ExcludeSemantics(
           child: Text(
             text,
             style: Theme.of(context).textTheme.labelSmall!.copyWith(
-              color: colors.foreground,
+              color: dim ? t.ink3 : colors.foreground,
             ),
           ),
         ),

@@ -11,14 +11,17 @@ class TaskCard extends StatelessWidget {
     required this.task,
     required this.onTap,
     required this.onToggleDone,
-    this.todayOverride,
+    required this.today,
     super.key,
   });
 
   final Task task;
   final VoidCallback onTap;
   final VoidCallback onToggleDone;
-  final DateTime? todayOverride;
+
+  /// "วันนี้" ที่หน้าจออ่านมาให้ — การ์ดห้ามอ่านนาฬิกาเอง ไม่งั้นการ์ดแต่ละใบ
+  /// จะคิดคนละเวลาตอนแอปถูกเปิดค้างคร่อมเที่ยงคืน
+  final DateTime today;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +75,8 @@ class TaskCard extends StatelessWidget {
           DateStatusChip(
             start: task.startDate,
             end: task.endDate,
-            today: todayOverride ?? today(),
+            today: today,
+            dim: task.done,
           ),
         ],
       ),

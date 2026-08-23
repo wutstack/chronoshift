@@ -8,6 +8,7 @@ const radiusButton = 14.0;
 const radiusChip = 999.0;
 const radiusSheet = 30.0;
 const radiusInput = 13.0;
+const radiusStatusChip = 8.0;
 
 /// สีพื้นผิวและตัวอักษรที่ Material ColorScheme ไม่มีที่ให้เก็บ
 ///
@@ -96,6 +97,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get controlBorder =>
       dark ? const Color(0xFF4A463E) : const Color(0xFFD6D3CA);
 
+  // สีสถานะจาก STATUS ในต้นแบบ — ธีมมืดใช้สีหลักผสมโปร่งใสตามหลักเดียวกับ
+  // surfaceOf() เพราะเฉด soft ของธีมสว่างถูกออกแบบมาให้วางบนพื้นขาว
+  static const _overdue = Color(0xFFCE4636);
+  static const _future = Color(0xFFDDA63C);
+
   /// สีพื้นชิปสถานะที่ยังอยู่ในช่วงทำงาน
   Color get statusActiveBg =>
       dark ? timeAccent.hex.withValues(alpha: 0.14) : const Color(0xFFE9EFFC);
@@ -104,26 +110,22 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get statusActiveFg => dark ? timeAccent.hex : const Color(0xFF2F57BC);
 
   /// สีพื้นชิปสถานะเลยกำหนด
-  Color get statusOverdueBg => dark
-      ? const Color(0xFFCE4636).withValues(alpha: 0.14)
-      : const Color(0xFFFBE9E6);
+  Color get statusOverdueBg =>
+      dark ? _overdue.withValues(alpha: 0.14) : const Color(0xFFFBE9E6);
 
   /// สีเส้นขอบชิปและปุ่มลบของสถานะเลยกำหนด
-  Color get statusOverdueBorder => dark
-      ? const Color(0xFFCE4636).withValues(alpha: 0.35)
-      : const Color(0xFFEFC9C2);
+  Color get statusOverdueBorder =>
+      dark ? _overdue.withValues(alpha: 0.35) : const Color(0xFFEFC9C2);
 
   /// สีตัวอักษรชิปและปุ่มลบของสถานะเลยกำหนด
-  Color get statusOverdueFg => const Color(0xFFCE4636);
+  Color get statusOverdueFg => _overdue;
 
   /// สีพื้นชิปสถานะอนาคต
-  Color get statusFutureBg => dark
-      ? const Color(0xFFDDA63C).withValues(alpha: 0.14)
-      : const Color(0xFFF7EFD8);
+  Color get statusFutureBg =>
+      dark ? _future.withValues(alpha: 0.14) : const Color(0xFFF7EFD8);
 
   /// สีตัวอักษรชิปสถานะอนาคต
-  Color get statusFutureFg =>
-      dark ? const Color(0xFFDDA63C) : const Color(0xFFA9791C);
+  Color get statusFutureFg => dark ? _future : const Color(0xFFA9791C);
 
   /// สีพื้นชิปที่ไม่มีวันที่
   Color get statusNoneBg =>
@@ -131,13 +133,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   /// สีตัวอักษรชิปที่ไม่มีวันที่
   Color get statusNoneFg => dark ? ink2 : const Color(0xFF8A8780);
-
-  /// ระยะขอบด้านในของชิปสถานะ
-  EdgeInsets get statusChipPadding =>
-      const EdgeInsets.symmetric(horizontal: 9, vertical: 5);
-
-  /// มุมโค้งของชิปสถานะ
-  double get statusChipRadius => 8;
 
   /// คู่สีของชิปสถานะตามธีมปัจจุบัน
   ({Color background, Color foreground}) statusChipColors(DateStatus status) =>

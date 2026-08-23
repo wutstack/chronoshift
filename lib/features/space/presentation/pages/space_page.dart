@@ -152,7 +152,7 @@ class _Group extends StatelessWidget {
 
   Widget _card(BuildContext context, Task task) => TaskCard(
     task: task,
-    todayOverride: today,
+    today: today,
     onTap: () => openTaskSheet(context, task: task),
     onToggleDone: () => context.read<TasksCubit>().toggleDone(task),
   );
