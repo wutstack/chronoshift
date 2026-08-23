@@ -1,5 +1,9 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
 
+/// คำบรรยายของไทม์ไลน์ — TimeView.gantt ใช้ตัวเดียวกันนี้ เพราะไทม์ไลน์คือ
+/// มุมมองตั้งต้นของ Lens Time ปล่อยให้เป็นสองสตริงแล้วมันจะเพี้ยนออกจากกัน
+const timelineSubtitle = 'ภาพรวมทั้งโครงการ';
+
 /// มุมมองหนึ่งของชุดข้อมูลเดียวกัน สลับได้จากแถบล่าง
 ///
 /// ลำดับของค่าในนี้คือลำดับของสาขาใน `StatefulShellRoute` และลำดับปุ่ม
@@ -16,7 +20,7 @@ enum Lens {
     path: '/time',
     label: 'Time',
     title: 'ตารางเวลา',
-    subtitle: 'ภาพรวมทั้งโครงการ',
+    subtitle: timelineSubtitle,
     accent: timeAccent,
   ),
   sub(

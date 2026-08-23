@@ -9,6 +9,7 @@ import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -87,7 +88,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(Lens.time.title), findsOneWidget);
-      expect(find.text(Lens.time.subtitle), findsOneWidget);
+      // คำบรรยายของ Time มาจากมุมมองย่อยที่เปิดอยู่ ไม่ใช่ค่าคงที่ของ Lens
+      expect(find.text(TimeView.gantt.subtitle), findsOneWidget);
       expect(find.text(Lens.space.title), findsNothing);
 
       await tester.tap(find.text(Lens.sub.label));

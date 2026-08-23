@@ -19,6 +19,9 @@ String thaiDay(DateTime date) => DateFormat('d MMM', _thai).format(date);
 /// วันที่เต็มพร้อมปี พ.ศ. เช่น `9 มิ.ย. 2569`
 String thaiFullDate(DateTime date) => '${thaiDay(date)} ${buddhistYear(date)}';
 
+/// ชื่อเดือนแบบสั้น เช่น `มิ.ย.` ใช้กำกับหัวตารางไทม์ไลน์
+String thaiMonth(DateTime date) => DateFormat('MMM', _thai).format(date);
+
 /// ชื่อวันเต็ม เช่น `วันอังคาร`
 String thaiWeekday(DateTime date) => DateFormat('EEEE', _thai).format(date);
 
@@ -43,11 +46,15 @@ String? thaiRange(DateTime? start, DateTime? end) {
   return '${thaiDay(start)} – ${thaiDay(end)}';
 }
 
+/// ตัดเวลาออกจาก [DateTime] เหลือแต่วันในปฏิทิน
+///
+/// กติกาเรื่องวันแทบทุกข้อในแอปต้องเทียบกันที่ระดับวัน ไม่ใช่ระดับวินาที
+/// จึงต้องผ่านตัวนี้ก่อนเสมอ ไม่ใช่ต่างคนต่างตัดเอง
+DateTime dateOnly(DateTime value) =>
+    DateTime(value.year, value.month, value.day);
+
 /// วันปัจจุบันแบบตัดเวลาออก
 ///
 /// อ่านใหม่ทุกครั้งที่ต้องใช้ ห้ามเก็บผลลัพธ์ไว้ในตัวแปรระดับโมดูล — แอปถูกเปิด
 /// ค้างข้ามคืนได้ ถ้า cache ไว้ สถานะ "วันนี้" จะค้างอยู่ที่เมื่อวาน
-DateTime today() {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day);
-}
+DateTime today() => dateOnly(DateTime.now());

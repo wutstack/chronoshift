@@ -5,7 +5,9 @@ import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 /// กรอบของแอป: หัวจอ + เนื้อของ Lens ปัจจุบัน + แถบล่าง
@@ -83,7 +85,11 @@ class _Header extends StatelessWidget {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  lens.subtitle,
+                  // Time มีสองมุมมองย่อย คำบรรยายจึงเปลี่ยนตามที่เปิดอยู่
+                  // ไม่ใช่ค่าคงที่ของ Lens เหมือนอีกสองตัว
+                  lens == Lens.time
+                      ? context.watch<TimeViewCubit>().state.subtitle
+                      : lens.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.bodySmall!.copyWith(color: t.ink2),

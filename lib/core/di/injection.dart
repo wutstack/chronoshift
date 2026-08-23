@@ -9,6 +9,7 @@ import 'package:chronoshifts/features/space/domain/usecases/task_usecases.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
@@ -83,5 +84,6 @@ void configureDependencies({AppDatabase? database}) {
         toggleTaskDone: getIt<ToggleTaskDone>(),
       ),
     )
-    ..registerLazySingleton<ProjectFilterCubit>(ProjectFilterCubit.new);
+    ..registerLazySingleton<ProjectFilterCubit>(ProjectFilterCubit.new)
+    ..registerLazySingleton<TimeViewCubit>(TimeViewCubit.new);
 }

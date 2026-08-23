@@ -1,3 +1,5 @@
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
+
 /// สถานะของช่วงวันที่เมื่อเทียบกับวันนี้
 enum DateStatus {
   active('กำลังทำ'),
@@ -24,12 +26,9 @@ DateStatus dateStatus(
 
   final effectiveStart = start ?? end!;
   final effectiveEnd = end ?? start!;
-  final current = _dateOnly(today);
+  final current = dateOnly(today);
 
-  if (_dateOnly(effectiveEnd).isBefore(current)) return DateStatus.overdue;
-  if (_dateOnly(effectiveStart).isAfter(current)) return DateStatus.future;
+  if (dateOnly(effectiveEnd).isBefore(current)) return DateStatus.overdue;
+  if (dateOnly(effectiveStart).isAfter(current)) return DateStatus.future;
   return DateStatus.active;
 }
-
-DateTime _dateOnly(DateTime value) =>
-    DateTime(value.year, value.month, value.day);
