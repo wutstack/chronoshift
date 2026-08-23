@@ -360,6 +360,35 @@ void main() {
       expect(find.text('ไม่มีวันที่'), findsOneWidget);
       expect(find.bySemanticsLabel('ไม่มีวันที่'), findsOneWidget);
     });
+
+    testWidgets('ชิปสถานะกำลังทำและอนาคตอ่าน semantics ได้', (tester) async {
+      final current = today();
+      final todayRange = thaiRange(current, current)!;
+      await pumpInApp(
+        tester,
+        TaskCard(
+          task: _task(startDate: current, endDate: current),
+          onTap: () {},
+          onToggleDone: () {},
+        ),
+      );
+      expect(find.text(todayRange), findsOneWidget);
+      expect(find.bySemanticsLabel('$todayRange กำลังทำ'), findsOneWidget);
+
+      final futureStart = current.add(const Duration(days: 1));
+      final futureEnd = current.add(const Duration(days: 2));
+      final futureRange = thaiRange(futureStart, futureEnd)!;
+      await pumpInApp(
+        tester,
+        TaskCard(
+          task: _task(startDate: futureStart, endDate: futureEnd),
+          onTap: () {},
+          onToggleDone: () {},
+        ),
+      );
+      expect(find.text(futureRange), findsOneWidget);
+      expect(find.bySemanticsLabel('$futureRange อนาคต'), findsOneWidget);
+    });
   });
 
   group('โฟลว์จริงทั้งเส้น', () {
@@ -380,6 +409,18 @@ void main() {
       expect(find.text('กล่องเข้า'), findsOneWidget);
       expect(find.text('จองตั๋วเครื่องบิน'), findsOneWidget);
       expect(find.text('ยังไม่มีงาน'), findsNothing);
+    });
+
+    testWidgets('กลับมา foreground แล้วชิปสถานะยังถูกวาดใหม่', (tester) async {
+      await pumpToSpace(tester);
+      await addTask(tester, 'งานที่ต้องทำวันนี้');
+
+      final range = thaiRange(today(), today)!;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('$range กำลังทำ'), findsOneWidget);
     });
 
     testWidgets('งานบนจอเรียงตามวันเริ่มก่อนงานที่ไม่มีวันที่', (tester) async {

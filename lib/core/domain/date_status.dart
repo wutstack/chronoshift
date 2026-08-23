@@ -1,16 +1,5 @@
-/// กติกาสถานะของช่วงวันที่งานเมื่อเทียบกับวันนี้
-///
-/// รับวันปัจจุบันจากผู้เรียกเพื่อให้กติกาไม่ผูกกับนาฬิกาและทดสอบข้ามวันได้
+/// สถานะของช่วงวันที่เมื่อเทียบกับวันนี้
 enum DateStatus { active, overdue, future, none }
-
-extension DateStatusX on DateStatus {
-  String get label => switch (this) {
-    DateStatus.active => 'กำลังทำ',
-    DateStatus.overdue => 'เลยกำหนด',
-    DateStatus.future => 'อนาคต',
-    DateStatus.none => 'ไม่มีวันที่',
-  };
-}
 
 /// คืนสถานะของช่วงวันที่ โดยค่าที่หายไปใช้วันที่อีกฝั่งแทน
 DateStatus dateStatus(

@@ -1,3 +1,4 @@
+import 'package:chronoshifts/core/domain/date_status.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 
@@ -130,6 +131,34 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   /// สีตัวอักษรชิปที่ไม่มีวันที่
   Color get statusNoneFg => dark ? ink2 : const Color(0xFF8A8780);
+
+  /// ระยะขอบด้านในของชิปสถานะ
+  EdgeInsets get statusChipPadding =>
+      const EdgeInsets.symmetric(horizontal: 9, vertical: 5);
+
+  /// มุมโค้งของชิปสถานะ
+  double get statusChipRadius => 8;
+
+  /// คู่สีของชิปสถานะตามธีมปัจจุบัน
+  ({Color background, Color foreground}) statusChipColors(DateStatus status) =>
+      switch (status) {
+        DateStatus.active => (
+          background: statusActiveBg,
+          foreground: statusActiveFg,
+        ),
+        DateStatus.overdue => (
+          background: statusOverdueBg,
+          foreground: statusOverdueFg,
+        ),
+        DateStatus.future => (
+          background: statusFutureBg,
+          foreground: statusFutureFg,
+        ),
+        DateStatus.none => (
+          background: statusNoneBg,
+          foreground: statusNoneFg,
+        ),
+      };
 
   // ไม่มีที่ไหนต้องก็อปทีละฟิลด์ ถ้าวันหนึ่งต้องการค่อยเติมพารามิเตอร์
   @override

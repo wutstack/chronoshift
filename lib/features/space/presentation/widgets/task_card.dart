@@ -1,9 +1,8 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
-import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/date_status_chip.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
-import 'package:chronoshifts/features/space/domain/task_date_status.dart';
 import 'package:flutter/material.dart';
 
 /// การ์ดงานหนึ่งใบในรายการของ Space
@@ -68,7 +67,11 @@ class TaskCard extends StatelessWidget {
             _NoteBadge(color: t.ink3),
           ],
           const SizedBox(width: 8),
-          _DateStatusChip(task: task),
+          DateStatusChip(
+            start: task.startDate,
+            end: task.endDate,
+            today: today(),
+          ),
         ],
       ),
     );
@@ -81,77 +84,6 @@ class TaskCard extends StatelessWidget {
         child: task.done ? Opacity(opacity: 0.62, child: card) : card,
       ),
     );
-  }
-}
-
-/// ชิปช่วงวันที่ที่ใช้สีและ semantics บอกสถานะของช่วงวันที่
-class _DateStatusChip extends StatelessWidget {
-  const _DateStatusChip({required this.task});
-
-  final Task task;
-
-  @override
-  Widget build(BuildContext context) {
-    final status = dateStatus(
-      task.startDate,
-      task.endDate,
-      today: today(),
-    );
-    final style = _DateStatusStyle.from(context, status);
-    final range = thaiRange(task.startDate, task.endDate);
-    final text = range ?? status.label;
-    final semanticLabel = range == null
-        ? status.label
-        : '$range ${status.label}';
-
-    return Semantics(
-      container: true,
-      label: semanticLabel,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-          color: style.background,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: ExcludeSemantics(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.labelSmall!.copyWith(
-              color: style.foreground,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DateStatusStyle {
-  const _DateStatusStyle({required this.background, required this.foreground});
-
-  final Color background;
-  final Color foreground;
-
-  factory _DateStatusStyle.from(BuildContext context, DateStatus status) {
-    final t = context.tokens;
-    return switch (status) {
-      DateStatus.active => _DateStatusStyle(
-        background: t.statusActiveBg,
-        foreground: t.statusActiveFg,
-      ),
-      DateStatus.overdue => _DateStatusStyle(
-        background: t.statusOverdueBg,
-        foreground: t.statusOverdueFg,
-      ),
-      DateStatus.future => _DateStatusStyle(
-        background: t.statusFutureBg,
-        foreground: t.statusFutureFg,
-      ),
-      DateStatus.none => _DateStatusStyle(
-        background: t.statusNoneBg,
-        foreground: t.statusNoneFg,
-      ),
-    };
   }
 }
 

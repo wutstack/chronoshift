@@ -1,4 +1,4 @@
-import 'package:chronoshifts/features/space/domain/task_date_status.dart';
+import 'package:chronoshifts/core/domain/date_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _today = DateTime(2026, 6, 9);
@@ -23,6 +23,17 @@ void main() {
     test('วันจบเท่ากับวันนี้ยังเป็นกำลังทำ', () {
       expect(
         dateStatus(DateTime(2026, 6), _today, today: _today),
+        DateStatus.active,
+      );
+    });
+
+    test('วันที่ข้างเดียวตรงกับวันนี้เป็นกำลังทำ', () {
+      expect(
+        dateStatus(_today, null, today: _today),
+        DateStatus.active,
+      );
+      expect(
+        dateStatus(null, _today, today: _today),
         DateStatus.active,
       );
     });
