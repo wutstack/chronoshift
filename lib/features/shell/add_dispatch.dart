@@ -1,15 +1,17 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
 import 'package:flutter/widgets.dart';
 
 /// ปุ่ม + มีปุ่มเดียวบน shell แต่สร้างของคนละอย่างตาม Lens ที่เปิดอยู่
 ///
 /// ที่นี่คือจุดต่อของสามฟอร์ม แต่ละ ticket มาเสียบสาขาของตัวเอง:
 /// งาน (ticket 04) · นัดหมาย (ticket 08) · บริการ (ticket 10)
-/// ตอนนี้กดแล้วยังไม่มีอะไรเกิดขึ้นตามที่ ticket 01 กำหนดไว้
 void openAddSheet(BuildContext context, Lens lens) {
   switch (lens) {
     case Lens.space:
-      return; // ticket 04 — ฟอร์มงาน
+      unawaited(openTaskSheet(context));
     case Lens.time:
       return; // ticket 08 — ฟอร์มนัดหมาย
     case Lens.sub:

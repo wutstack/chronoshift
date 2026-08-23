@@ -1,10 +1,14 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/router/app_router.dart';
 import 'package:chronoshifts/features/space/data/repositories/project_repository_impl.dart';
+import 'package:chronoshifts/features/space/data/repositories/task_repository_impl.dart';
 import 'package:chronoshifts/features/space/domain/repositories/project_repository.dart';
+import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
 import 'package:chronoshifts/features/space/domain/usecases/project_usecases.dart';
+import 'package:chronoshifts/features/space/domain/usecases/task_usecases.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
@@ -50,6 +54,29 @@ void configureDependencies({AppDatabase? database}) {
         createProject: getIt<CreateProject>(),
         updateProject: getIt<UpdateProject>(),
         deleteProject: getIt<DeleteProject>(),
+      ),
+    )
+    ..registerLazySingleton<TaskRepository>(
+      () => TaskRepositoryImpl(getIt<AppDatabase>()),
+    )
+    ..registerLazySingleton<WatchTasks>(
+      () => WatchTasks(getIt<TaskRepository>()),
+    )
+    ..registerLazySingleton<CreateTask>(
+      () => CreateTask(getIt<TaskRepository>()),
+    )
+    ..registerLazySingleton<UpdateTask>(
+      () => UpdateTask(getIt<TaskRepository>()),
+    )
+    ..registerLazySingleton<DeleteTask>(
+      () => DeleteTask(getIt<TaskRepository>()),
+    )
+    ..registerLazySingleton<TasksCubit>(
+      () => TasksCubit(
+        watchTasks: getIt<WatchTasks>(),
+        createTask: getIt<CreateTask>(),
+        updateTask: getIt<UpdateTask>(),
+        deleteTask: getIt<DeleteTask>(),
       ),
     )
     ..registerLazySingleton<ProjectFilterCubit>(ProjectFilterCubit.new);

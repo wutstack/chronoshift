@@ -172,8 +172,6 @@ void main() {
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 
-      expect(find.text('ยังไม่มีโปรเจกต์'), findsOneWidget);
-
       await tester.tap(find.text('โปรเจกต์'));
       await tester.pumpAndSettle();
 
@@ -182,9 +180,9 @@ void main() {
       await tester.tap(find.text('บันทึก'));
       await tester.pumpAndSettle();
 
-      // ชื่อโผล่สองที่: แท็บกรองด้านบน และหัวกลุ่มในรายการ
-      expect(find.text('แอปมือถือ Q3'), findsNWidgets(2));
-      expect(find.text('ยังไม่มีโปรเจกต์'), findsNothing);
+      // โปรเจกต์ที่ยังไม่มีงานโผล่แค่ในแถบกรอง หัวกลุ่มจะมาเมื่อมีงาน
+      // (กติกาการจัดกลุ่มของ ticket 04)
+      expect(find.text('แอปมือถือ Q3'), findsOneWidget);
     });
 
     testWidgets('แก้ชื่อจากไอคอนดินสอ แล้วรายการเปลี่ยนตามทันที', (
@@ -208,22 +206,21 @@ void main() {
     ) async {
       await pumpAppWithProject(tester, 'สุขภาพ');
 
-      // กรองไปที่โปรเจกต์นั้นก่อน แล้วค่อยลบมันทิ้ง
-      await tester.tap(find.text('สุขภาพ').first);
-      await tester.pumpAndSettle();
-
       await tester.tap(find.byIcon(Icons.edit_outlined));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.delete_outline_rounded));
       await tester.pumpAndSettle();
 
       // ถ้าตัวกรองไม่ถูกล้าง จอจะว่างเปล่าโดยไม่มี empty state ให้ผู้ใช้เห็น
-      expect(find.text('ยังไม่มีโปรเจกต์'), findsOneWidget);
+      expect(find.text('ยังไม่มีงาน'), findsOneWidget);
     });
   });
 }
 
-/// เปิดแอปแล้วสร้างโปรเจกต์หนึ่งอันไว้ให้พร้อมใช้งาน
+/// เปิดแอป สร้างโปรเจกต์หนึ่งอัน แล้วกรองไปที่มัน
+///
+/// ต้องกรองด้วยเพราะตั้งแต่ ticket 04 โปรเจกต์ที่ยังไม่มีงานจะไม่มีหัวกลุ่ม
+/// ในมุมมอง "ทั้งหมด" — ไอคอนดินสอที่เทสต์ต้องกดอยู่บนหัวกลุ่มนั้น
 Future<void> pumpAppWithProject(WidgetTester tester, String name) async {
   await tester.pumpWidget(const ChronoShiftApp());
   await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
@@ -234,5 +231,8 @@ Future<void> pumpAppWithProject(WidgetTester tester, String name) async {
   await tester.enterText(find.byType(TextField).first, name);
   await tester.pump();
   await tester.tap(find.text('บันทึก'));
+  await tester.pumpAndSettle();
+
+  await tester.tap(find.text(name));
   await tester.pumpAndSettle();
 }

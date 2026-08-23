@@ -2,6 +2,7 @@ import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -17,6 +18,7 @@ class ChronoShiftApp extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: getIt<ProjectsCubit>()..start()),
+        BlocProvider.value(value: getIt<TasksCubit>()..start()),
         BlocProvider.value(value: getIt<ProjectFilterCubit>()),
       ],
       child: _Router(),

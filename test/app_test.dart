@@ -134,23 +134,27 @@ void main() {
       expect(decorationColorOf(tester, add), subAccent.hex);
     });
 
-    testWidgets('กดปุ่ม + ได้ทุก Lens โดยยังไม่มีอะไรเกิดขึ้นใน ticket นี้', (
+    testWidgets('ปุ่ม + เปิดฟอร์มของ Lens ที่อยู่ ไม่ใช่ฟอร์มเดียวใช้ทุกที่', (
       tester,
     ) async {
       await pumpToSpace(tester);
 
-      for (final lens in Lens.values) {
-        if (lens != Lens.space) {
-          await tester.tap(find.text(lens.label));
-          await tester.pumpAndSettle();
-        }
+      final add = find.descendant(
+        of: find.byType(LensNavBar),
+        matching: find.byIcon(Icons.add_rounded),
+      );
 
-        await tester.tap(
-          find.descendant(
-            of: find.byType(LensNavBar),
-            matching: find.byIcon(Icons.add_rounded),
-          ),
-        );
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.text('งานใหม่'), findsOneWidget, reason: 'ticket 04');
+      Navigator.of(tester.element(find.text('งานใหม่'))).pop();
+      await tester.pumpAndSettle();
+
+      // ticket 08 กับ 10 จะมาเสียบฟอร์มของตัวเองทีหลัง ตอนนี้กดแล้วต้องเงียบ
+      for (final lens in [Lens.time, Lens.sub]) {
+        await tester.tap(find.text(lens.label));
+        await tester.pumpAndSettle();
+        await tester.tap(add);
         await tester.pumpAndSettle();
 
         expect(find.text(lens.title), findsOneWidget);

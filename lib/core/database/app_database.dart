@@ -50,7 +50,46 @@ class Projects extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Projects])
+/// งาน — สังกัดโปรเจกต์หนึ่งใบ หรือไม่สังกัดเลยก็ได้
+///
+/// "กล่องเข้า" ไม่ใช่แถวโปรเจกต์ปลอม แต่คือ [Tasks.projectId] ที่เป็น null
+/// ลบโปรเจกต์แล้วงานจึงตกกลับกล่องเข้าเองด้วย `ON DELETE SET NULL`
+/// ไม่ใช่หายไปพร้อมโปรเจกต์
+@DataClassName('TaskRow')
+class Tasks extends Table {
+  TextColumn get id => text()();
+
+  /// null = อยู่ในกล่องเข้า
+  TextColumn get projectId => text().nullable().references(
+    Projects,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+
+  TextColumn get title => text().withLength(min: 1, max: 200)();
+
+  /// มีคอลัมน์นี้ตั้งแต่ ticket 04 ทั้งที่ปุ่มติ๊กมาใน ticket 05
+  /// เพื่อไม่ต้อง migrate ตารางซ้ำ
+  BoolColumn get done => boolean().withDefault(const Constant(false))();
+
+  TextColumn get startDate =>
+      text().map(const DateOnlyConverter()).nullable()();
+
+  TextColumn get endDate => text().map(const DateOnlyConverter()).nullable()();
+
+  TextColumn get detail => text().withDefault(const Constant(''))();
+
+  TextColumn get note => text().withDefault(const Constant(''))();
+
+  DateTimeColumn get createdAt => dateTime()();
+
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Projects, Tasks])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'chronoshift'));
@@ -66,7 +105,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// เพิ่มขึ้นทีละหนึ่งเมื่อมีตารางใหม่ (งาน นัดหมาย บริการ)
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
