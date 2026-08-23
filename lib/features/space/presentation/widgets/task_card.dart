@@ -11,12 +11,14 @@ class TaskCard extends StatelessWidget {
     required this.task,
     required this.onTap,
     required this.onToggleDone,
+    this.todayOverride,
     super.key,
   });
 
   final Task task;
   final VoidCallback onTap;
   final VoidCallback onToggleDone;
+  final DateTime? todayOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +72,7 @@ class TaskCard extends StatelessWidget {
           DateStatusChip(
             start: task.startDate,
             end: task.endDate,
-            today: today(),
+            today: todayOverride ?? today(),
           ),
         ],
       ),

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 final _today = DateTime(2026, 6, 9);
 
 void main() {
-  group('dateStatus', () {
+  group('สถานะวันที่', () {
     test('ไม่มีวันที่ทั้งคู่เป็นไม่มีวันที่', () {
       expect(dateStatus(null, null, today: _today), DateStatus.none);
     });

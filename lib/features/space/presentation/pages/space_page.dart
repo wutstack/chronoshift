@@ -19,7 +19,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Lens Space — งานจัดกลุ่มตามโปรเจกต์
 class SpacePage extends StatefulWidget {
-  const SpacePage({super.key});
+  const SpacePage({super.key, this.todayProvider});
+
+  final DateTime Function()? todayProvider;
 
   @override
   State<SpacePage> createState() => _SpacePageState();
@@ -70,6 +72,7 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
       tasks: tasksState.tasks,
       filterId: filterId,
     );
+    final currentDate = widget.todayProvider?.call() ?? today();
 
     return Column(
       children: [
@@ -95,6 +98,7 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
                     final group = groups[index];
                     return _Group(
                       group: group,
+                      today: currentDate,
                       doneExpanded: _expandedGroups.contains(group.key),
                       onToggleDoneSection: () => _toggleDoneSection(group.key),
                     );
@@ -109,11 +113,13 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
 class _Group extends StatelessWidget {
   const _Group({
     required this.group,
+    required this.today,
     required this.doneExpanded,
     required this.onToggleDoneSection,
   });
 
   final TaskGroup group;
+  final DateTime today;
   final bool doneExpanded;
   final VoidCallback onToggleDoneSection;
 
@@ -146,6 +152,7 @@ class _Group extends StatelessWidget {
 
   Widget _card(BuildContext context, Task task) => TaskCard(
     task: task,
+    todayOverride: today,
     onTap: () => openTaskSheet(context, task: task),
     onToggleDone: () => context.read<TasksCubit>().toggleDone(task),
   );

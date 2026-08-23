@@ -10,9 +10,14 @@ import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -90,6 +95,33 @@ Future<void> addProject(WidgetTester tester, String name) async {
   await tester.pump();
   await tester.tap(find.text('บันทึก'));
   await tester.pumpAndSettle();
+}
+
+Future<void> pumpSpacePage(
+  WidgetTester tester, {
+  required DateTime Function() todayProvider,
+}) async {
+  final projectsCubit = getIt<ProjectsCubit>()..start();
+  final tasksCubit = getIt<TasksCubit>()..start();
+  final filterCubit = getIt<ProjectFilterCubit>();
+
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildLightTheme(),
+      locale: const Locale('th'),
+      home: Scaffold(
+        body: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: projectsCubit),
+            BlocProvider.value(value: tasksCubit),
+            BlocProvider.value(value: filterCubit),
+          ],
+          child: SpacePage(todayProvider: todayProvider),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
 }
 
 void main() {
@@ -412,18 +444,30 @@ void main() {
     });
 
     testWidgets('กลับมา foreground แล้วชิปสถานะยังถูกวาดใหม่', (tester) async {
-      await pumpToSpace(tester);
-      await addTask(tester, 'งานที่ต้องทำวันนี้');
+      var current = DateTime(2026, 8, 23);
+      await pumpSpacePage(tester, todayProvider: () => current);
 
-      final range = thaiRange(today(), today)!;
+      final repository = getIt<TaskRepository>();
+      await repository.create(
+        title: 'งานที่ต้องทำวันนี้',
+        startDate: current,
+        endDate: current,
+        detail: '',
+        note: '',
+      );
+      await tester.pump();
+
+      final range = thaiRange(current, current)!;
+      expect(find.bySemanticsLabel('$range กำลังทำ'), findsOneWidget);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      current = current.add(const Duration(days: 1));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
 
-      expect(find.bySemanticsLabel('$range กำลังทำ'), findsOneWidget);
+      expect(find.bySemanticsLabel('$range เลยกำหนด'), findsOneWidget);
     });
 
-    testWidgets('งานบนจอเรียงตามวันเริ่มก่อนงานที่ไม่มีวันที่', (tester) async {
+    testWidgets('งานบนจอเรียงตามสถานะและวันเริ่ม', (tester) async {
       final repository = getIt<TaskRepository>();
       final current = today();
       await repository.create(
@@ -445,6 +489,22 @@ void main() {
         detail: '',
         note: '',
       );
+      final doneLate = await repository.create(
+        title: 'เสร็จทีหลัง',
+        startDate: current.add(const Duration(days: 3)),
+        endDate: current.add(const Duration(days: 3)),
+        detail: '',
+        note: '',
+      );
+      final doneEarly = await repository.create(
+        title: 'เสร็จก่อน',
+        startDate: current.subtract(const Duration(days: 2)),
+        endDate: current.subtract(const Duration(days: 2)),
+        detail: '',
+        note: '',
+      );
+      await repository.update(doneLate.copyWith(done: true));
+      await repository.update(doneEarly.copyWith(done: true));
 
       await pumpToSpace(tester);
 
@@ -464,6 +524,20 @@ void main() {
         lessThan(
           tester.getTopLeft(cardWithTitle('ไม่มีวันที่')).dy,
         ),
+      );
+
+      final doneBar = find.text('เสร็จแล้ว 2 รายการ');
+      expect(
+        tester.getTopLeft(cardWithTitle('ไม่มีวันที่')).dy,
+        lessThan(tester.getTopLeft(doneBar).dy),
+      );
+
+      await tester.tap(doneBar);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getTopLeft(cardWithTitle('เสร็จก่อน')).dy,
+        lessThan(tester.getTopLeft(cardWithTitle('เสร็จทีหลัง')).dy),
       );
     });
 
