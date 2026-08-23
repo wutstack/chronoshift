@@ -26,7 +26,9 @@ void main(List<String> args) {
   final report = File('coverage/lcov.info');
 
   if (!report.existsSync()) {
-    stderr.writeln('ไม่พบ coverage/lcov.info — รัน flutter test --coverage ก่อน');
+    stderr.writeln(
+      'ไม่พบ coverage/lcov.info — รัน flutter test --coverage ก่อน',
+    );
     exit(1);
   }
 
@@ -38,7 +40,8 @@ void main(List<String> args) {
   for (final line in report.readAsLinesSync()) {
     if (line.startsWith('SF:')) {
       current = line.substring(3).replaceAll(r'\', '/');
-      skipping = excludedPathParts.any(current.endsWith) ||
+      skipping =
+          excludedPathParts.any(current.endsWith) ||
           excludedPathParts.any(current.contains);
     } else if (line.startsWith('DA:') && !skipping) {
       final parts = line.substring(3).split(',');
@@ -78,8 +81,10 @@ void main(List<String> args) {
     exit(1);
   }
 
-  stdout.writeln('coverage $rounded% ผ่านเกณฑ์ $minCoverage% '
-      '($total บรรทัดที่นับ, ขาด $missed)');
+  stdout.writeln(
+    'coverage $rounded% ผ่านเกณฑ์ $minCoverage% '
+    '($total บรรทัดที่นับ, ขาด $missed)',
+  );
 }
 
 double _minCoverageFrom(List<String> args) {
