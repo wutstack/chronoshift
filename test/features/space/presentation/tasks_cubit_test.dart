@@ -39,6 +39,7 @@ void main() {
     createTask: CreateTask(repository),
     updateTask: UpdateTask(repository),
     deleteTask: DeleteTask(repository),
+    toggleTaskDone: ToggleTaskDone(repository),
   );
 
   test('เริ่มที่สถานะกำลังโหลด', () {
@@ -104,6 +105,40 @@ void main() {
       ),
     ).called(1);
   });
+
+  blocTest<TasksCubit, TasksState>(
+    'ติ๊กแล้วเขียนงานตัวที่ถูกลง repository',
+    setUp: () {
+      final tasks = [_task(), _task(id: 't2', title: 'อีกงาน')];
+      // stream ของ repository เป็นตัวป้อน state ไม่ใช่ค่าที่ cubit ปั้นเอง
+      // ตรงนี้จำลองว่าฐานข้อมูลปล่อยชุดใหม่กลับมาหลังเขียน
+      when(repository.watchAll).thenAnswer(
+        (_) => Stream.fromIterable([
+          tasks,
+          [tasks.first.copyWith(done: true), tasks.last],
+        ]),
+      );
+      when(() => repository.update(any())).thenAnswer((_) async {});
+    },
+    build: buildCubit,
+    act: (cubit) async {
+      cubit.start();
+      await cubit.toggleDone(_task());
+    },
+    expect: () => [
+      TasksState.loaded([_task(), _task(id: 't2', title: 'อีกงาน')]),
+      TasksState.loaded([
+        _task().copyWith(done: true),
+        _task(id: 't2', title: 'อีกงาน'),
+      ]),
+    ],
+    verify: (_) {
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single as Task;
+      expect(saved.id, 't1');
+      expect(saved.done, isTrue);
+    },
+  );
 
   test('update และ delete ส่งต่อให้ use case', () async {
     when(repository.watchAll).thenAnswer((_) => const Stream.empty());

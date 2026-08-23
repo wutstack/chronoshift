@@ -1,0 +1,16 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// สั่นเบา ๆ ตอนผู้ใช้เลือกอะไรสักอย่าง (สลับ Lens, ติ๊กงานเสร็จ, กางแถบ)
+///
+/// ต้นแบบงดสั่นเมื่อผู้ใช้เปิดโหมดลดการเคลื่อนไหว — คนที่ตั้งค่านั้นไว้มักไวต่อ
+/// สิ่งเร้า การสั่นก็นับด้วย ไม่ใช่แค่ภาพเคลื่อนไหว
+///
+/// อยู่ที่เดียวเพราะทุกจุดที่สั่นต้องเช็กเงื่อนไขเดียวกัน ถ้าปล่อยให้แต่ละ
+/// วิดเจ็ตเขียนเอง เดี๋ยวจะมีจุดที่ลืมเช็ก
+void hapticSelect(BuildContext context) {
+  if (MediaQuery.disableAnimationsOf(context)) return;
+  unawaited(HapticFeedback.selectionClick());
+}

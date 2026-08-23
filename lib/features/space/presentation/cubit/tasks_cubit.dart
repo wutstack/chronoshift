@@ -21,12 +21,14 @@ class TasksCubit extends Cubit<TasksState> {
     required this.createTask,
     required this.updateTask,
     required this.deleteTask,
+    required this.toggleTaskDone,
   }) : super(const TasksState.loading());
 
   final WatchTasks watchTasks;
   final CreateTask createTask;
   final UpdateTask updateTask;
   final DeleteTask deleteTask;
+  final ToggleTaskDone toggleTaskDone;
 
   StreamSubscription<List<Task>>? _subscription;
 
@@ -55,6 +57,8 @@ class TasksCubit extends Cubit<TasksState> {
   Future<void> update(Task task) => updateTask(task);
 
   Future<void> delete(String id) => deleteTask(id);
+
+  Future<void> toggleDone(Task task) => toggleTaskDone(task);
 
   @override
   Future<void> close() async {

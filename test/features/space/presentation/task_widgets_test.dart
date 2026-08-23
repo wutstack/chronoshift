@@ -1,6 +1,7 @@
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
@@ -240,11 +241,15 @@ void main() {
         TaskCard(
           task: _task(note: 'รอไฟล์โลโก้'),
           onTap: () {},
+          onToggleDone: () {},
         ),
       );
       expect(find.text('หมายเหตุ'), findsOneWidget);
 
-      await pumpInApp(tester, TaskCard(task: _task(), onTap: () {}));
+      await pumpInApp(
+        tester,
+        TaskCard(task: _task(), onTap: () {}, onToggleDone: () {}),
+      );
       expect(find.text('หมายเหตุ'), findsNothing);
     });
 
@@ -254,6 +259,7 @@ void main() {
         TaskCard(
           task: _task(detail: 'ทำ hero section กับเมนูนำทางตาม style guide'),
           onTap: () {},
+          onToggleDone: () {},
         ),
       );
 
@@ -262,6 +268,62 @@ void main() {
       );
       expect(detail.maxLines, 1);
       expect(detail.overflow, TextOverflow.ellipsis);
+    });
+
+    testWidgets('ช่องติ๊กบอกสถานะให้ screen reader และแตะแล้วแจ้งกลับ', (
+      tester,
+    ) async {
+      var toggled = 0;
+      await pumpInApp(
+        tester,
+        TaskCard(task: _task(), onTap: () {}, onToggleDone: () => toggled++),
+      );
+
+      expect(find.bySemanticsLabel('ยังไม่เสร็จ'), findsOneWidget);
+      expect(find.bySemanticsLabel('เสร็จแล้ว'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
+      expect(toggled, 1);
+
+      await pumpInApp(
+        tester,
+        TaskCard(
+          task: _task().copyWith(done: true),
+          onTap: () {},
+          onToggleDone: () {},
+        ),
+      );
+      expect(find.bySemanticsLabel('เสร็จแล้ว'), findsOneWidget);
+    });
+
+    testWidgets('แตะช่องติ๊กแล้วไม่เผลอเปิดฟอร์มแก้ไขไปด้วย', (tester) async {
+      var opened = 0;
+      await pumpInApp(
+        tester,
+        TaskCard(
+          task: _task(),
+          onTap: () => opened++,
+          onToggleDone: () {},
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
+      expect(opened, 0, reason: 'ช่องติ๊กต้องกินคลิกไว้เอง');
+    });
+
+    testWidgets('งานที่เสร็จแล้วหรี่ลงและชื่อถูกขีดฆ่า', (tester) async {
+      await pumpInApp(
+        tester,
+        TaskCard(
+          task: _task(title: 'ร่างโครงเว็บใหม่').copyWith(done: true),
+          onTap: () {},
+          onToggleDone: () {},
+        ),
+      );
+
+      final title = tester.widget<Text>(find.text('ร่างโครงเว็บใหม่'));
+      expect(title.style?.decoration, TextDecoration.lineThrough);
+      expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, lessThan(1));
     });
   });
 
@@ -359,6 +421,118 @@ void main() {
       expect(find.text('ร่างโครงเว็บใหม่'), findsOneWidget);
       expect(find.text('กล่องเข้า'), findsOneWidget);
       expect(find.text('รีแบรนด์'), findsNothing);
+    });
+  });
+
+  group('ติ๊กเสร็จและยุบรายการที่เสร็จแล้ว', () {
+    setUp(() async {
+      await getIt.reset();
+      configureDependencies(database: AppDatabase(NativeDatabase.memory()));
+    });
+
+    testWidgets('ติ๊กแล้วงานหายจากรายการหลัก ไปโผล่ในแถบที่กางออก', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      await addTask(tester, 'ซ่อมก๊อกน้ำ');
+      await addTask(tester, 'ซื้อของเข้าบ้าน');
+
+      expect(find.textContaining('เสร็จแล้ว'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ').first);
+      await tester.pumpAndSettle();
+
+      // งานที่ติ๊กหลุดจากรายการหลัก เหลือแต่ตัวที่ยังต้องทำ
+      expect(find.text('ซ่อมก๊อกน้ำ'), findsNothing);
+      expect(find.text('ซื้อของเข้าบ้าน'), findsOneWidget);
+      expect(find.text('เสร็จแล้ว 1 รายการ'), findsOneWidget);
+
+      await tester.tap(find.text('เสร็จแล้ว 1 รายการ'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ซ่อมก๊อกน้ำ'), findsOneWidget);
+      expect(find.bySemanticsLabel('เสร็จแล้ว'), findsOneWidget);
+    });
+
+    testWidgets('ติ๊กซ้ำในแถบที่กางอยู่ งานกลับขึ้นรายการหลัก', (tester) async {
+      await pumpToSpace(tester);
+      await addTask(tester, 'ซ่อมก๊อกน้ำ');
+
+      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('เสร็จแล้ว 1 รายการ'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('เสร็จแล้ว'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('เสร็จแล้ว'), findsNothing);
+      expect(find.text('ซ่อมก๊อกน้ำ'), findsOneWidget);
+    });
+
+    testWidgets('แถบจำสถานะกางไว้ ไม่หุบเองตอนสลับ Lens ไปกลับ', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      await addTask(tester, 'ซ่อมก๊อกน้ำ');
+      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('เสร็จแล้ว 1 รายการ'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(Lens.time.label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Lens.space.label));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ซ่อมก๊อกน้ำ'), findsOneWidget);
+    });
+
+    testWidgets('งานเสร็จหมดทั้งกลุ่ม เหลือหัวกลุ่มกับแถบ ไม่ใช่กล่องเส้นประ', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      await addProject(tester, 'งานบ้าน');
+      await tester.tap(find.text('งานบ้าน'));
+      await tester.pumpAndSettle();
+      await addTask(tester, 'ซ่อมก๊อกน้ำ');
+
+      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
+      await tester.pumpAndSettle();
+
+      // กลุ่มยังมีงานอยู่ แค่เสร็จหมด — กล่อง "ยังไม่มีงานในโปรเจกต์นี้"
+      // ที่ใช้กับกลุ่มที่ว่างจริงต้องไม่โผล่มาหลอกว่างานหายไปไหน
+      expect(find.text('งานบ้าน'), findsNWidgets(2));
+      expect(find.text('เสร็จแล้ว 1 รายการ'), findsOneWidget);
+      expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsNothing);
+      expect(find.text('ยังไม่มีงาน'), findsNothing);
+    });
+
+    testWidgets('แต่ละกลุ่มมีแถบของตัวเอง กางกลุ่มหนึ่งไม่กางอีกกลุ่ม', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      await addProject(tester, 'งานบ้าน');
+      await addTask(tester, 'งานในกล่องเข้า');
+      await tester.tap(find.text('งานบ้าน'));
+      await tester.pumpAndSettle();
+      await addTask(tester, 'งานในโปรเจกต์');
+      await tester.tap(find.text('ทั้งหมด'));
+      await tester.pumpAndSettle();
+
+      // ติ๊กทั้งสองใบให้เสร็จ แล้วทั้งสองกลุ่มจะมีแถบของตัวเอง
+      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('เสร็จแล้ว 1 รายการ'), findsNWidgets(2));
+
+      await tester.tap(find.text('เสร็จแล้ว 1 รายการ').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('งานในกล่องเข้า'), findsOneWidget);
+      expect(find.text('งานในโปรเจกต์'), findsNothing);
     });
   });
 }

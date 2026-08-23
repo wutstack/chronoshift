@@ -87,6 +87,36 @@ void main() {
     expect(groups.map((g) => g.project?.id), ['p1']);
   });
 
+  group('TaskGroupX', () {
+    test('key ของกล่องเข้าคงที่ ส่วนโปรเจกต์ใช้ id ของตัวเอง', () {
+      final groups = groupTasks(
+        projects: [_project()],
+        tasks: [
+          _task(),
+          _task(id: 't2', projectId: 'p1'),
+        ],
+        filterId: null,
+      );
+
+      expect(groups.map((g) => g.key), ['inbox', 'p1']);
+    });
+
+    test('แยกงานที่เสร็จออกจากงานที่ยังต้องทำ', () {
+      final group = groupTasks(
+        projects: const [],
+        tasks: [
+          _task(),
+          _task(id: 't2').copyWith(done: true),
+          _task(id: 't3'),
+        ],
+        filterId: null,
+      ).single;
+
+      expect(group.undone.map((t) => t.id), ['t1', 't3']);
+      expect(group.done.map((t) => t.id), ['t2']);
+    });
+  });
+
   test('ยังไม่มีงานเลยทั้งแอป ไม่มีกลุ่มไหนเหลือ', () {
     expect(
       groupTasks(projects: [_project()], tasks: const [], filterId: null),

@@ -164,6 +164,50 @@ void main() {
     });
   });
 
+  group('ToggleTaskDone', () {
+    test('งานที่ยังไม่เสร็จ กลายเป็นเสร็จ', () async {
+      await ToggleTaskDone(repository)(_task());
+
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single as Task;
+      expect(saved.done, isTrue);
+    });
+
+    test('งานที่เสร็จแล้ว ติ๊กซ้ำแล้วกลับไปยังไม่เสร็จ', () async {
+      await ToggleTaskDone(repository)(_task().copyWith(done: true));
+
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single as Task;
+      expect(saved.done, isFalse);
+    });
+
+    test(
+      'ห้าม delegate ผ่าน UpdateTask — งานที่ช่วงวันที่เพี้ยนต้องยังติ๊กได้',
+      () async {
+        // งานเก่าที่ข้อมูลเพี้ยนอยู่แล้ว ต้องยังติ๊กเสร็จได้
+        // ไม่งั้นผู้ใช้จะเจองานที่ปิดไม่ลงโดยไม่รู้สาเหตุ
+        await ToggleTaskDone(repository)(
+          _task(
+            startDate: DateTime(2026, 6, 14),
+            endDate: DateTime(2026, 6, 9),
+          ),
+        );
+
+        verify(() => repository.update(any())).called(1);
+      },
+    );
+
+    test('ไม่แตะฟิลด์อื่นนอกจาก done', () async {
+      final original = _task(title: 'ออกแบบหน้าแรก', note: 'รอโลโก้');
+
+      await ToggleTaskDone(repository)(original);
+
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single as Task;
+      expect(saved, original.copyWith(done: true));
+    });
+  });
+
   test('WatchTasks ส่งต่อ stream ของ repository', () {
     when(repository.watchAll).thenAnswer((_) => Stream.value([_task()]));
 

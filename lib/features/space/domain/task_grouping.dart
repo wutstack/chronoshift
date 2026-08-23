@@ -4,6 +4,18 @@ import 'package:chronoshifts/features/space/domain/entities/task.dart';
 /// กลุ่มหนึ่งกลุ่มในรายการ — กล่องเข้าคือกลุ่มที่ไม่มีโปรเจกต์
 typedef TaskGroup = ({Project? project, List<Task> tasks});
 
+extension TaskGroupX on TaskGroup {
+  /// ชื่อเรียกกลุ่มที่คงที่ข้ามการวาดจอ ใช้จำว่าแถบ "เสร็จแล้ว" ของกลุ่มไหน
+  /// ถูกกางไว้ — กล่องเข้าไม่มี id ของตัวเองจึงต้องมีชื่อสำรองให้
+  String get key => project?.id ?? 'inbox';
+
+  /// งานที่ยังต้องทำ — ตัวที่อยู่ในรายการหลัก
+  List<Task> get undone => tasks.where((t) => !t.done).toList();
+
+  /// งานที่เสร็จแล้ว — ตัวที่ถูกยุบไว้ใต้แถบ "เสร็จแล้ว N รายการ"
+  List<Task> get done => tasks.where((t) => t.done).toList();
+}
+
 /// จัดงานเข้ากลุ่มตามกติกาของดีไซน์
 ///
 /// - กล่องเข้าปักบนสุด และโผล่เฉพาะตอนมีงานอยู่จริง

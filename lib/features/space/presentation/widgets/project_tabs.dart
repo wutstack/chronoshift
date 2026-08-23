@@ -69,7 +69,7 @@ class _Tab extends StatelessWidget {
         ? (dotColor == null ? spaceAccent.hex : t.surfaceOf(dotColor))
         : t.surface;
     final foreground = selected
-        ? (dotColor == null ? const Color(0xFFFFFFFF) : t.inkOf(dotColor))
+        ? (dotColor == null ? t.inkOnAccent : t.inkOf(dotColor))
         : t.ink2;
     final border = selected && dotColor != null ? dotColor.hex : t.line;
 

@@ -1,9 +1,11 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
+import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/domain/task_grouping.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
@@ -16,8 +18,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Lens Space — งานจัดกลุ่มตามโปรเจกต์
-class SpacePage extends StatelessWidget {
+class SpacePage extends StatefulWidget {
   const SpacePage({super.key});
+
+  @override
+  State<SpacePage> createState() => _SpacePageState();
+}
+
+class _SpacePageState extends State<SpacePage> {
+  /// key ของกลุ่มที่ผู้ใช้กางแถบ "เสร็จแล้ว N รายการ" ไว้
+  ///
+  /// อยู่ที่หน้าไม่ใช่ในกลุ่ม เพราะ `ListView.builder` สร้าง/ทิ้ง widget ของกลุ่ม
+  /// ตามการเลื่อนจอ ถ้าเก็บไว้ในกลุ่มแถบจะหุบเองตอนเลื่อนกลับมา
+  final _expandedGroups = <String>{};
+
+  /// กาง/หุบแถบงานที่เสร็จแล้วของกลุ่มหนึ่ง — คนละเรื่องกับการติ๊กงานเสร็จ
+  /// ซึ่งเป็นหน้าที่ของ `TasksCubit.toggleDone`
+  void _toggleDoneSection(String key) => setState(() {
+    if (!_expandedGroups.remove(key)) _expandedGroups.add(key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +74,14 @@ class SpacePage extends StatelessWidget {
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 132),
                   itemCount: groups.length,
-                  itemBuilder: (context, index) => _Group(group: groups[index]),
+                  itemBuilder: (context, index) {
+                    final group = groups[index];
+                    return _Group(
+                      group: group,
+                      doneExpanded: _expandedGroups.contains(group.key),
+                      onToggleDoneSection: () => _toggleDoneSection(group.key),
+                    );
+                  },
                 ),
         ),
       ],
@@ -64,27 +90,105 @@ class SpacePage extends StatelessWidget {
 }
 
 class _Group extends StatelessWidget {
-  const _Group({required this.group});
+  const _Group({
+    required this.group,
+    required this.doneExpanded,
+    required this.onToggleDoneSection,
+  });
 
   final TaskGroup group;
+  final bool doneExpanded;
+  final VoidCallback onToggleDoneSection;
 
   @override
   Widget build(BuildContext context) {
+    final done = group.done;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _GroupHeader(project: group.project),
-          if (group.tasks.isEmpty)
-            const _EmptyGroupBox()
-          else
-            for (final task in group.tasks)
-              TaskCard(
-                task: task,
-                onTap: () => openTaskSheet(context, task: task),
-              ),
+          if (group.tasks.isEmpty) const _EmptyGroupBox(),
+          for (final task in group.undone) _card(context, task),
+          // งานที่เสร็จแล้วถูกยุบไว้ รายการหลักจะได้เหลือแต่สิ่งที่ยังต้องทำ
+          if (done.isNotEmpty) ...[
+            _DoneBar(
+              count: done.length,
+              expanded: doneExpanded,
+              onTap: onToggleDoneSection,
+            ),
+            if (doneExpanded)
+              for (final task in done) _card(context, task),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context, Task task) => TaskCard(
+    task: task,
+    onTap: () => openTaskSheet(context, task: task),
+    onToggleDone: () => context.read<TasksCubit>().toggleDone(task),
+  );
+}
+
+/// แถบ "เสร็จแล้ว N รายการ" ท้ายกลุ่ม กดเพื่อกาง/หุบ
+class _DoneBar extends StatelessWidget {
+  const _DoneBar({
+    required this.count,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final int count;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      child: GestureDetector(
+        onTap: () {
+          hapticSelect(context);
+          onTap();
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          decoration: BoxDecoration(
+            color: t.inset,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.check_rounded, size: 13, color: spaceAccent.hex),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'เสร็จแล้ว $count รายการ',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium!.copyWith(color: t.ink2),
+                ),
+              ),
+              AnimatedRotation(
+                turns: expanded ? 0.25 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: t.ink3,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

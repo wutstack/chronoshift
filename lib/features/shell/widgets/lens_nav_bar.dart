@@ -64,10 +64,10 @@ class LensNavBar extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.add_rounded,
                     size: 26,
-                    color: Color(0xFFFFFFFF),
+                    color: context.tokens.inkOnAccent,
                   ),
                 ),
               ),

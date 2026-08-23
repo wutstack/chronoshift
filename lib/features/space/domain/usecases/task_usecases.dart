@@ -63,3 +63,17 @@ class DeleteTask {
 
   Future<void> call(String id) => _repository.delete(id);
 }
+
+/// ติ๊กว่างานเสร็จ/ยังไม่เสร็จ
+///
+/// แยกจาก [UpdateTask] เพราะเป็นการกดครั้งเดียวจากการ์ด ไม่ใช่การบันทึกฟอร์ม
+/// ทั้งใบ จุดเรียกจึงไม่ต้องรู้ว่าต้องพลิกค่าไหน และไม่ต้องแบกกติกาช่วงวันที่
+/// ของงานที่ผู้ใช้ไม่ได้แตะมาด้วย
+class ToggleTaskDone {
+  const ToggleTaskDone(this._repository);
+
+  final TaskRepository _repository;
+
+  Future<void> call(Task task) =>
+      _repository.update(task.copyWith(done: !task.done));
+}

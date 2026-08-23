@@ -1,13 +1,11 @@
-import 'dart:async';
-
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 /// กรอบของแอป: หัวจอ + เนื้อของ Lens ปัจจุบัน + แถบล่าง
@@ -26,10 +24,7 @@ class AppShell extends StatelessWidget {
 
   void _select(BuildContext context, Lens lens) {
     if (lens == _current) return;
-    // ต้นแบบงดสั่นเมื่อผู้ใช้เปิดโหมดลดการเคลื่อนไหว
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      unawaited(HapticFeedback.selectionClick());
-    }
+    hapticSelect(context);
     navigationShell.goBranch(_lenses.indexOf(lens));
   }
 

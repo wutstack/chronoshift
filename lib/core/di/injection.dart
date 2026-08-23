@@ -71,12 +71,16 @@ void configureDependencies({AppDatabase? database}) {
     ..registerLazySingleton<DeleteTask>(
       () => DeleteTask(getIt<TaskRepository>()),
     )
+    ..registerLazySingleton<ToggleTaskDone>(
+      () => ToggleTaskDone(getIt<TaskRepository>()),
+    )
     ..registerLazySingleton<TasksCubit>(
       () => TasksCubit(
         watchTasks: getIt<WatchTasks>(),
         createTask: getIt<CreateTask>(),
         updateTask: getIt<UpdateTask>(),
         deleteTask: getIt<DeleteTask>(),
+        toggleTaskDone: getIt<ToggleTaskDone>(),
       ),
     )
     ..registerLazySingleton<ProjectFilterCubit>(ProjectFilterCubit.new);

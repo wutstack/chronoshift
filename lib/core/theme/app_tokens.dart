@@ -79,8 +79,21 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// สีตัวอักษร/ไอคอนที่วางบน [surfaceOf] ของสีเดียวกัน
   Color inkOf(PaletteColor color) => dark ? color.hex : color.deep;
 
+  /// สีตัวอักษร/ไอคอนที่วางบนพื้นทึบของสี accent (ไม่ใช่บน [surfaceOf])
+  ///
+  /// ขาวทั้งสองธีมเพราะพื้นที่มันวางอยู่คือ `hex` ซึ่งเป็นสีเดียวกันทั้งสองธีม
+  /// — ตัวที่เปลี่ยนตามธีมคือพื้นอ่อน ไม่ใช่พื้นทึบ
+  Color get inkOnAccent => const Color(0xFFFFFFFF);
+
   /// สีของจุดบอกสถานะที่ยังไม่ถูกเลือกในแถบล่าง
   Color get dotIdle => dark ? const Color(0xFF5C584F) : const Color(0xFFC7C3B9);
+
+  /// เส้นขอบของตัวควบคุมที่ยังไม่ถูกเลือก เช่น ช่องติ๊กที่ยังไม่ติ๊ก
+  ///
+  /// เข้มกว่า [line] เพราะเป็นขอบของสิ่งที่กดได้ ไม่ใช่เส้นแบ่งเฉย ๆ
+  /// ถ้าใช้ [line] ช่องติ๊กจะจางจนผู้ใช้ไม่รู้ว่ากดได้
+  Color get controlBorder =>
+      dark ? const Color(0xFF4A463E) : const Color(0xFFD6D3CA);
 
   // ไม่มีที่ไหนต้องก็อปทีละฟิลด์ ถ้าวันหนึ่งต้องการค่อยเติมพารามิเตอร์
   @override
