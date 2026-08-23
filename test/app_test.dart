@@ -1,0 +1,246 @@
+import 'package:chronoshifts/app.dart';
+import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/core/theme/app_palette.dart';
+import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
+import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
+import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
+import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
+import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+/// เปิดแอปแล้วรอจน splash พาเข้า Space
+Future<void> pumpToSpace(WidgetTester tester) async {
+  await tester.pumpWidget(const ChronoShiftApp());
+  await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+Color? decorationColorOf(WidgetTester tester, Finder icon) {
+  final container = tester.widget<Container>(
+    find.ancestor(of: icon, matching: find.byType(Container)).first,
+  );
+  return (container.decoration! as BoxDecoration).color;
+}
+
+AppTokens tokensOf(WidgetTester tester, Finder of) =>
+    Theme.of(tester.element(of)).extension<AppTokens>()!;
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('th');
+  });
+
+  setUp(() async {
+    await getIt.reset();
+    configureDependencies();
+  });
+
+  group('การเปิดแอป', () {
+    testWidgets('เริ่มที่ splash แล้วเข้า Space เองเมื่อครบเวลา', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const ChronoShiftApp());
+
+      expect(find.byType(SplashPage), findsOneWidget);
+      expect(find.byType(SpacePage), findsNothing);
+
+      await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(SplashPage), findsNothing);
+      expect(find.byType(SpacePage), findsOneWidget);
+      expect(find.text(Lens.space.title), findsOneWidget);
+    });
+
+    testWidgets('ปิดอนิเมชันไว้ ก็ยังเข้า Space ได้', (tester) async {
+      tester.view.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.view.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+
+      await tester.pumpWidget(const ChronoShiftApp());
+      // ไม่ต้องรอครบ 2 วินาทีของ splash — เฟรมแรกยิง timer ที่หน่วงศูนย์
+      // แล้วที่เหลือคือเวลาเปลี่ยนหน้าเท่านั้น (ไม่มีอนิเมชันวนให้ค้าง)
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SpacePage), findsOneWidget);
+    });
+  });
+
+  group('การสลับ Lens', () {
+    testWidgets('แตะแถบล่างแล้วหัวข้อกับคำบรรยายเปลี่ยนตาม', (tester) async {
+      await pumpToSpace(tester);
+
+      expect(find.text(Lens.space.subtitle), findsOneWidget);
+
+      await tester.tap(find.text(Lens.time.label));
+      await tester.pumpAndSettle();
+
+      expect(find.text(Lens.time.title), findsOneWidget);
+      expect(find.text(Lens.time.subtitle), findsOneWidget);
+      expect(find.text(Lens.space.title), findsNothing);
+
+      await tester.tap(find.text(Lens.sub.label));
+      await tester.pumpAndSettle();
+
+      expect(find.text(Lens.sub.title), findsOneWidget);
+    });
+
+    testWidgets('Lens ที่ไม่ได้เปิดอยู่ยังอยู่ในต้นไม้ (จำ state ไว้)', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+
+      // go_router สร้างสาขาแบบ lazy — สาขาที่ยังไม่เคยเปิดจะยังไม่อยู่ในต้นไม้
+      expect(find.byType(SubPage, skipOffstage: false), findsNothing);
+
+      await tester.tap(find.text(Lens.sub.label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Lens.time.label));
+      await tester.pumpAndSettle();
+
+      // เปิดครบแล้ว IndexedStack เก็บทุกสาขาไว้ ของเดิมไม่ถูกทิ้งตอนสลับ
+      expect(find.byType(TimePage), findsOneWidget);
+      expect(find.byType(SpacePage, skipOffstage: false), findsOneWidget);
+      expect(find.byType(SubPage, skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('ปุ่ม + เปลี่ยนสีตาม Lens', (tester) async {
+      await pumpToSpace(tester);
+      final add = find.byIcon(Icons.add_rounded);
+
+      expect(decorationColorOf(tester, add), spaceAccent.hex);
+
+      await tester.tap(find.text(Lens.time.label));
+      await tester.pumpAndSettle();
+      expect(decorationColorOf(tester, add), timeAccent.hex);
+
+      await tester.tap(find.text(Lens.sub.label));
+      await tester.pumpAndSettle();
+      expect(decorationColorOf(tester, add), subAccent.hex);
+    });
+
+    testWidgets('กดปุ่ม + ได้ทุก Lens โดยยังไม่มีอะไรเกิดขึ้นใน ticket นี้', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+
+      for (final lens in Lens.values) {
+        if (lens != Lens.space) {
+          await tester.tap(find.text(lens.label));
+          await tester.pumpAndSettle();
+        }
+
+        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.pumpAndSettle();
+
+        expect(find.text(lens.title), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  });
+
+  group('ธีม', () {
+    testWidgets('ธีมสว่างใช้ token ชุดสว่าง', (tester) async {
+      await pumpToSpace(tester);
+
+      final t = tokensOf(tester, find.byType(SpacePage));
+      expect(t.dark, isFalse);
+      expect(t.bg, const Color(0xFFF5F4F0));
+    });
+
+    testWidgets('ระบบตั้งเป็นมืด แอปใช้ token ชุดมืด', (tester) async {
+      tester.view.platformDispatcher.platformBrightnessTestValue =
+          Brightness.dark;
+      addTearDown(
+        tester.view.platformDispatcher.clearPlatformBrightnessTestValue,
+      );
+
+      await pumpToSpace(tester);
+
+      final t = tokensOf(tester, find.byType(SpacePage));
+      expect(t.dark, isTrue);
+      expect(t.bg, const Color(0xFF171512));
+    });
+  });
+
+  group('AppTokens', () {
+    test('ธีมมืดใช้สีหลักผสมโปร่งใส ไม่ใช่เฉด soft ของธีมสว่าง', () {
+      final light = buildLightTheme().extension<AppTokens>()!;
+      final dark = buildDarkTheme().extension<AppTokens>()!;
+
+      expect(light.surfaceOf(spaceAccent), spaceAccent.soft);
+      expect(light.inkOf(spaceAccent), spaceAccent.deep);
+
+      expect(dark.surfaceOf(spaceAccent), isNot(spaceAccent.soft));
+      expect(dark.surfaceOf(spaceAccent).a, closeTo(0.14, 0.01));
+      expect(dark.inkOf(spaceAccent), spaceAccent.hex);
+    });
+
+    test('lerp สลับที่ครึ่งทาง ไม่ค้างอยู่ธีมเดิม', () {
+      final light = buildLightTheme().extension<AppTokens>()!;
+      final dark = buildDarkTheme().extension<AppTokens>()!;
+
+      expect(light.lerp(dark, 0.2).dark, isFalse);
+      expect(light.lerp(dark, 0.8).dark, isTrue);
+      expect(light.lerp(null, 0.8).dark, isFalse);
+      expect(light.copyWith(), same(light));
+    });
+  });
+
+  group('แถบล่าง', () {
+    testWidgets('ปิดอนิเมชันไว้ ตัวชี้ไม่ต้องเลื่อน', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: LensNavBar(
+                lenses: Lens.values,
+                current: Lens.space,
+                onSelect: (_) {},
+                onAdd: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final indicator = tester.widget<AnimatedPositioned>(
+        find.byType(AnimatedPositioned),
+      );
+      expect(indicator.duration, Duration.zero);
+    });
+
+    testWidgets('ซ่อน Lens ได้ ตัวชี้ยังอยู่ถูกช่อง', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          home: Scaffold(
+            body: LensNavBar(
+              lenses: const [Lens.space, Lens.time],
+              current: Lens.time,
+              onSelect: (_) {},
+              onAdd: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(Lens.sub.label), findsNothing);
+
+      final box = tester.getRect(find.byType(AnimatedPositioned));
+      final bar = tester.getRect(find.byType(LensNavBar));
+      expect(box.center.dx, greaterThan(bar.center.dx * 0.5));
+    });
+  });
+}

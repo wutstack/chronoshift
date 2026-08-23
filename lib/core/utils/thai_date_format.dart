@@ -1,0 +1,53 @@
+/// จุดเดียวในแอปที่แปลงวันที่เป็นข้อความภาษาไทย
+///
+/// ข้อมูลถูกเก็บและคำนวณเป็น ค.ศ. เสมอ การบวก 543 เกิดขึ้นที่นี่เท่านั้น
+/// วิดเจ็ตห้ามบวกเอง และห้ามประกอบชื่อเดือน/ชื่อวันเอง
+///
+/// ต้องเรียก `initializeDateFormatting('th')` ก่อนใช้งาน (ทำใน main.dart)
+library;
+
+import 'package:intl/intl.dart';
+
+const _thai = 'th';
+
+/// ปี พ.ศ. ของวันที่นี้
+int buddhistYear(DateTime date) => date.year + 543;
+
+/// วันที่แบบสั้น เช่น `9 มิ.ย.`
+String thaiDay(DateTime date) => DateFormat('d MMM', _thai).format(date);
+
+/// วันที่เต็มพร้อมปี พ.ศ. เช่น `9 มิ.ย. 2569`
+String thaiFullDate(DateTime date) => '${thaiDay(date)} ${buddhistYear(date)}';
+
+/// ชื่อวันเต็ม เช่น `วันอังคาร`
+String thaiWeekday(DateTime date) => DateFormat('EEEE', _thai).format(date);
+
+/// ช่วงวันที่แบบย่อ คืน `null` เมื่อไม่มีวันที่ทั้งสองฝั่ง
+///
+/// - `9 มิ.ย.` — มีข้างเดียว หรือเป็นวันเดียวกัน
+/// - `9–14 มิ.ย.` — เดือนและปีเดียวกัน ยุบชื่อเดือนเหลือครั้งเดียว
+/// - `30 พ.ค. – 4 มิ.ย.` — คนละเดือน
+///
+// ponytail: ข้ามปีแล้วยังไม่มีปีกำกับ ตามต้นแบบ ถ้าเจอเคสที่กำกวมจริงบนจอ
+// ให้เติมปี พ.ศ. เฉพาะตอนปีไม่ตรงกัน แล้วแก้เทสต์คู่กัน
+String? thaiRange(DateTime? start, DateTime? end) {
+  if (start == null && end == null) return null;
+  if (start == null) return thaiDay(end!);
+  if (end == null) return thaiDay(start);
+
+  if (start.year == end.year && start.month == end.month) {
+    return start.day == end.day
+        ? thaiDay(start)
+        : '${start.day}–${thaiDay(end)}';
+  }
+  return '${thaiDay(start)} – ${thaiDay(end)}';
+}
+
+/// วันปัจจุบันแบบตัดเวลาออก
+///
+/// อ่านใหม่ทุกครั้งที่ต้องใช้ ห้ามเก็บผลลัพธ์ไว้ในตัวแปรระดับโมดูล — แอปถูกเปิด
+/// ค้างข้ามคืนได้ ถ้า cache ไว้ สถานะ "วันนี้" จะค้างอยู่ที่เมื่อวาน
+DateTime today() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}

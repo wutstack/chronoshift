@@ -1,0 +1,143 @@
+import 'dart:async';
+
+import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/features/shell/add_dispatch.dart';
+import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+
+/// กรอบของแอป: หัวจอ + เนื้อของ Lens ปัจจุบัน + แถบล่าง
+///
+/// สร้างครั้งเดียวและอยู่ยาว ส่วนเนื้อข้างในสลับด้วย `StatefulShellRoute`
+/// ซึ่งเก็บ state ของทุกสาขาไว้ให้ (`IndexedStack`)
+class AppShell extends StatelessWidget {
+  const AppShell({required this.navigationShell, super.key});
+
+  final StatefulNavigationShell navigationShell;
+
+  /// Lens ที่แสดงในแถบล่าง — ticket 13 จะให้ซ่อน Sub ได้จากหน้าตั้งค่า
+  List<Lens> get _lenses => Lens.values;
+
+  Lens get _current => _lenses[navigationShell.currentIndex];
+
+  void _select(BuildContext context, Lens lens) {
+    if (lens == _current) return;
+    // ต้นแบบงดสั่นเมื่อผู้ใช้เปิดโหมดลดการเคลื่อนไหว
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      unawaited(HapticFeedback.selectionClick());
+    }
+    navigationShell.goBranch(_lenses.indexOf(lens));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              SafeArea(bottom: false, child: _Header(lens: _current)),
+              Expanded(child: navigationShell),
+            ],
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: LensNavBar(
+              lenses: _lenses,
+              current: _current,
+              onSelect: (lens) => _select(context, lens),
+              onAdd: () => openAddSheet(context, _current),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.lens});
+
+  final Lens lens;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final t = context.tokens;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  lens.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleLarge,
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  lens.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall!.copyWith(color: t.ink2),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 11),
+          _LensBadge(lens: lens),
+        ],
+      ),
+    );
+  }
+}
+
+/// ป้ายทึบมุมขวาบนที่บอกว่าตอนนี้อยู่ Lens ไหน
+class _LensBadge extends StatelessWidget {
+  const _LensBadge({required this.lens});
+
+  final Lens lens;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 6, 13, 6),
+      decoration: BoxDecoration(
+        color: t.solid,
+        borderRadius: BorderRadius.circular(radiusChip),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: lens.accent.hex,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            lens.label,
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium!.copyWith(color: t.solidFg),
+          ),
+        ],
+      ),
+    );
+  }
+}
