@@ -10,10 +10,26 @@ extension TaskGroupX on TaskGroup {
   String get key => project?.id ?? 'inbox';
 
   /// งานที่ยังต้องทำ — ตัวที่อยู่ในรายการหลัก
-  List<Task> get undone => tasks.where((t) => !t.done).toList();
+  List<Task> get undone => sortTasks(tasks.where((t) => !t.done));
 
   /// งานที่เสร็จแล้ว — ตัวที่ถูกยุบไว้ใต้แถบ "เสร็จแล้ว N รายการ"
-  List<Task> get done => tasks.where((t) => t.done).toList();
+  List<Task> get done => sortTasks(tasks.where((t) => t.done));
+}
+
+/// เรียงงานตามลำดับที่ควรลงมือจริง โดยไม่เปลี่ยนรายการต้นฉบับ
+List<Task> sortTasks(Iterable<Task> tasks) {
+  final sorted = tasks.toList()
+    ..sort((a, b) {
+      if (a.done != b.done) return a.done ? 1 : -1;
+
+      final aStart = a.startDate ?? a.endDate;
+      final bStart = b.startDate ?? b.endDate;
+      if (aStart == null && bStart != null) return 1;
+      if (aStart != null && bStart == null) return -1;
+      if (aStart == null && bStart == null) return 0;
+      return aStart!.compareTo(bStart!);
+    });
+  return sorted;
 }
 
 /// จัดงานเข้ากลุ่มตามกติกาของดีไซน์

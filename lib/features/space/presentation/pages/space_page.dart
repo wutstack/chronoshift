@@ -25,12 +25,29 @@ class SpacePage extends StatefulWidget {
   State<SpacePage> createState() => _SpacePageState();
 }
 
-class _SpacePageState extends State<SpacePage> {
+class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
   /// key ของกลุ่มที่ผู้ใช้กางแถบ "เสร็จแล้ว N รายการ" ไว้
   ///
   /// อยู่ที่หน้าไม่ใช่ในกลุ่ม เพราะ `ListView.builder` สร้าง/ทิ้ง widget ของกลุ่ม
   /// ตามการเลื่อนจอ ถ้าเก็บไว้ในกลุ่มแถบจะหุบเองตอนเลื่อนกลับมา
   final _expandedGroups = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
 
   /// กาง/หุบแถบงานที่เสร็จแล้วของกลุ่มหนึ่ง — คนละเรื่องกับการติ๊กงานเสร็จ
   /// ซึ่งเป็นหน้าที่ของ `TasksCubit.toggleDone`

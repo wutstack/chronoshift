@@ -14,13 +14,21 @@ Project _project({String id = 'p1', String name = 'รีแบรนด์เ�
   );
 }
 
-Task _task({String id = 't1', String? projectId}) {
+Task _task({
+  String id = 't1',
+  String? projectId,
+  DateTime? startDate,
+  DateTime? endDate,
+  bool done = false,
+}) {
   final now = DateTime.utc(2026, 8, 23);
   return Task(
     id: id,
     title: 'ออกแบบหน้าแรก',
-    done: false,
+    done: done,
     projectId: projectId,
+    startDate: startDate,
+    endDate: endDate,
     createdAt: now,
     updatedAt: now,
   );
@@ -114,6 +122,47 @@ void main() {
 
       expect(group.undone.map((t) => t.id), ['t1', 't3']);
       expect(group.done.map((t) => t.id), ['t2']);
+    });
+
+    test('เรียงงานที่ยังไม่เสร็จและมีวันที่ก่อนงานที่เสร็จหรือไม่มีวันที่', () {
+      final tasks = [
+        _task(id: 'ไม่มีวันที่'),
+        _task(
+          id: 'เสร็จแล้ว',
+          done: true,
+          startDate: DateTime(2026, 6),
+          endDate: DateTime(2026, 6),
+        ),
+        _task(
+          id: 'วันเริ่มทีหลัง',
+          startDate: DateTime(2026, 6, 14),
+          endDate: DateTime(2026, 6, 14),
+        ),
+        _task(
+          id: 'วันเริ่มก่อน',
+          startDate: DateTime(2026, 6, 9),
+          endDate: DateTime(2026, 6, 9),
+        ),
+      ];
+
+      expect(sortTasks(tasks).map((t) => t.id), [
+        'วันเริ่มก่อน',
+        'วันเริ่มทีหลัง',
+        'ไม่มีวันที่',
+        'เสร็จแล้ว',
+      ]);
+    });
+
+    test('วันที่ข้างเดียวใช้เป็นวันเริ่มสำหรับการเรียง', () {
+      final tasks = [
+        _task(id: 'มีแต่วันจบ', endDate: DateTime(2026, 6, 9)),
+        _task(id: 'มีแต่วันเริ่ม', startDate: DateTime(2026, 6, 14)),
+      ];
+
+      expect(sortTasks(tasks).map((t) => t.id), [
+        'มีแต่วันจบ',
+        'มีแต่วันเริ่ม',
+      ]);
     });
   });
 

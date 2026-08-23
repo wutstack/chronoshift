@@ -178,13 +178,13 @@ class SheetSaveBar extends StatelessWidget {
                   width: 54,
                   height: 54,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFBE9E6),
-                    border: Border.all(color: const Color(0xFFEFC9C2)),
+                    color: t.statusOverdueBg,
+                    border: Border.all(color: t.statusOverdueBorder),
                     borderRadius: BorderRadius.circular(radiusButton),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.delete_outline_rounded,
-                    color: Color(0xFFCE4636),
+                    color: t.statusOverdueFg,
                   ),
                 ),
               ),

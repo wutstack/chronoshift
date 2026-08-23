@@ -7,6 +7,7 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
+import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
@@ -32,6 +33,8 @@ Task _task({
   String? projectId,
   String detail = '',
   String note = '',
+  DateTime? startDate,
+  DateTime? endDate,
 }) {
   final now = DateTime.utc(2026, 8, 23);
   return Task(
@@ -41,6 +44,8 @@ Task _task({
     projectId: projectId,
     detail: detail,
     note: note,
+    startDate: startDate,
+    endDate: endDate,
     createdAt: now,
     updatedAt: now,
   );
@@ -325,6 +330,36 @@ void main() {
       expect(title.style?.decoration, TextDecoration.lineThrough);
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, lessThan(1));
     });
+
+    testWidgets('ชิปแสดงช่วงวันที่และ semantics ของสถานะ', (tester) async {
+      final current = today();
+      final start = current.subtract(const Duration(days: 2));
+      final end = current.subtract(const Duration(days: 1));
+      await pumpInApp(
+        tester,
+        TaskCard(
+          task: _task(startDate: start, endDate: end),
+          onTap: () {},
+          onToggleDone: () {},
+        ),
+      );
+
+      final range = thaiRange(start, end)!;
+      expect(find.text(range), findsOneWidget);
+      expect(find.bySemanticsLabel('$range เลยกำหนด'), findsOneWidget);
+    });
+
+    testWidgets('งานไม่มีวันที่แสดงข้อความและ semantics ว่าไม่มีวันที่', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        TaskCard(task: _task(), onTap: () {}, onToggleDone: () {}),
+      );
+
+      expect(find.text('ไม่มีวันที่'), findsOneWidget);
+      expect(find.bySemanticsLabel('ไม่มีวันที่'), findsOneWidget);
+    });
   });
 
   group('โฟลว์จริงทั้งเส้น', () {
@@ -345,6 +380,50 @@ void main() {
       expect(find.text('กล่องเข้า'), findsOneWidget);
       expect(find.text('จองตั๋วเครื่องบิน'), findsOneWidget);
       expect(find.text('ยังไม่มีงาน'), findsNothing);
+    });
+
+    testWidgets('งานบนจอเรียงตามวันเริ่มก่อนงานที่ไม่มีวันที่', (tester) async {
+      final repository = getIt<TaskRepository>();
+      final current = today();
+      await repository.create(
+        title: 'ไม่มีวันที่',
+        detail: '',
+        note: '',
+      );
+      await repository.create(
+        title: 'เริ่มทีหลัง',
+        startDate: current.add(const Duration(days: 2)),
+        endDate: current.add(const Duration(days: 2)),
+        detail: '',
+        note: '',
+      );
+      await repository.create(
+        title: 'เริ่มก่อน',
+        startDate: current.subtract(const Duration(days: 1)),
+        endDate: current,
+        detail: '',
+        note: '',
+      );
+
+      await pumpToSpace(tester);
+
+      Finder cardWithTitle(String title) => find.ancestor(
+        of: find.text(title).first,
+        matching: find.byType(TaskCard),
+      );
+
+      expect(
+        tester.getTopLeft(cardWithTitle('เริ่มก่อน')).dy,
+        lessThan(
+          tester.getTopLeft(cardWithTitle('เริ่มทีหลัง')).dy,
+        ),
+      );
+      expect(
+        tester.getTopLeft(cardWithTitle('เริ่มทีหลัง')).dy,
+        lessThan(
+          tester.getTopLeft(cardWithTitle('ไม่มีวันที่')).dy,
+        ),
+      );
     });
 
     testWidgets('โปรเจกต์เปล่าถูกซ่อน แต่โผล่พร้อมกล่องเส้นประเมื่อกรองมัน', (

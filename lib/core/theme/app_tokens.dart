@@ -95,6 +95,42 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get controlBorder =>
       dark ? const Color(0xFF4A463E) : const Color(0xFFD6D3CA);
 
+  /// สีพื้นชิปสถานะที่ยังอยู่ในช่วงทำงาน
+  Color get statusActiveBg =>
+      dark ? timeAccent.hex.withValues(alpha: 0.14) : const Color(0xFFE9EFFC);
+
+  /// สีตัวอักษรชิปสถานะที่ยังอยู่ในช่วงทำงาน
+  Color get statusActiveFg => dark ? timeAccent.hex : const Color(0xFF2F57BC);
+
+  /// สีพื้นชิปสถานะเลยกำหนด
+  Color get statusOverdueBg => dark
+      ? const Color(0xFFCE4636).withValues(alpha: 0.14)
+      : const Color(0xFFFBE9E6);
+
+  /// สีเส้นขอบชิปและปุ่มลบของสถานะเลยกำหนด
+  Color get statusOverdueBorder => dark
+      ? const Color(0xFFCE4636).withValues(alpha: 0.35)
+      : const Color(0xFFEFC9C2);
+
+  /// สีตัวอักษรชิปและปุ่มลบของสถานะเลยกำหนด
+  Color get statusOverdueFg => const Color(0xFFCE4636);
+
+  /// สีพื้นชิปสถานะอนาคต
+  Color get statusFutureBg => dark
+      ? const Color(0xFFDDA63C).withValues(alpha: 0.14)
+      : const Color(0xFFF7EFD8);
+
+  /// สีตัวอักษรชิปสถานะอนาคต
+  Color get statusFutureFg =>
+      dark ? const Color(0xFFDDA63C) : const Color(0xFFA9791C);
+
+  /// สีพื้นชิปที่ไม่มีวันที่
+  Color get statusNoneBg =>
+      dark ? inboxColor.hex.withValues(alpha: 0.14) : const Color(0xFFF0EEE9);
+
+  /// สีตัวอักษรชิปที่ไม่มีวันที่
+  Color get statusNoneFg => dark ? ink2 : const Color(0xFF8A8780);
+
   // ไม่มีที่ไหนต้องก็อปทีละฟิลด์ ถ้าวันหนึ่งต้องการค่อยเติมพารามิเตอร์
   @override
   AppTokens copyWith() => this;
