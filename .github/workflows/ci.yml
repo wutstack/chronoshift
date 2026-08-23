@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          # ต้องตรงกับเวอร์ชันที่ใช้ในเครื่อง (fvm 3.44.0) ไม่งั้นผลต่างกันได้
+          flutter-version: 3.44.0
+          channel: stable
+          cache: true
+
+      - name: ติดตั้ง dependency
+        run: flutter pub get
+
+      # ไฟล์ที่ codegen สร้างไม่ได้ commit ลง git จึงต้องสร้างใหม่ก่อนทุกครั้ง
+      # ไม่งั้น analyze จะฟ้องว่าหา part ไม่เจอทันทีที่มีคลาส freezed/drift
+      - name: สร้างโค้ดจาก build_runner
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: ตรวจ lint
+        run: flutter analyze
+
+      - name: รันเทสต์พร้อมเก็บ coverage
+        run: flutter test --coverage
+
+      - name: บังคับเกณฑ์ coverage 80%
+        run: dart run tool/check_coverage.dart
