@@ -139,6 +139,31 @@ class SheetField extends StatelessWidget {
   }
 }
 
+/// คำเตือนใต้ช่องกรอกที่ค่ายังใช้ไม่ได้ เช่น วันจบมาก่อนวันเริ่ม
+///
+/// อยู่คู่กับ [SheetField] ที่นี่เพราะทุกฟอร์มมีกติกาที่ต้องเตือนแบบเดียวกัน
+/// และสีต้องมาจาก `colorScheme.error` ที่เดียว ไม่ใช่ต่างฟอร์มต่างหยิบ
+class SheetError extends StatelessWidget {
+  const SheetError(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        message,
+        style: theme.textTheme.labelSmall!.copyWith(
+          color: theme.colorScheme.error,
+        ),
+      ),
+    );
+  }
+}
+
 /// แถบล่างของ sheet: ปุ่มบันทึก และปุ่มลบเฉพาะตอนแก้ไข
 class SheetSaveBar extends StatelessWidget {
   const SheetSaveBar({

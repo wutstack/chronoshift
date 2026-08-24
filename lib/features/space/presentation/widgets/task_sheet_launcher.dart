@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
-import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
@@ -13,10 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// เปิดฟอร์มงาน แล้วต่อผลลัพธ์เข้ากับ cubit
 Future<void> openTaskSheet(BuildContext context, {Task? task}) {
   final tasks = context.read<TasksCubit>();
-  final projects = switch (context.read<ProjectsCubit>().state) {
-    ProjectsLoaded(:final projects) => projects,
-    ProjectsLoading() => const <Project>[],
-  };
+  final projects = context.read<ProjectsCubit>().projectsOrEmpty;
 
   void save(TaskDraft draft) {
     if (task == null) {

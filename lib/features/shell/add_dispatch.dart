@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/event_sheet_launcher.dart';
 import 'package:flutter/widgets.dart';
 
 /// ปุ่ม + มีปุ่มเดียวบน shell แต่สร้างของคนละอย่างตาม Lens ที่เปิดอยู่
@@ -13,7 +14,7 @@ void openAddSheet(BuildContext context, Lens lens) {
     case Lens.space:
       unawaited(openTaskSheet(context));
     case Lens.time:
-      return; // ticket 08 — ฟอร์มนัดหมาย
+      unawaited(openEventSheet(context));
     case Lens.sub:
       return; // ticket 10 — ฟอร์มบริการ
   }

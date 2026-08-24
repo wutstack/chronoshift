@@ -4,18 +4,18 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] ตาราง events ใน drift (id uuid, project_id nullable, title, event_date, start_time, **end_time บังคับมีค่า**, kind online/onsite, meeting_link, travel_minutes, created_at, updated_at) เวลาเก็บเป็น HH:mm local — `supabase_schema.sql` ให้ end_time เป็น null ได้ แต่ v1 บังคับมีค่าเพราะการตรวจนัดชนใน ticket 09 ต้องใช้ ต้องไล่แก้ schema ฝั่ง Supabase ตอน phase 2
-- [ ] บังคับ เวลาจบ ≥ เวลาเริ่ม (schema มี CHECK ข้อนี้) และ `events.project_id` เป็น ON DELETE SET NULL เหมือน tasks — ลบโปรเจกต์แล้วนัดต้องไม่หายไปด้วย
-- [ ] domain + repository + use case ของ Event ครบ list-by-date / create / update / delete
-- [ ] กติกา "งานที่กำลังทำในวันนี้": งานที่ยังไม่เสร็จและช่วงวันที่คร่อมวันที่ที่เลือกอยู่ โดยวันจบ = วันที่เลือก ถือเป็น "ครบกำหนด" — อยู่ใน domain พร้อมเทสต์
-- [ ] ตัวเลือกโปรเจกต์ของนัดหมาย**ไม่มีกล่องเข้า** ค่าตั้งต้นคือโปรเจกต์แรก แต่ถ้ายังไม่มีโปรเจกต์เลยให้บันทึกนัดโดยไม่มีโปรเจกต์ได้และแสดงเป็น "กล่องเข้า" สีเทา
-- [ ] ฟอร์มนัดเติมค่าตั้งต้นเป็นวันที่ที่เปิดค้างอยู่ และเวลา 09:00–10:00
-- [ ] เพิ่ม url_launcher เฉพาะ ticket นี้ — ปุ่ม "เข้าประชุม" โผล่เฉพาะนัดออนไลน์ที่มีลิงก์ และเปิดลิงก์ออกนอกแอป
-- [ ] แตะงานในรายการวันแล้วกระโดดไป Space ที่กรองโปรเจกต์ของงานนั้น
-- [ ] empty state "ไม่มีนัดหมายในวันนี้" เมื่อวันนั้นไม่มีนัด
-- [ ] เทสต์: กติกางานคร่อมวัน, repository กับ drift in-memory, bloc ของมุมมองวัน, widget test การเลื่อนวันและปุ่มกลับมาวันนี้
+- [x] ตาราง events ใน drift (id uuid, project_id nullable, title, event_date, start_time, **end_time บังคับมีค่า**, kind online/onsite, meeting_link, travel_minutes, created_at, updated_at) เวลาเก็บเป็น HH:mm local — `supabase_schema.sql` ให้ end_time เป็น null ได้ แต่ v1 บังคับมีค่าเพราะการตรวจนัดชนใน ticket 09 ต้องใช้ ต้องไล่แก้ schema ฝั่ง Supabase ตอน phase 2
+- [x] บังคับ เวลาจบ ≥ เวลาเริ่ม (schema มี CHECK ข้อนี้) และ `events.project_id` เป็น ON DELETE SET NULL เหมือน tasks — ลบโปรเจกต์แล้วนัดต้องไม่หายไปด้วย
+- [x] domain + repository + use case ของ Event ครบ list-by-date / create / update / delete
+- [x] กติกา "งานที่กำลังทำในวันนี้": งานที่ยังไม่เสร็จและช่วงวันที่คร่อมวันที่ที่เลือกอยู่ โดยวันจบ = วันที่เลือก ถือเป็น "ครบกำหนด" — อยู่ใน domain พร้อมเทสต์
+- [x] ตัวเลือกโปรเจกต์ของนัดหมาย**ไม่มีกล่องเข้า** ค่าตั้งต้นคือโปรเจกต์แรก แต่ถ้ายังไม่มีโปรเจกต์เลยให้บันทึกนัดโดยไม่มีโปรเจกต์ได้และแสดงเป็น "กล่องเข้า" สีเทา
+- [x] ฟอร์มนัดเติมค่าตั้งต้นเป็นวันที่ที่เปิดค้างอยู่ และเวลา 09:00–10:00
+- [x] เพิ่ม url_launcher เฉพาะ ticket นี้ — ปุ่ม "เข้าประชุม" โผล่เฉพาะนัดออนไลน์ที่มีลิงก์ และเปิดลิงก์ออกนอกแอป
+- [x] แตะงานในรายการวันแล้วกระโดดไป Space ที่กรองโปรเจกต์ของงานนั้น
+- [x] empty state "ไม่มีนัดหมายในวันนี้" เมื่อวันนั้นไม่มีนัด
+- [x] เทสต์: กติกางานคร่อมวัน, repository กับ drift in-memory, bloc ของมุมมองวัน, widget test การเลื่อนวันและปุ่มกลับมาวันนี้
 
 **ดีไซน์อ้างอิง:** `time.jsx` → `DayView` `EventItem` `TimeView` · `sheet.jsx` → `AddSheet` (kind = event) · `data.jsx` → `SEED_EVENTS` ดูรูปร่างฟิลด์ `toMin` `fromMin`
 

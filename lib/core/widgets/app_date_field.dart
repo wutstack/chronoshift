@@ -55,12 +55,16 @@ class AppDateField extends StatelessWidget {
               Icon(Icons.calendar_today_outlined, size: 16, color: t.ink2),
               const SizedBox(width: 9),
               Expanded(
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    color: value == null ? t.ink3 : t.ink,
+                // ตัวเลขวันที่อยู่ใน label ของ Semantics ข้างนอกแล้ว ถ้าไม่กัน
+                // ไว้ screen reader จะอ่านวันที่ซ้ำสองรอบ
+                child: ExcludeSemantics(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                      color: value == null ? t.ink3 : t.ink,
+                    ),
                   ),
                 ),
               ),

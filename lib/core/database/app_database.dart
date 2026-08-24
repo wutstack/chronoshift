@@ -1,3 +1,5 @@
+import 'package:chronoshifts/core/domain/day_time.dart';
+import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
@@ -19,6 +21,20 @@ class DateOnlyConverter extends TypeConverter<DateTime, String> {
       '${value.year.toString().padLeft(4, '0')}-'
       '${value.month.toString().padLeft(2, '0')}-'
       '${value.day.toString().padLeft(2, '0')}';
+}
+
+/// เก็บเวลาของนัดเป็นข้อความ `HH:mm` ตามชนิด `time` ของ Postgres
+///
+/// เก็บเป็นจำนวนนาทีก็ทำได้และเทียบง่ายกว่า แต่จะ sync ขึ้น Supabase ไม่ได้
+/// โดยไม่แปลงทั้งคอลัมน์ และไปนั่งอ่านฐานข้อมูลตรง ๆ ตอนดีบักไม่รู้เรื่อง
+class DayTimeConverter extends TypeConverter<Duration, String> {
+  const DayTimeConverter();
+
+  @override
+  Duration fromSql(String fromDb) => parseDayTime(fromDb);
+
+  @override
+  String toSql(Duration value) => formatDayTime(value);
 }
 
 /// โปรเจกต์ — แกนร่วมที่งานและนัดหมายสังกัด
@@ -89,7 +105,61 @@ class Tasks extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Projects, Tasks])
+/// นัดหมาย — อยู่ในวันเดียว มีเวลาเริ่ม–จบ
+///
+/// เก็บ `project_id` เป็น `ON DELETE SET NULL` เหมือนงาน ลบโปรเจกต์แล้วนัดต้อง
+/// ยังอยู่ (แค่ไม่สังกัดใคร) เพราะนัดที่ผู้ใช้จดไว้คือของจริงในปฏิทินของเขา
+/// ไม่ใช่ของที่แถมมากับโปรเจกต์
+@DataClassName('EventRow')
+class Events extends Table {
+  TextColumn get id => text()();
+
+  /// null = ไม่สังกัดโปรเจกต์ แสดงเป็น "กล่องเข้า"
+  TextColumn get projectId => text().nullable().references(
+    Projects,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+
+  TextColumn get title => text().withLength(min: 1, max: 200)();
+
+  TextColumn get eventDate => text().map(const DateOnlyConverter())();
+
+  TextColumn get startTime => text().map(const DayTimeConverter())();
+
+  /// บังคับมีค่าใน v1 ต่างจาก schema ฝั่ง Supabase ที่ให้ null ได้ —
+  /// การตรวจนัดชนใน ticket 09 ต้องใช้เวลาจบ
+  TextColumn get endTime => text().map(const DayTimeConverter())();
+
+  /// เก็บชื่อค่าของ [EventKind] ตรง ๆ ให้ตรงกับ CHECK ของ Supabase
+  ///
+  /// ตารางในไฟล์นี้อ้าง enum ของฟีเจอร์ได้ เพราะค่าที่คอลัมน์ยอมรับคือส่วนหนึ่ง
+  /// ของ schema อยู่แล้ว — แยกออกไปก็ได้แค่ switch แปลงสตริงซ้ำสองที่
+  TextColumn get kind => textEnum<EventKind>()();
+
+  TextColumn get meetingLink => text().withDefault(const Constant(''))();
+
+  IntColumn get travelMinutes => integer().withDefault(const Constant(30))();
+
+  DateTimeColumn get createdAt => dateTime()();
+
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  /// ด่านสุดท้ายของกติกา "เวลาจบ ≥ เวลาเริ่ม" ที่ชั้น domain บังคับอยู่แล้ว
+  ///
+  /// เทียบข้อความได้ตรงเพราะ `HH:mm` เติมศูนย์หน้าเสมอ ลำดับตัวอักษรจึงเท่ากับ
+  /// ลำดับเวลา (`09:00` < `10:00`) เก็บไว้เพื่อให้ bug ที่เล็ดลอด domain ไป
+  /// ดังตอนเขียน ไม่ใช่ไปโผล่เป็นนัดเพี้ยนบนจอ
+  @override
+  List<String> get customConstraints => const [
+    'CHECK (end_time >= start_time)',
+  ];
+}
+
+@DriftDatabase(tables: [Projects, Tasks, Events])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'chronoshift'));
@@ -105,7 +175,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// เพิ่มขึ้นทีละหนึ่งเมื่อมีตารางใหม่ (งาน นัดหมาย บริการ)
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

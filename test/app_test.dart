@@ -152,16 +152,22 @@ void main() {
       Navigator.of(tester.element(find.text('งานใหม่'))).pop();
       await tester.pumpAndSettle();
 
-      // ticket 08 กับ 10 จะมาเสียบฟอร์มของตัวเองทีหลัง ตอนนี้กดแล้วต้องเงียบ
-      for (final lens in [Lens.time, Lens.sub]) {
-        await tester.tap(find.text(lens.label));
-        await tester.pumpAndSettle();
-        await tester.tap(add);
-        await tester.pumpAndSettle();
+      await tester.tap(find.text(Lens.time.label));
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.text('นัดหมายใหม่'), findsOneWidget, reason: 'ticket 08');
+      Navigator.of(tester.element(find.text('นัดหมายใหม่'))).pop();
+      await tester.pumpAndSettle();
 
-        expect(find.text(lens.title), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      }
+      // ticket 10 จะมาเสียบฟอร์มบริการทีหลัง ตอนนี้กดแล้วต้องเงียบ
+      await tester.tap(find.text(Lens.sub.label));
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+
+      expect(find.text(Lens.sub.title), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

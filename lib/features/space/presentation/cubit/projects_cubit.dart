@@ -34,6 +34,15 @@ class ProjectsCubit extends Cubit<ProjectsState> {
 
   StreamSubscription<List<Project>>? _subscription;
 
+  /// โปรเจกต์ที่มีอยู่ตอนนี้ ระหว่างยังโหลดไม่เสร็จถือว่ายังไม่มี
+  ///
+  /// ทุกฟอร์มที่ให้เลือกโปรเจกต์ต้องแตกสถานะแบบเดียวกันหมด (งาน · นัดหมาย ·
+  /// บริการใน ticket 10) แยก switch ไว้ที่นี่ที่เดียว ไม่ให้ไปซ้ำในทุก launcher
+  List<Project> get projectsOrEmpty => switch (state) {
+    ProjectsLoaded(:final projects) => projects,
+    ProjectsLoading() => const <Project>[],
+  };
+
   void start() {
     _subscription ??= watchProjects().listen(
       (projects) => emit(ProjectsState.loaded(projects)),

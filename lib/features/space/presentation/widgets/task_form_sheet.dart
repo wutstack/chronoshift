@@ -152,16 +152,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
             ),
           ],
         ),
-        if (_rangeError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              'วันจบต้องไม่มาก่อนวันเริ่ม',
-              style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                color: Theme.of(context).colorScheme.error,
-              ),
-            ),
-          ),
+        if (_rangeError != null) const SheetError('วันจบต้องไม่มาก่อนวันเริ่ม'),
         SheetField(
           label: 'รายละเอียดงาน',
           child: TextField(

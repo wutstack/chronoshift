@@ -9,6 +9,10 @@ import 'package:chronoshifts/features/space/domain/usecases/task_usecases.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
+import 'package:chronoshifts/features/time/data/repositories/event_repository_impl.dart';
+import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
+import 'package:chronoshifts/features/time/domain/usecases/event_usecases.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -82,6 +86,32 @@ void configureDependencies({AppDatabase? database}) {
         updateTask: getIt<UpdateTask>(),
         deleteTask: getIt<DeleteTask>(),
         toggleTaskDone: getIt<ToggleTaskDone>(),
+      ),
+    )
+    ..registerLazySingleton<EventRepository>(
+      () => EventRepositoryImpl(getIt<AppDatabase>()),
+    )
+    ..registerLazySingleton<WatchEventsByDate>(
+      () => WatchEventsByDate(getIt<EventRepository>()),
+    )
+    ..registerLazySingleton<CreateEvent>(
+      () => CreateEvent(getIt<EventRepository>()),
+    )
+    ..registerLazySingleton<UpdateEvent>(
+      () => UpdateEvent(getIt<EventRepository>()),
+    )
+    ..registerLazySingleton<DeleteEvent>(
+      () => DeleteEvent(getIt<EventRepository>()),
+    )
+    // ระดับ shell ไม่ใช่ของหน้า Time เพราะปุ่ม + ที่เปิดฟอร์มนัดหมายอยู่บน
+    // แถบล่างของ shell ซึ่งอยู่เหนือหน้าของ Lens — และฟอร์มต้องรู้ว่ามุมมองวัน
+    // เปิดวันไหนค้างอยู่เพื่อใช้เป็นค่าตั้งต้น
+    ..registerLazySingleton<DayCubit>(
+      () => DayCubit(
+        watchEventsByDate: getIt<WatchEventsByDate>(),
+        createEvent: getIt<CreateEvent>(),
+        updateEvent: getIt<UpdateEvent>(),
+        deleteEvent: getIt<DeleteEvent>(),
       ),
     )
     ..registerLazySingleton<ProjectFilterCubit>(ProjectFilterCubit.new)

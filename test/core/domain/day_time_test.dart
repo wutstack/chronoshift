@@ -1,0 +1,79 @@
+import 'package:chronoshifts/core/domain/day_time.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('parseDayTime', () {
+    test('อ่าน HH:mm เป็นระยะจากเที่ยงคืน', () {
+      expect(parseDayTime('00:00'), Duration.zero);
+      expect(parseDayTime('09:30'), const Duration(hours: 9, minutes: 30));
+      expect(parseDayTime('23:59'), const Duration(hours: 23, minutes: 59));
+    });
+
+    test('ค่าที่อ่านไม่ออกต้องดัง ไม่ใช่กลืนเป็นเที่ยงคืน', () {
+      // ถ้าคืน Duration.zero เงียบ ๆ นัดบ่ายสองจะกลายเป็นเที่ยงคืนบนจอ
+      // โดยไม่มีใครรู้ว่าข้อมูลในฐานข้อมูลเสีย
+      expect(() => parseDayTime(''), throwsFormatException);
+      expect(() => parseDayTime('0930'), throwsFormatException);
+      expect(() => parseDayTime('09:30:00'), throwsFormatException);
+      expect(() => parseDayTime('เก้าโมง'), throwsFormatException);
+    });
+  });
+
+  group('formatDayTime', () {
+    test('เติมศูนย์หน้าเสมอ เพื่อให้เรียงตามตัวอักษรได้ตรงกับเรียงตามเวลา', () {
+      expect(formatDayTime(Duration.zero), '00:00');
+      expect(formatDayTime(const Duration(hours: 9)), '09:00');
+      expect(formatDayTime(const Duration(hours: 14, minutes: 5)), '14:05');
+    });
+
+    test('ค่าติดลบวนกลับเป็นเวลาปลายวัน สำหรับเวลาเดินทางของ ticket 09', () {
+      // นัด 00:15 ที่ต้องออกเดินทางก่อน 30 นาที = 23:45 ของเมื่อวาน
+      expect(formatDayTime(const Duration(minutes: -15)), '23:45');
+      expect(formatDayTime(const Duration(hours: 25)), '01:00');
+    });
+
+    test('แปลงไปกลับได้ค่าเดิม', () {
+      for (final text in ['00:00', '07:45', '12:00', '23:59']) {
+        expect(formatDayTime(parseDayTime(text)), text);
+      }
+    });
+  });
+
+  group('assertValidTimeRange', () {
+    test('เวลาจบหลังเวลาเริ่ม หรือเท่ากัน ผ่าน', () {
+      expect(
+        () => assertValidTimeRange(
+          const Duration(hours: 9),
+          const Duration(hours: 10),
+        ),
+        returnsNormally,
+      );
+      // นัดยาวศูนย์นาทีไม่มีประโยชน์ แต่ก็ไม่ผิดกติกา — CHECK ของ schema
+      // เขียนว่า >= ไม่ใช่ >
+      expect(
+        () => assertValidTimeRange(
+          const Duration(hours: 9),
+          const Duration(hours: 9),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('เวลาจบมาก่อนเวลาเริ่ม โยน', () {
+      expect(
+        () => assertValidTimeRange(
+          const Duration(hours: 10),
+          const Duration(hours: 9),
+        ),
+        throwsA(isA<InvalidTimeRangeException>()),
+      );
+    });
+
+    test('ข้อความของ exception บอกว่าผิดเรื่องอะไร', () {
+      expect(
+        const InvalidTimeRangeException().toString(),
+        contains('เวลาจบมาก่อนเวลาเริ่ม'),
+      );
+    });
+  });
+}
