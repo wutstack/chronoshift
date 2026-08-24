@@ -1,4 +1,5 @@
 import 'package:chronoshifts/core/domain/day_time.dart';
+import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 
@@ -25,8 +26,10 @@ class CreateEvent {
     required EventKind kind,
     String? projectId,
     String meetingLink = '',
+    int travelMinutes = defaultTravelMinutes,
   }) {
     assertValidTimeRange(start, end);
+    assertValidTravelMinutes(travelMinutes);
     return _repository.create(
       title: title.trim(),
       date: date,
@@ -35,6 +38,7 @@ class CreateEvent {
       kind: kind,
       projectId: projectId,
       meetingLink: meetingLink.trim(),
+      travelMinutes: travelMinutes,
     );
   }
 }
@@ -47,11 +51,36 @@ class UpdateEvent {
 
   Future<void> call(Event event) {
     assertValidTimeRange(event.start, event.end);
+    assertValidTravelMinutes(event.travelMinutes);
     return _repository.update(
       event.copyWith(
         title: event.title.trim(),
         meetingLink: event.meetingLink.trim(),
       ),
+    );
+  }
+}
+
+/// หานัดที่เวลาไม่ว่างทับกับนัดที่กำลังจะบันทึก คืน `null` ถ้าเวลาว่าง
+///
+/// อ่านนัดของวันนั้นมาหนึ่งครั้งด้วย `.first` ไม่ได้ subscribe ค้างไว้ เพราะนี่
+/// คือคำถามที่ถามตอนกดบันทึกครั้งเดียว ไม่ใช่ข้อมูลที่ต้องอัปเดตตามบนจอ
+class FindEventConflict {
+  const FindEventConflict(this._repository);
+
+  final EventRepository _repository;
+
+  Future<Event?> call({
+    required DateTime date,
+    required BusySpan busy,
+    String? excludeId,
+  }) async {
+    final sameDay = await _repository.watchByDate(date).first;
+    return findConflict(
+      date: date,
+      busy: busy,
+      excludeId: excludeId,
+      others: sameDay,
     );
   }
 }

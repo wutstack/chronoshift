@@ -1,0 +1,331 @@
+import 'package:chronoshifts/features/time/domain/conflict.dart';
+import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final _utc = DateTime.utc(2026, 8, 23);
+
+Duration at(int hour, [int minute = 0]) =>
+    Duration(hours: hour, minutes: minute);
+
+Event event({
+  required String id,
+  Duration? start,
+  Duration? end,
+  EventKind kind = EventKind.online,
+  int travelMinutes = 30,
+  DateTime? date,
+}) => Event(
+  id: id,
+  title: id,
+  date: date ?? DateTime(2026, 8, 24),
+  start: start ?? at(9),
+  end: end ?? at(10),
+  kind: kind,
+  travelMinutes: travelMinutes,
+  createdAt: _utc,
+  updatedAt: _utc,
+);
+
+void main() {
+  group('busySpan', () {
+    test('นัดออนไลน์ไม่ว่างแค่ช่วงนัดจริง', () {
+      expect(
+        busySpan(
+          start: at(9),
+          end: at(10),
+          kind: EventKind.online,
+          travelMinutes: 30,
+        ),
+        (from: at(9), to: at(10)),
+      );
+    });
+
+    test('นัดออนไซต์กินเวลาเดินทางก่อนเวลานัดด้วย', () {
+      expect(
+        busySpan(
+          start: at(14),
+          end: at(15),
+          kind: EventKind.onsite,
+          travelMinutes: 45,
+        ),
+        (from: at(13, 15), to: at(15)),
+      );
+    });
+
+    test('เวลาเดินทางศูนย์นาที ช่วงไม่ว่างเท่ากับช่วงนัด', () {
+      expect(
+        busySpan(
+          start: at(14),
+          end: at(15),
+          kind: EventKind.onsite,
+          travelMinutes: 0,
+        ),
+        (from: at(14), to: at(15)),
+      );
+    });
+
+    test('เวลาเดินทางล้นข้ามเที่ยงคืนเป็นค่าติดลบ ไม่ถูกวนกลับ', () {
+      // ถ้าวนกลับเป็น 23:45 ของ "วันนี้" นัดตอนเช้าจะกลายเป็นไม่ว่างตอนดึก
+      // แล้วไปชนกับนัดกลางคืนแบบผิด ๆ การแปลงให้คนอ่านเป็นเรื่องของชั้นแสดงผล
+      expect(
+        busySpan(
+          start: at(0, 15),
+          end: at(1),
+          kind: EventKind.onsite,
+          travelMinutes: 30,
+        ).from,
+        const Duration(minutes: -15),
+      );
+    });
+
+    test('busy ของ Event ใช้กติกาเดียวกัน', () {
+      expect(
+        event(id: 'e1', start: at(14), kind: EventKind.onsite).busy.from,
+        at(13, 30),
+      );
+    });
+  });
+
+  group('busyOverlaps', () {
+    test('ทับกันบางส่วนถือว่าชน', () {
+      expect(
+        busyOverlaps((from: at(9), to: at(10)), (from: at(9, 30), to: at(11))),
+        isTrue,
+      );
+    });
+
+    test('ต่อกันพอดีไม่ถือว่าชน — จบ 10:00 แล้วเริ่ม 10:00', () {
+      expect(
+        busyOverlaps((from: at(9), to: at(10)), (from: at(10), to: at(11))),
+        isFalse,
+      );
+      // สลับข้างต้องได้ผลเดียวกัน
+      expect(
+        busyOverlaps((from: at(10), to: at(11)), (from: at(9), to: at(10))),
+        isFalse,
+      );
+    });
+
+    test('ห่างกันไม่ชน', () {
+      expect(
+        busyOverlaps((from: at(9), to: at(10)), (from: at(14), to: at(15))),
+        isFalse,
+      );
+    });
+
+    test('ช่วงหนึ่งอยู่ในอีกช่วงทั้งอัน ถือว่าชน', () {
+      expect(
+        busyOverlaps((from: at(9), to: at(12)), (from: at(10), to: at(11))),
+        isTrue,
+      );
+    });
+
+    test('นัดยาวศูนย์นาทีไม่ชนกับใคร เพราะช่วงว่างเปล่า', () {
+      // half-open ของช่วงว่างคือเซตว่าง จะทับอะไรไม่ได้ตามนิยาม
+      expect(
+        busyOverlaps((from: at(9), to: at(9)), (from: at(9), to: at(10))),
+        isFalse,
+      );
+    });
+  });
+
+  group('findConflict', () {
+    test('เวลาว่าง คืน null', () {
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24),
+          busy: (from: at(14), to: at(15)),
+          excludeId: null,
+          others: [event(id: 'e1')],
+        ),
+        isNull,
+      );
+    });
+
+    test('คืนนัดที่ชน', () {
+      final existing = event(id: 'e1', start: at(9), end: at(10));
+
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24),
+          busy: (from: at(9, 30), to: at(11)),
+          excludeId: null,
+          others: [existing],
+        ),
+        existing,
+      );
+    });
+
+    test('ทับด้วยเวลาเดินทางอย่างเดียวก็ถือว่าชน', () {
+      // นัดออนไซต์ 14:00 ต้องออกเดินทาง 13:30 นัดออนไลน์ที่จบ 13:45
+      // ไม่ทับกับตัวนัด แต่ทับกับเวลาเดินทาง
+      final onsite = event(
+        id: 'e1',
+        start: at(14),
+        end: at(15),
+        kind: EventKind.onsite,
+      );
+
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24),
+          busy: (from: at(13), to: at(13, 45)),
+          excludeId: null,
+          others: [onsite],
+        ),
+        onsite,
+      );
+    });
+
+    test('ข้ามนัดที่กำลังแก้อยู่ ไม่ถือว่าชนกับตัวเอง', () {
+      final mine = event(id: 'e1', start: at(9), end: at(10));
+
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24),
+          busy: (from: at(9, 15), to: at(10, 15)),
+          excludeId: 'e1',
+          others: [mine],
+        ),
+        isNull,
+      );
+    });
+
+    test('ยังชนกับนัดใบอื่นได้ ถึงจะข้ามตัวเองแล้ว', () {
+      final mine = event(id: 'e1', start: at(9), end: at(10));
+      final other = event(id: 'e2', start: at(10, 30), end: at(11, 30));
+
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24),
+          busy: (from: at(9, 15), to: at(11)),
+          excludeId: 'e1',
+          others: [mine, other],
+        ),
+        other,
+      );
+    });
+
+    test('นัดคนละวันไม่ชน ถึงเวลาบนหน้าปัดจะทับกันเป๊ะ', () {
+      final tomorrow = event(
+        id: 'e1',
+        start: at(9),
+        end: at(10),
+        date: DateTime(2026, 8, 25),
+      );
+
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24),
+          busy: (from: at(9), to: at(10)),
+          excludeId: null,
+          others: [tomorrow],
+        ),
+        isNull,
+      );
+    });
+
+    test('รายการคละวัน หยิบเฉพาะใบที่วันตรงกัน', () {
+      // ป้อนรายการที่มีทั้งสองวันเข้าไปตรง ๆ กติกาต้องกรองเอง ไม่ใช่พึ่งว่า
+      // คนเรียกกรองมาให้ดีแล้ว
+      final tomorrow = event(
+        id: 'พรุ่งนี้',
+        start: at(9),
+        end: at(10),
+        date: DateTime(2026, 8, 25),
+      );
+      final todayEvent = event(id: 'วันนี้', start: at(9), end: at(10));
+
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24),
+          busy: (from: at(9, 30), to: at(11)),
+          excludeId: null,
+          others: [tomorrow, todayEvent],
+        ),
+        todayEvent,
+      );
+    });
+
+    test('เวลาที่ติดมากับวันที่ไม่ทำให้หลุดจากวันของตัวเอง', () {
+      final withTime = event(
+        id: 'e1',
+        start: at(9),
+        end: at(10),
+        date: DateTime(2026, 8, 24, 22, 15),
+      );
+
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24, 3),
+          busy: (from: at(9, 30), to: at(11)),
+          excludeId: null,
+          others: [withTime],
+        ),
+        withTime,
+      );
+    });
+
+    test('รายการว่าง คืน null', () {
+      expect(
+        findConflict(
+          date: DateTime(2026, 8, 24),
+          busy: (from: at(9), to: at(10)),
+          excludeId: null,
+          others: const [],
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('withConflicts', () {
+    test('ติดป้ายให้ทั้งคู่ที่ชนกัน', () {
+      final a = event(id: 'a', start: at(14), end: at(15));
+      final b = event(id: 'b', start: at(14, 45), end: at(15, 30));
+
+      final result = withConflicts([a, b]);
+
+      expect(result[0].conflictWith, b);
+      expect(result[1].conflictWith, a);
+    });
+
+    test('นัดที่ไม่ชนกับใครได้ null', () {
+      final a = event(id: 'a', start: at(9), end: at(10));
+      final b = event(id: 'b', start: at(14), end: at(15));
+
+      expect(withConflicts([a, b]).map((e) => e.conflictWith), [null, null]);
+    });
+
+    test('ไม่นับว่าชนกับตัวเอง ถึงจะมีใบเดียวในวัน', () {
+      expect(withConflicts([event(id: 'a')]).single.conflictWith, isNull);
+    });
+
+    test('รายการคละวัน แต่ละใบชนได้เฉพาะกับใบที่วันเดียวกัน', () {
+      final todayA = event(id: 'วันนี้ ก', start: at(14), end: at(15));
+      final todayB = event(id: 'วันนี้ ข', start: at(14, 45), end: at(15, 30));
+      final tomorrow = event(
+        id: 'พรุ่งนี้',
+        start: at(14, 30),
+        end: at(15),
+        date: DateTime(2026, 8, 25),
+      );
+
+      final result = withConflicts([todayA, todayB, tomorrow]);
+
+      expect(result[0].conflictWith, todayB);
+      expect(result[1].conflictWith, todayA);
+      expect(result[2].conflictWith, isNull, reason: 'คนละวันกับอีกสองใบ');
+    });
+
+    test('คงลำดับเดิมของรายการไว้', () {
+      final events = [
+        event(id: 'a', start: at(9)),
+        event(id: 'b', start: at(12)),
+        event(id: 'c', start: at(14)),
+      ];
+
+      expect(withConflicts(events).map((e) => e.event.id), ['a', 'b', 'c']);
+    });
+  });
+}

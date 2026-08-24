@@ -18,6 +18,7 @@ abstract interface class EventRepository {
     required EventKind kind,
     String? projectId,
     String meetingLink,
+    int travelMinutes,
   });
 
   /// บันทึกการแก้ไข (อัปเดต `updatedAt` ให้เอง)

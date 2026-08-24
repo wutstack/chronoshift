@@ -6,6 +6,7 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
+import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/day_agenda.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/event_kind_style.dart';
@@ -83,13 +84,14 @@ class DayView extends StatelessWidget {
         ],
         const _Subhead('นัดหมาย'),
         if (dayEvents != null && dayEvents.isEmpty) const _NoEvents(),
-        for (final event in dayEvents ?? const <Event>[])
+        for (final entry in withConflicts(dayEvents ?? const []))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: _EventCard(
-              event: event,
-              project: projectsById[event.projectId],
-              onTap: () => onOpenEvent(event),
+              event: entry.event,
+              conflictWith: entry.conflictWith?.title,
+              project: projectsById[entry.event.projectId],
+              onTap: () => onOpenEvent(entry.event),
               onJoinMeeting: onJoinMeeting,
             ),
           ),
@@ -279,12 +281,16 @@ class _AccentCard extends StatelessWidget {
     required this.padding,
     required this.onTap,
     required this.child,
+    this.outline,
   });
 
   final PaletteColor accent;
   final EdgeInsets padding;
   final VoidCallback onTap;
   final Widget child;
+
+  /// สีขอบแทนเส้นปกติ ใช้ตอนการ์ดต้องเตือนอะไรบางอย่าง
+  final Color? outline;
 
   @override
   Widget build(BuildContext context) {
@@ -297,7 +303,7 @@ class _AccentCard extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: t.surface,
-            border: Border.all(color: t.line),
+            border: Border.all(color: outline ?? t.line),
             borderRadius: BorderRadius.circular(radiusCard),
             boxShadow: t.shadowCard,
           ),
@@ -394,12 +400,16 @@ class _DayTaskCard extends StatelessWidget {
 class _EventCard extends StatelessWidget {
   const _EventCard({
     required this.event,
+    required this.conflictWith,
     required this.project,
     required this.onTap,
     required this.onJoinMeeting,
   });
 
   final Event event;
+
+  /// ชื่อนัดที่เวลาชนกัน `null` = ไม่ชนกับใคร
+  final String? conflictWith;
   final Project? project;
   final VoidCallback onTap;
   final ValueChanged<Uri> onJoinMeeting;
@@ -411,9 +421,10 @@ class _EventCard extends StatelessWidget {
     final color = paletteColorOf(project?.color);
     final meetingUri = event.meetingUri;
 
-    return _AccentCard(
+    final card = _AccentCard(
       accent: color,
       padding: const EdgeInsets.fromLTRB(13, 13, 14, 13),
+      outline: conflictWith == null ? null : t.statusOverdueBorder,
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -456,10 +467,96 @@ class _EventCard extends StatelessWidget {
             runSpacing: 7,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _TimeChip(start: event.start, end: event.end),
+              _TimeChip(
+                start: event.start,
+                end: event.end,
+                conflicting: conflictWith != null,
+              ),
               if (meetingUri != null)
                 _JoinButton(onTap: () => onJoinMeeting(meetingUri)),
             ],
+          ),
+          // บอกด้วยไอคอนและข้อความว่าชนกับนัดไหน ไม่ใช่สื่อด้วยสีอย่างเดียว
+          // — คนตาบอดสีและ screen reader ต้องได้ข้อมูลเดียวกัน
+          if (conflictWith != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 13,
+                  color: t.statusOverdueFg,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'ชนกับ "$conflictWith"',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall!.copyWith(
+                      color: t.statusOverdueFg,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+
+    // ศูนย์นาที = ไม่ต้องเผื่อเวลาเดินทาง แถบที่บอก "0 นาที 09:00–09:00"
+    // ไม่ได้ให้ข้อมูลอะไรเลย
+    if (event.kind != EventKind.onsite || event.travelMinutes == 0) {
+      return card;
+    }
+
+    return Column(
+      children: [
+        _TravelBar(event: event),
+        card,
+      ],
+    );
+  }
+}
+
+/// แถบเวลาเดินทางเหนือการ์ดของนัดออนไซต์
+///
+/// แยกเป็นแถบของตัวเองไม่ใช่บรรทัดในการ์ด เพราะมันคือเวลาที่ถูกจองไว้ *ก่อน*
+/// เวลานัด ผู้ใช้ต้องกวาดตาแล้วเห็นว่าต้องออกจากบ้านกี่โมง
+class _TravelBar extends StatelessWidget {
+  const _TravelBar({required this.event});
+
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+    // เวลาที่ต้องออกเดินทางคือขอบซ้ายของช่วงไม่ว่าง ไม่ใช่เลขที่คำนวณเองที่นี่
+    // — ถ้าลบเองซ้ำ วันที่กติกาเปลี่ยน แถบบนจอกับการตรวจนัดชนจะเพี้ยนออกจากกัน
+    final leaveAt = event.busy.from;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: t.inset,
+        borderRadius: BorderRadius.circular(radiusInput),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.directions_walk_rounded, size: 15, color: t.ink2),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'เวลาเดินทาง ${event.travelMinutes} นาที',
+              style: text.labelSmall!.copyWith(color: t.ink2),
+            ),
+          ),
+          Text(
+            '${formatDayTime(leaveAt)}–${formatDayTime(event.start)}',
+            style: text.labelSmall!.copyWith(color: t.ink2),
           ),
         ],
       ),
@@ -468,32 +565,44 @@ class _EventCard extends StatelessWidget {
 }
 
 class _TimeChip extends StatelessWidget {
-  const _TimeChip({required this.start, required this.end});
+  const _TimeChip({
+    required this.start,
+    required this.end,
+    required this.conflicting,
+  });
 
   final Duration start;
   final Duration end;
+
+  /// นัดนี้ชนกับนัดอื่น — ชิปเปลี่ยนเป็นสีเตือนและไอคอนนาฬิกาเป็นไอคอนเตือน
+  final bool conflicting;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final range = '${formatDayTime(start)}–${formatDayTime(end)}';
+    final foreground = conflicting ? t.inkOnAccent : t.ink2;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: t.sunk,
+        color: conflicting ? t.statusOverdueFg : t.sunk,
         borderRadius: BorderRadius.circular(radiusStatusChip),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.schedule_rounded, size: 12, color: t.ink2),
+          Icon(
+            conflicting ? Icons.warning_amber_rounded : Icons.schedule_rounded,
+            size: 12,
+            color: foreground,
+          ),
           const SizedBox(width: 5),
           Text(
             range,
             style: Theme.of(
               context,
-            ).textTheme.labelSmall!.copyWith(color: t.ink2),
+            ).textTheme.labelSmall!.copyWith(color: foreground),
           ),
         ],
       ),

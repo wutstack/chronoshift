@@ -1,3 +1,7 @@
+// mocktail เทียบ named argument ทุกตัวที่ signature มี การเขียนค่าเริ่มต้น
+// ออกมาตรง ๆ จึงเป็น "ข้อความที่ยืนยัน" ไม่ใช่ของเกิน
+// ignore_for_file: avoid_redundant_argument_values
+
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -49,6 +53,7 @@ void main() {
     createEvent: CreateEvent(repository),
     updateEvent: UpdateEvent(repository),
     deleteEvent: DeleteEvent(repository),
+    findEventConflict: FindEventConflict(repository),
     initialDate: initialDate ?? _june9,
   );
 
@@ -78,6 +83,7 @@ void main() {
         createEvent: CreateEvent(repository),
         updateEvent: UpdateEvent(repository),
         deleteEvent: DeleteEvent(repository),
+        findEventConflict: FindEventConflict(repository),
       );
 
       final now = DateTime.now();
@@ -205,6 +211,117 @@ void main() {
     );
   });
 
+  group('โฟลว์ยืนยันบันทึกซ้อน', () {
+    test('เวลาชน conflictFor คืนนัดที่ชนและยังไม่บันทึกอะไร', () async {
+      final existing = _event(title: 'ประชุมทีม');
+      stubEmpty();
+      when(
+        () => repository.watchByDate(_june9),
+      ).thenAnswer((_) => Stream.value([existing]));
+
+      final cubit = buildCubit();
+      final hit = await cubit.conflictFor(
+        date: _june9,
+        busy: (from: const Duration(hours: 9, minutes: 30), to: _ten),
+      );
+
+      expect(hit, existing);
+      verifyNever(
+        () => repository.create(
+          title: any(named: 'title'),
+          date: any(named: 'date'),
+          start: any(named: 'start'),
+          end: any(named: 'end'),
+          kind: any(named: 'kind'),
+        ),
+      );
+      await cubit.close();
+    });
+
+    test('ยืนยันแล้วเรียก create ได้ตามปกติ — คำเตือนไม่บล็อก', () async {
+      stubEmpty();
+      when(
+        () => repository.watchByDate(_june9),
+      ).thenAnswer((_) => Stream.value([_event()]));
+      when(
+        () => repository.create(
+          title: any(named: 'title'),
+          date: any(named: 'date'),
+          start: any(named: 'start'),
+          end: any(named: 'end'),
+          kind: any(named: 'kind'),
+          projectId: any(named: 'projectId'),
+          meetingLink: any(named: 'meetingLink'),
+          travelMinutes: any(named: 'travelMinutes'),
+        ),
+      ).thenAnswer((_) async => _event());
+
+      final cubit = buildCubit();
+      final hit = await cubit.conflictFor(
+        date: _june9,
+        busy: (from: _nine, to: _ten),
+      );
+      expect(hit, isNotNull, reason: 'ชนแน่ ๆ ก่อนจะยืนยัน');
+
+      await cubit.create(
+        title: 'พบลูกค้า',
+        date: _june9,
+        start: _nine,
+        end: _ten,
+        kind: EventKind.online,
+      );
+
+      verify(
+        () => repository.create(
+          title: 'พบลูกค้า',
+          date: _june9,
+          start: _nine,
+          end: _ten,
+          kind: EventKind.online,
+          projectId: null,
+          meetingLink: '',
+          travelMinutes: 30,
+        ),
+      ).called(1);
+      await cubit.close();
+    });
+
+    test('แก้นัดเดิมไม่ถือว่าชนกับตัวเอง', () async {
+      stubEmpty();
+      when(
+        () => repository.watchByDate(_june9),
+      ).thenAnswer((_) => Stream.value([_event()]));
+
+      final cubit = buildCubit();
+
+      expect(
+        await cubit.conflictFor(
+          date: _june9,
+          busy: (from: _nine, to: _ten),
+          excludeId: 'e1',
+        ),
+        isNull,
+      );
+      await cubit.close();
+    });
+
+    test('ตรวจชนกับวันในฟอร์ม ไม่ใช่วันที่มุมมองวันเปิดอยู่', () async {
+      // ผู้ใช้เปลี่ยนวันที่ในฟอร์มได้ ถ้าไปเทียบกับวันที่เปิดค้างไว้
+      // จะตรวจชนผิดวันทั้งกอง
+      stubEmpty();
+      when(
+        () => repository.watchByDate(_june10),
+      ).thenAnswer((_) => Stream.value(const <Event>[]));
+
+      final cubit = buildCubit()..start();
+      await cubit.conflictFor(date: _june10, busy: (from: _nine, to: _ten));
+
+      verify(() => repository.watchByDate(_june10)).called(1);
+      expect(cubit.state.date, _june9, reason: 'วันที่เปิดอยู่ต้องไม่ขยับ');
+      await cubit.close();
+    });
+  });
+
   group('การเขียน', () {
     blocTest<DayCubit, DayState>(
       'create ส่งค่าต่อให้ use case',
@@ -219,6 +336,7 @@ void main() {
             kind: any(named: 'kind'),
             projectId: any(named: 'projectId'),
             meetingLink: any(named: 'meetingLink'),
+            travelMinutes: any(named: 'travelMinutes'),
           ),
         ).thenAnswer((_) async => _event());
       },
@@ -240,6 +358,7 @@ void main() {
           kind: EventKind.onsite,
           projectId: 'p1',
           meetingLink: '',
+          travelMinutes: 30,
         ),
       ).called(1),
     );

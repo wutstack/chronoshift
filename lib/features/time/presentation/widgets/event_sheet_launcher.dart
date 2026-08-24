@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
+import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet.dart';
@@ -12,6 +13,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 Future<void> openEventSheet(BuildContext context, {Event? event}) {
   final day = context.read<DayCubit>();
   final projects = context.read<ProjectsCubit>().projectsOrEmpty;
+
+  /// นัดที่กำลังจะบันทึกทับเวลาที่ไม่ว่างของนัดไหนในวันเดียวกันไหม
+  ///
+  /// ใช้ `draft.date` ไม่ใช่วันที่ที่มุมมองวันเปิดอยู่ — ผู้ใช้เปลี่ยนวันใน
+  /// ฟอร์มได้ ถ้าเทียบกับวันที่เปิดค้างไว้จะไปตรวจชนผิดวันทั้งกอง
+  Future<Event?> findConflict(EventDraft draft) => day.conflictFor(
+    date: draft.date,
+    busy: busySpan(
+      start: draft.start,
+      end: draft.end,
+      kind: draft.kind,
+      travelMinutes: draft.travelMinutes,
+    ),
+    excludeId: event?.id,
+  );
 
   void save(EventDraft draft) {
     if (event == null) {
@@ -24,6 +40,7 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
           kind: draft.kind,
           projectId: draft.projectId,
           meetingLink: draft.meetingLink,
+          travelMinutes: draft.travelMinutes,
         ),
       );
       return;
@@ -39,6 +56,7 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
           kind: draft.kind,
           projectId: draft.projectId,
           meetingLink: draft.meetingLink,
+          travelMinutes: draft.travelMinutes,
         ),
       ),
     );
@@ -51,6 +69,7 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
       event: event,
       // นัดใหม่เกิดในวันที่ผู้ใช้เปิดดูอยู่ ไม่ใช่วันนี้เสมอ
       defaultDate: day.state.date,
+      findConflict: findConflict,
       onSave: (draft) {
         Navigator.of(sheetContext).pop();
         save(draft);

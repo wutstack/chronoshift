@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:drift/drift.dart';
@@ -34,6 +35,7 @@ class EventRepositoryImpl implements EventRepository {
     required EventKind kind,
     String? projectId,
     String meetingLink = '',
+    int travelMinutes = defaultTravelMinutes,
   }) async {
     final now = DateTime.now().toUtc();
     final event = Event(
@@ -45,6 +47,7 @@ class EventRepositoryImpl implements EventRepository {
       kind: kind,
       projectId: projectId,
       meetingLink: meetingLink,
+      travelMinutes: travelMinutes,
       createdAt: now,
       updatedAt: now,
     );

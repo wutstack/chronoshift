@@ -3,6 +3,7 @@
 // ignore_for_file: avoid_redundant_argument_values
 
 import 'package:chronoshifts/core/domain/day_time.dart';
+import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:chronoshifts/features/time/domain/usecases/event_usecases.dart';
@@ -73,6 +74,7 @@ void main() {
           kind: any(named: 'kind'),
           projectId: any(named: 'projectId'),
           meetingLink: any(named: 'meetingLink'),
+          travelMinutes: any(named: 'travelMinutes'),
         ),
       ).thenAnswer((_) async => _event());
 
@@ -94,6 +96,7 @@ void main() {
           kind: EventKind.online,
           projectId: null,
           meetingLink: 'https://meet.example.com/a',
+          travelMinutes: 30,
         ),
       ).called(1);
     });
@@ -144,6 +147,143 @@ void main() {
       );
 
       verifyNever(() => repository.update(any()));
+    });
+  });
+
+  group('FindEventConflict', () {
+    test('อ่านนัดของวันที่ขอแล้วคืนใบที่ชน', () async {
+      final existing = _event(start: _nine, end: _ten);
+      when(
+        () => repository.watchByDate(DateTime(2026, 6, 9)),
+      ).thenAnswer((_) => Stream.value([existing]));
+
+      final hit = await FindEventConflict(repository)(
+        date: DateTime(2026, 6, 9),
+        busy: (from: const Duration(hours: 9, minutes: 30), to: _ten),
+      );
+
+      expect(hit, existing);
+    });
+
+    test('เวลาว่าง คืน null', () async {
+      when(
+        () => repository.watchByDate(DateTime(2026, 6, 9)),
+      ).thenAnswer((_) => Stream.value([_event(start: _nine, end: _ten)]));
+
+      final hit = await FindEventConflict(repository)(
+        date: DateTime(2026, 6, 9),
+        busy: (from: const Duration(hours: 14), to: const Duration(hours: 15)),
+      );
+
+      expect(hit, isNull);
+    });
+
+    test('ข้ามนัดที่กำลังแก้อยู่', () async {
+      when(
+        () => repository.watchByDate(DateTime(2026, 6, 9)),
+      ).thenAnswer((_) => Stream.value([_event(start: _nine, end: _ten)]));
+
+      final hit = await FindEventConflict(repository)(
+        date: DateTime(2026, 6, 9),
+        busy: (from: _nine, to: _ten),
+        excludeId: 'e1',
+      );
+
+      expect(hit, isNull);
+    });
+
+    test('ถามวันไหนก็อ่านนัดของวันนั้น ไม่ใช่วันอื่น', () async {
+      when(
+        () => repository.watchByDate(any()),
+      ).thenAnswer((_) => Stream.value(const <Event>[]));
+
+      await FindEventConflict(repository)(
+        date: DateTime(2026, 7, 20),
+        busy: (from: _nine, to: _ten),
+      );
+
+      verify(() => repository.watchByDate(DateTime(2026, 7, 20))).called(1);
+    });
+  });
+
+  group('เวลาเดินทางติดลบ', () {
+    test('CreateEvent โยนและไม่แตะ repository', () {
+      expect(
+        () => CreateEvent(repository)(
+          title: 'พบลูกค้า',
+          date: DateTime(2026, 6, 9),
+          start: _nine,
+          end: _ten,
+          kind: EventKind.onsite,
+          travelMinutes: -1,
+        ),
+        throwsA(isA<InvalidTravelMinutesException>()),
+      );
+
+      verifyNever(
+        () => repository.create(
+          title: any(named: 'title'),
+          date: any(named: 'date'),
+          start: any(named: 'start'),
+          end: any(named: 'end'),
+          kind: any(named: 'kind'),
+        ),
+      );
+    });
+
+    test('UpdateEvent โยนและไม่แตะ repository', () {
+      expect(
+        () => UpdateEvent(repository)(
+          _event().copyWith(travelMinutes: -5),
+        ),
+        throwsA(isA<InvalidTravelMinutesException>()),
+      );
+
+      verifyNever(() => repository.update(any()));
+    });
+
+    test('ศูนย์นาทีผ่านได้ — แค่ไม่ต้องเผื่อเวลาเดินทาง', () async {
+      when(
+        () => repository.create(
+          title: any(named: 'title'),
+          date: any(named: 'date'),
+          start: any(named: 'start'),
+          end: any(named: 'end'),
+          kind: any(named: 'kind'),
+          projectId: any(named: 'projectId'),
+          meetingLink: any(named: 'meetingLink'),
+          travelMinutes: any(named: 'travelMinutes'),
+        ),
+      ).thenAnswer((_) async => _event());
+
+      await CreateEvent(repository)(
+        title: 'พบลูกค้า',
+        date: DateTime(2026, 6, 9),
+        start: _nine,
+        end: _ten,
+        kind: EventKind.onsite,
+        travelMinutes: 0,
+      );
+
+      verify(
+        () => repository.create(
+          title: 'พบลูกค้า',
+          date: DateTime(2026, 6, 9),
+          start: _nine,
+          end: _ten,
+          kind: EventKind.onsite,
+          projectId: null,
+          meetingLink: '',
+          travelMinutes: 0,
+        ),
+      ).called(1);
+    });
+
+    test('ข้อความของ exception บอกจำนวนนาทีที่ผิด', () {
+      expect(
+        const InvalidTravelMinutesException(-5).toString(),
+        contains('-5'),
+      );
     });
   });
 

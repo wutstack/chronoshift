@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
@@ -43,14 +45,25 @@ void main() {
   });
 
   late List<EventDraft> saved;
+  late List<EventDraft> asked;
 
-  setUp(() => saved = []);
+  setUp(() {
+    saved = [];
+    asked = [];
+  });
 
   Future<void> pump(
     WidgetTester tester, {
     List<Project> projects = const [],
     Event? event,
     VoidCallback? onDelete,
+
+    /// นัดที่ฟอร์มจะได้คำตอบว่า "ชนกับใบนี้" — null = เวลาว่าง
+    Event? conflict,
+
+    /// หน่วงคำตอบไว้จนกว่าเทสต์จะ complete เอง ใช้จำลองช่วงที่กำลังอ่าน
+    /// ฐานข้อมูลอยู่ ซึ่งเป็นช่วงที่ผู้ใช้กดปุ่มซ้ำได้
+    Completer<Event?>? gate,
   }) => tester.pumpWidget(
     MaterialApp(
       theme: buildLightTheme(),
@@ -68,6 +81,10 @@ void main() {
           projects: projects,
           defaultDate: _defaultDate,
           event: event,
+          findConflict: (draft) {
+            asked.add(draft);
+            return gate?.future ?? Future<Event?>.value(conflict);
+          },
           onSave: saved.add,
           onDelete: onDelete,
         ),
@@ -286,6 +303,192 @@ void main() {
       await tester.pump();
 
       expect(deleted, isTrue);
+    });
+  });
+
+  group('เวลาเดินทาง', () {
+    testWidgets('ช่องเวลาเดินทางโผล่เฉพาะนัดออนไซต์ ค่าตั้งต้น 30 นาที', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      expect(find.text('ล็อกเวลาเดินทาง'), findsNothing);
+
+      await tester.tap(find.text('ออนไซต์'));
+      await tester.pump();
+
+      expect(find.text('ล็อกเวลาเดินทาง'), findsOneWidget);
+      expect(find.text('นาทีก่อนนัด'), findsOneWidget);
+      expect(find.text('30'), findsOneWidget);
+    });
+
+    testWidgets('พิมพ์เวลาเดินทางใหม่แล้วค่าที่บันทึกเปลี่ยนตาม', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('ออนไซต์'));
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField).last, '45');
+      await tester.pump();
+      await tester.ensureVisible(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(saved.single.travelMinutes, 45);
+    });
+
+    testWidgets('พิมพ์ค่าติดลบหรือตัวอักษรไม่ได้ แป้นรับแต่ตัวเลข', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('ออนไซต์'));
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField).last, '-15');
+      await tester.pump();
+      await tester.ensureVisible(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      // เครื่องหมายลบถูกกรองทิ้ง เหลือแต่ 15 — ชั้น domain กันซ้ำอีกชั้น
+      expect(saved.single.travelMinutes, 15);
+    });
+
+    testWidgets('ลบจนช่องว่างแล้วบันทึก ได้ศูนย์นาที ไม่ใช่พัง', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('ออนไซต์'));
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField).last, '');
+      await tester.pump();
+      await tester.ensureVisible(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(saved.single.travelMinutes, 0);
+    });
+
+    testWidgets('แก้นัดออนไซต์เดิม ช่องเติมค่าเดิมไม่ใช่ 30', (tester) async {
+      await pump(
+        tester,
+        event: _event(kind: EventKind.onsite).copyWith(travelMinutes: 60),
+      );
+
+      expect(find.text('60'), findsOneWidget);
+    });
+  });
+
+  group('เตือนนัดชน', () {
+    testWidgets('เวลาว่าง บันทึกไปเลยไม่ต้องถาม', (tester) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(asked, hasLength(1), reason: 'ต้องถามก่อนบันทึกทุกครั้ง');
+      expect(saved, hasLength(1));
+      expect(find.text('บันทึกซ้อน'), findsNothing);
+    });
+
+    testWidgets('เวลาชน ขึ้นกล่องยืนยันพร้อมชื่อนัดที่ชน และยังไม่บันทึก', (
+      tester,
+    ) async {
+      await pump(tester, conflict: _event(title: 'ประชุมทีม'));
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ชนกับ "ประชุมทีม"'), findsOneWidget);
+      expect(
+        find.text('เวลานี้ทับกับนัดเดิม ต้องการบันทึกซ้อนหรือไม่?'),
+        findsOneWidget,
+      );
+      expect(saved, isEmpty, reason: 'ยังไม่ยืนยัน ต้องยังไม่บันทึก');
+      expect(
+        find.text('บันทึก'),
+        findsNothing,
+        reason: 'ซ่อนแถบบันทึกไว้ ไม่ให้มีปุ่มแข่งกับ "บันทึกซ้อน"',
+      );
+    });
+
+    testWidgets('กด "บันทึกซ้อน" แล้วบันทึกจริง — คำเตือนไม่บล็อก', (
+      tester,
+    ) async {
+      await pump(tester, conflict: _event(title: 'ประชุมทีม'));
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('บันทึกซ้อน'));
+      await tester.pump();
+
+      expect(saved.single.title, 'พบลูกค้า');
+    });
+
+    testWidgets('กดยกเลิกแล้วกลับไปแก้เวลาต่อได้ ฟอร์มไม่ปิด', (tester) async {
+      await pump(tester, conflict: _event(title: 'ประชุมทีม'));
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ยกเลิก'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ชนกับ "ประชุมทีม"'), findsNothing);
+      expect(saved, isEmpty);
+      // ฟอร์มยังอยู่ครบ พร้อมให้แก้เวลาแล้วลองใหม่
+      expect(find.text('พบลูกค้า'), findsOneWidget);
+      expect(find.text('บันทึก'), findsOneWidget);
+    });
+
+    testWidgets('กดบันทึกรัว ๆ สองครั้ง ต้องได้นัดใบเดียว', (tester) async {
+      // การตรวจนัดชนต้องอ่านฐานข้อมูลก่อน ระหว่างนั้นปุ่มยังกดได้ ถ้าไม่กันไว้
+      // จะได้นัดสองใบและ Navigator ถูก pop สองที
+      final gate = Completer<Event?>();
+      await pump(tester, gate: gate);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+
+      // สองครั้งนี้เกิดระหว่างที่คำตอบยังไม่มา = สถานการณ์จริงตอนกดรัว ๆ
+      await tester.tap(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      gate.complete(null);
+      await tester.pumpAndSettle();
+
+      expect(saved, hasLength(1));
+      expect(asked, hasLength(1), reason: 'ถามครั้งเดียวพอ');
+    });
+
+    testWidgets('ค่าที่ส่งไปถามคือค่าที่กรอกอยู่จริง รวมเวลาเดินทาง', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('ออนไซต์'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).last, '45');
+      await tester.pump();
+      await tester.ensureVisible(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(asked.single.kind, EventKind.onsite);
+      expect(asked.single.travelMinutes, 45);
+      expect(asked.single.date, _defaultDate);
     });
   });
 

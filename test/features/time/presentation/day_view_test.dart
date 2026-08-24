@@ -48,6 +48,7 @@ Event _event({
   Duration end = const Duration(hours: 10),
   EventKind kind = EventKind.online,
   String meetingLink = '',
+  int travelMinutes = 30,
 }) => Event(
   id: id,
   title: title,
@@ -57,6 +58,7 @@ Event _event({
   end: end,
   kind: kind,
   meetingLink: meetingLink,
+  travelMinutes: travelMinutes,
   createdAt: _utc,
   updatedAt: _utc,
 );
@@ -287,6 +289,168 @@ void main() {
       await tester.pump();
 
       expect(openedEvents.single.id, 'e1');
+    });
+  });
+
+  group('แถบเวลาเดินทาง', () {
+    testWidgets('นัดออนไซต์มีแถบบอกช่วงเวลาที่ต้องออกเดินทาง', (tester) async {
+      await pump(
+        tester,
+        events: [
+          _event(
+            kind: EventKind.onsite,
+            start: const Duration(hours: 14),
+            end: const Duration(hours: 15),
+          ),
+        ],
+      );
+
+      expect(find.text('เวลาเดินทาง 30 นาที'), findsOneWidget);
+      expect(find.text('13:30–14:00'), findsOneWidget);
+    });
+
+    testWidgets('เวลาเดินทางที่ตั้งเองสะท้อนทั้งจำนวนนาทีและช่วงเวลา', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        events: [
+          _event(
+            kind: EventKind.onsite,
+            start: const Duration(hours: 14),
+            end: const Duration(hours: 15),
+            travelMinutes: 45,
+          ),
+        ],
+      );
+
+      expect(find.text('เวลาเดินทาง 45 นาที'), findsOneWidget);
+      expect(find.text('13:15–14:00'), findsOneWidget);
+    });
+
+    testWidgets('เวลาเดินทางศูนย์นาที ไม่ต้องมีแถบ', (tester) async {
+      // "เวลาเดินทาง 0 นาที · 09:00–09:00" ไม่ได้บอกอะไรผู้ใช้เลย
+      await pump(
+        tester,
+        events: [_event(kind: EventKind.onsite, travelMinutes: 0)],
+      );
+
+      expect(find.textContaining('เวลาเดินทาง'), findsNothing);
+      expect(find.text('สแตนด์อัพทีม'), findsOneWidget, reason: 'การ์ดยังอยู่');
+    });
+
+    testWidgets('นัดออนไลน์ไม่มีแถบเวลาเดินทาง', (tester) async {
+      await pump(tester, events: [_event()]);
+
+      expect(find.textContaining('เวลาเดินทาง'), findsNothing);
+    });
+
+    testWidgets('เวลาเดินทางล้นข้ามเที่ยงคืน แสดงเป็นเวลาปลายวัน', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        events: [
+          _event(
+            kind: EventKind.onsite,
+            start: const Duration(minutes: 15),
+            end: const Duration(hours: 1),
+          ),
+        ],
+      );
+
+      expect(find.text('23:45–00:15'), findsOneWidget);
+    });
+  });
+
+  group('นัดที่ชนกัน', () {
+    testWidgets('การ์ดบอกด้วยข้อความว่าชนกับนัดไหน ไม่ใช่แค่สี', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        events: [
+          _event(
+            title: 'พบลูกค้า',
+            start: const Duration(hours: 14),
+            end: const Duration(hours: 15),
+          ),
+          _event(
+            id: 'e2',
+            title: 'รีวิวดีไซน์',
+            start: const Duration(hours: 14, minutes: 45),
+            end: const Duration(hours: 15, minutes: 30),
+          ),
+        ],
+      );
+
+      expect(find.text('ชนกับ "รีวิวดีไซน์"'), findsOneWidget);
+      expect(find.text('ชนกับ "พบลูกค้า"'), findsOneWidget);
+      // ไอคอนเตือนอยู่ทั้งในชิปเวลาและหน้าข้อความ ของสองการ์ด = 4 ตัว
+      expect(find.byIcon(Icons.warning_amber_rounded), findsNWidgets(4));
+    });
+
+    testWidgets('นัดที่ไม่ชนไม่มีข้อความเตือนและยังใช้ไอคอนนาฬิกา', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        events: [
+          _event(start: const Duration(hours: 9)),
+          _event(
+            id: 'e2',
+            start: const Duration(hours: 14),
+            end: const Duration(hours: 15),
+          ),
+        ],
+      );
+
+      expect(find.textContaining('ชนกับ'), findsNothing);
+      expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+      expect(find.byIcon(Icons.schedule_rounded), findsNWidgets(2));
+    });
+
+    testWidgets('ชนเพราะเวลาเดินทางอย่างเดียวก็ยังขึ้นคำเตือน', (tester) async {
+      // นัดออนไซต์ 14:00 ต้องออก 13:30 ส่วนนัดออนไลน์จบ 13:45 ตัวนัดไม่ทับกัน
+      await pump(
+        tester,
+        events: [
+          _event(
+            title: 'คุยสเปกแอป',
+            start: const Duration(hours: 13),
+            end: const Duration(hours: 13, minutes: 45),
+          ),
+          _event(
+            id: 'e2',
+            title: 'พบลูกค้า',
+            kind: EventKind.onsite,
+            start: const Duration(hours: 14),
+            end: const Duration(hours: 15),
+          ),
+        ],
+      );
+
+      expect(find.text('ชนกับ "พบลูกค้า"'), findsOneWidget);
+      expect(find.text('ชนกับ "คุยสเปกแอป"'), findsOneWidget);
+    });
+
+    testWidgets('นัดที่ต่อกันพอดีไม่ถือว่าชน', (tester) async {
+      await pump(
+        tester,
+        events: [
+          _event(
+            start: const Duration(hours: 11),
+            end: const Duration(hours: 12),
+          ),
+          _event(
+            id: 'e2',
+            start: const Duration(hours: 12),
+            end: const Duration(hours: 13),
+          ),
+        ],
+      );
+
+      expect(find.textContaining('ชนกับ'), findsNothing);
     });
   });
 

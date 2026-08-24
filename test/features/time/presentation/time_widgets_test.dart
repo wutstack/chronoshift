@@ -33,8 +33,8 @@ Future<void> openDay(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// กดปุ่ม + ที่แถบล่างแล้วบันทึกนัดหนึ่งนัด (ค่าที่เหลือใช้ค่าตั้งต้นของฟอร์ม)
-Future<void> addEvent(WidgetTester tester, String title) async {
+/// เปิดฟอร์มนัดหมายจากปุ่ม + ที่แถบล่าง แล้วพิมพ์ชื่อให้
+Future<void> openEventForm(WidgetTester tester, String title) async {
   await tester.tap(
     find.descendant(
       of: find.byType(LensNavBar),
@@ -44,8 +44,24 @@ Future<void> addEvent(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).first, title);
   await tester.pump();
-  await tester.tap(find.text('บันทึก'));
+}
+
+/// กดบันทึกแล้วรอจนสุดทาง
+///
+/// การบันทึกนัดต้องอ่านฐานข้อมูลเพื่อตรวจนัดชนก่อน ซึ่งเป็น future ที่ไม่ได้
+/// ผูกกับเฟรม — `pumpAndSettle` จบทันทีเมื่อไม่มีเฟรมค้าง จึงกลับมาตั้งแต่ยัง
+/// ไม่ได้คำตอบและฟอร์มยังไม่ทันปิด ต้องหมุนคิวเพิ่มให้มันเดินจนจบ
+Future<void> tapSave(WidgetTester tester, [String label = 'บันทึก']) async {
+  await tester.tap(find.text(label));
+  // runAsync ปล่อยให้ future ของจริงเดินในโซนปกติ ไม่ใช่โซนเวลาปลอมของเทสต์
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
   await tester.pumpAndSettle();
+}
+
+/// กดปุ่ม + ที่แถบล่างแล้วบันทึกนัดหนึ่งนัด (ค่าที่เหลือใช้ค่าตั้งต้นของฟอร์ม)
+Future<void> addEvent(WidgetTester tester, String title) async {
+  await openEventForm(tester, title);
+  await tapSave(tester);
 }
 
 /// วงกลมสีน้ำเงินรอบเลขวันของ "วันนี้" บนหัวตาราง
@@ -353,8 +369,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, 'ชื่อใหม่');
       await tester.pump();
-      await tester.tap(find.text('บันทึกการแก้ไข'));
-      await tester.pumpAndSettle();
+      await tapSave(tester, 'บันทึกการแก้ไข');
 
       expect(find.text('ชื่อใหม่'), findsOneWidget);
       expect(find.text('ชื่อเก่า'), findsNothing);
@@ -429,6 +444,78 @@ void main() {
 
       expect(find.byType(SpacePage), findsOneWidget);
       expect(getIt<ProjectFilterCubit>().state, isNull);
+    });
+  });
+
+  group('เตือนนัดชนตอนบันทึก', () {
+    testWidgets('บันทึกนัดที่ทับเวลาเดิม เจอกล่องยืนยันก่อน', (tester) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      await addEvent(tester, 'สแตนด์อัพทีม');
+
+      // นัดใหม่ใช้ค่าตั้งต้น 09:00–10:00 เหมือนกัน จึงทับกันเต็ม ๆ
+      await openEventForm(tester, 'พบลูกค้า');
+      await tapSave(tester);
+
+      expect(find.text('ชนกับ "สแตนด์อัพทีม"'), findsOneWidget);
+      expect(find.text('พบลูกค้า'), findsOneWidget, reason: 'ฟอร์มยังเปิดอยู่');
+
+      await tester.tap(find.text('บันทึกซ้อน'));
+      await tester.pumpAndSettle();
+
+      // บันทึกซ้อนได้จริง และรายการวันขึ้นคำเตือนที่การ์ดทั้งสองใบ
+      expect(find.text('ชนกับ "สแตนด์อัพทีม"'), findsOneWidget);
+      expect(find.text('ชนกับ "พบลูกค้า"'), findsOneWidget);
+    });
+
+    testWidgets('กดยกเลิกในกล่องยืนยันแล้วนัดใหม่ไม่ถูกบันทึก', (tester) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      await addEvent(tester, 'สแตนด์อัพทีม');
+
+      await openEventForm(tester, 'พบลูกค้า');
+      await tapSave(tester);
+      await tester.tap(find.text('ยกเลิก'));
+      await tester.pumpAndSettle();
+
+      // ฟอร์มยังเปิดให้แก้เวลาต่อ ยังไม่มีนัดใหม่เข้ารายการ
+      expect(find.text('นัดหมายใหม่'), findsOneWidget);
+      Navigator.of(tester.element(find.text('นัดหมายใหม่'))).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('ชนกับ'), findsNothing);
+      expect(find.text('พบลูกค้า'), findsNothing);
+    });
+
+    testWidgets('แก้นัดเดิมโดยไม่เปลี่ยนเวลา ต้องไม่เตือนว่าชนกับตัวเอง', (
+      tester,
+    ) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      await addEvent(tester, 'สแตนด์อัพทีม');
+
+      await tester.tap(find.text('สแตนด์อัพทีม'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'ชื่อใหม่');
+      await tester.pump();
+      await tapSave(tester, 'บันทึกการแก้ไข');
+
+      expect(find.text('บันทึกซ้อน'), findsNothing);
+      expect(find.text('ชื่อใหม่'), findsOneWidget);
+    });
+
+    testWidgets('นัดคนละวันไม่ชนกัน ถึงเวลาบนหน้าปัดจะทับกัน', (tester) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      await addEvent(tester, 'สแตนด์อัพทีม');
+
+      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
+      await tester.pumpAndSettle();
+      await addEvent(tester, 'นัดพรุ่งนี้');
+
+      expect(find.text('บันทึกซ้อน'), findsNothing);
+      expect(find.text('นัดพรุ่งนี้'), findsOneWidget);
+      expect(find.textContaining('ชนกับ'), findsNothing);
     });
   });
 

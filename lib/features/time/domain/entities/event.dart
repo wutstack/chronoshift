@@ -1,3 +1,4 @@
+import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'event.freezed.dart';
@@ -47,7 +48,7 @@ abstract class Event with _$Event {
     @Default('') String meetingLink,
 
     /// เวลาเดินทางของนัดออนไซต์ (นาที) — ticket 09 เอาไปใช้จริง
-    @Default(30) int travelMinutes,
+    @Default(defaultTravelMinutes) int travelMinutes,
   }) = _Event;
 }
 
