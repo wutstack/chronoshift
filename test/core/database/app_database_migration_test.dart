@@ -23,7 +23,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      4,
+      5,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -64,7 +64,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      4,
+      5,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -107,7 +107,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      4,
+      5,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -133,4 +133,70 @@ void main() {
 
     await db.close();
   });
+
+  test(
+    'migrates v4 to v5, preserves events, and creates the date index',
+    () async {
+      final schema = await verifier.schemaAt(4);
+      addTearDown(schema.close);
+
+      schema.rawDatabase.execute('''
+      INSERT INTO projects (
+        id, name, color, start_date, end_date, created_at, updated_at
+      ) VALUES (
+        'project-v4', 'Project before index', '#112233', NULL, NULL,
+        '2026-04-01T00:00:00.000Z', '2026-04-01T00:00:00.000Z'
+      )
+    ''');
+      schema.rawDatabase.execute('''
+      INSERT INTO events (
+        id, project_id, title, event_date, start_time, end_time, kind,
+        meeting_link, travel_minutes, created_at, updated_at
+      ) VALUES
+        (
+          'event-v4-late', 'project-v4', 'Late event', '2026-04-10', '14:00', '15:00',
+          'online', '', 30,
+          '2026-04-01T02:00:00.000Z', '2026-04-01T02:00:00.000Z'
+        ),
+        (
+          'event-v4-early', 'project-v4', 'Early event', '2026-04-10', '09:00', '10:00',
+          'online', '', 30,
+          '2026-04-01T01:00:00.000Z', '2026-04-01T01:00:00.000Z'
+        )
+    ''');
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(
+        db,
+        5,
+        options: const ValidationOptions(validateDropped: true),
+      );
+
+      final orderedEventIds = schema.rawDatabase
+          .select('''
+          SELECT id
+          FROM events
+          WHERE event_date = '2026-04-10'
+          ORDER BY start_time, created_at
+        ''')
+          .map((row) => row['id'])
+          .toList();
+      expect(orderedEventIds, ['event-v4-early', 'event-v4-late']);
+
+      final indexRows = schema.rawDatabase.select('''
+      SELECT name
+      FROM sqlite_master
+      WHERE type = 'index' AND name = 'events_date_start_created_idx'
+    ''');
+      expect(indexRows, hasLength(1));
+
+      final indexColumns = schema.rawDatabase
+          .select("PRAGMA index_info('events_date_start_created_idx')")
+          .map((row) => row['name'])
+          .toList();
+      expect(indexColumns, ['event_date', 'start_time', 'created_at']);
+
+      await db.close();
+    },
+  );
 }

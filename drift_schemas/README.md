@@ -8,6 +8,7 @@
 | v2 | `0996df0` | `tasks` |
 | v3 | `b21ae09` | `events` |
 | v4 | `ba84e31` | `subscriptions` |
+| v5 | schema change นี้ | index `events_date_start_created_idx` บน `(event_date, start_time, created_at)` |
 
 ## การ regenerate snapshot
 

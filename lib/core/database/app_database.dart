@@ -112,6 +112,10 @@ class Tasks extends Table {
 /// ยังอยู่ (แค่ไม่สังกัดใคร) เพราะนัดที่ผู้ใช้จดไว้คือของจริงในปฏิทินของเขา
 /// ไม่ใช่ของที่แถมมากับโปรเจกต์
 @DataClassName('EventRow')
+@TableIndex(
+  name: 'events_date_start_created_idx',
+  columns: {#eventDate, #startTime, #createdAt},
+)
 class Events extends Table {
   TextColumn get id => text()();
 
@@ -220,15 +224,16 @@ class AppDatabase extends _$AppDatabase {
   DriftDatabaseOptions get options =>
       const DriftDatabaseOptions(storeDateTimeAsText: true);
 
-  /// เพิ่มขึ้นทีละหนึ่งเมื่อมีตารางใหม่ (งาน นัดหมาย บริการ)
+  /// เพิ่มขึ้นทีละหนึ่งเมื่อ schema เปลี่ยนและต้องมี upgrade path ชัดเจน
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      // ประวัติ schema ของ v1-v4 เป็นการเพิ่มตารางใหม่ทีละใบเท่านั้น:
+      // v1-v4 เพิ่มตารางใหม่ทีละใบ:
       // v1 projects → v2 tasks → v3 events → v4 subscriptions.
+      // v5 เพิ่ม composite index ของ Events สำหรับ watchByDate().
       // เขียน mapping ตามเวอร์ชันโดยตรงเพื่อให้ migration รอบถัดไปไม่เผลอ
       // พึ่ง createTable(allTables) ซึ่งไม่รองรับ addColumn/index/constraint ใหม่.
       if (from < 2) {
@@ -239,6 +244,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 4) {
         await m.createTable(subscriptions);
+      }
+      if (from < 5) {
+        await m.createIndex(eventsDateStartCreatedIdx);
       }
     },
     beforeOpen: (details) async {
