@@ -4,15 +4,15 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] ตาราง subscriptions ใน drift ครบตามฟอร์มในดีไซน์ (name, category, billing_cycle รวมค่า daily, price, currency, next_billing_date, payment, account, auto_renew, note, status, created_at, updated_at)
-- [ ] **v1 รองรับสกุลเงินเดียวคือ ฿**: คอลัมน์ currency ยังมีอยู่และเก็บค่า THB แต่ฟอร์มไม่มีตัวเลือกสกุลเงิน — ต้นแบบให้เลือกสามสกุลแล้วเอาไปบวกรวมกันในการ์ดสรุป ซึ่งเป็นการบวกเลขผิด ถ้าจะรองรับหลายสกุลจริงต้องแยกยอดรวมรายสกุล ค่อยทำใน phase 2
-- [ ] domain + repository + use case: list / create / update / delete
-- [ ] ฟอร์มใช้ widget ร่วมจาก ticket 03 และมีตัวเลือกหมวดหมู่เจ็ดหมวดกับรอบบิลสามแบบตามดีไซน์ ราคาต้องไม่ติดลบ
-- [ ] การ์ดแถวบน: ตัวย่อชื่อในกรอบสีตามหมวดหมู่ + ชื่อ + "หมวดหมู่ · รอบบิล" + ราคาพร้อมหน่วยต่อรอบ
-- [ ] empty state ของ Lens Sub เมื่อยังไม่มีบริการเลย
-- [ ] เทสต์: use case, repository กับ drift in-memory, bloc, widget test ของฟอร์มและการ์ด
+- [x] ตาราง subscriptions ใน drift ครบตามฟอร์มในดีไซน์ (name, category, billing_cycle รวมค่า daily, price, currency, next_billing_date, payment, account, auto_renew, note, status, created_at, updated_at)
+- [x] **v1 รองรับสกุลเงินเดียวคือ ฿**: คอลัมน์ currency ยังมีอยู่และเก็บค่า THB แต่ฟอร์มไม่มีตัวเลือกสกุลเงิน — ต้นแบบให้เลือกสามสกุลแล้วเอาไปบวกรวมกันในการ์ดสรุป ซึ่งเป็นการบวกเลขผิด ถ้าจะรองรับหลายสกุลจริงต้องแยกยอดรวมรายสกุล ค่อยทำใน phase 2
+- [x] domain + repository + use case: list / create / update / delete
+- [x] ฟอร์มใช้ widget ร่วมจาก ticket 03 และมีตัวเลือกหมวดหมู่เจ็ดหมวดกับรอบบิลสามแบบตามดีไซน์ ราคาต้องไม่ติดลบ
+- [x] การ์ดแถวบน: ตัวย่อชื่อในกรอบสีตามหมวดหมู่ + ชื่อ + "หมวดหมู่ · รอบบิล" + ราคาพร้อมหน่วยต่อรอบ
+- [x] empty state ของ Lens Sub เมื่อยังไม่มีบริการเลย
+- [x] เทสต์: use case, repository กับ drift in-memory, bloc, widget test ของฟอร์มและการ์ด
 
 **ดีไซน์อ้างอิง:** `sub.jsx` → `SubView` และแถวบนของ `SubCard` · `sheet.jsx` → `AddSheet` (kind = sub) `CategoryPicker` `Segmented` · `data.jsx` → `SUB_CATEGORIES` `CYCLE` `catOf` `fmtMoney`
 
