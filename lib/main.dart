@@ -2,11 +2,18 @@ import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // ChronoShift ใช้ immersive full-screen บนมือถือ: ซ่อน status/navigation bar
+  // เพื่อให้ UI ใช้พื้นที่จอทั้งหมด ระบบจะแสดงชั่วคราวได้เมื่อผู้ใช้
+  // swipe จากขอบจอ
+  // แล้วซ่อนกลับอัตโนมัติตามพฤติกรรมของ immersiveSticky.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
   // ชื่อเดือนและชื่อวันภาษาไทยของ intl ต้องโหลดก่อน ไม่งั้น DateFormat ที่ใช้
   // locale th จะโยน error ตอนฟอร์แมตครั้งแรก

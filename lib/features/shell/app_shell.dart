@@ -82,7 +82,7 @@ class _Header extends StatelessWidget {
     final t = context.tokens;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         children: [
           Semantics(
@@ -104,7 +104,7 @@ class _Header extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    Icons.settings_outlined,
+                    Icons.person_outline_rounded,
                     size: 21,
                     color: t.inkOf(spaceAccent),
                   ),

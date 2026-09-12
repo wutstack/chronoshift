@@ -174,16 +174,63 @@ void main() {
     });
   });
 
+  group('system inset', () {
+    testWidgets('แถบล่างเผื่อทั้ง navigation bar และ gesture inset', (
+      tester,
+    ) async {
+      Future<double> pumpNav({
+        double viewPaddingBottom = 0,
+        double gestureBottom = 0,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildLightTheme(),
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: const Size(400, 800),
+                viewPadding: EdgeInsets.only(bottom: viewPaddingBottom),
+                systemGestureInsets: EdgeInsets.only(bottom: gestureBottom),
+              ),
+              child: Scaffold(
+                body: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: LensNavBar(
+                    lenses: Lens.values,
+                    current: Lens.space,
+                    onSelect: (_) {},
+                    onAdd: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        return tester.getSize(find.byType(LensNavBar)).height;
+      }
+
+      final baseHeight = await pumpNav();
+      final navigationBarHeight = await pumpNav(viewPaddingBottom: 34);
+      final gestureHeight = await pumpNav(gestureBottom: 24);
+
+      expect(navigationBarHeight - baseHeight, 34);
+      expect(gestureHeight - baseHeight, 24);
+    });
+  });
+
   group('ตั้งค่า', () {
-    testWidgets('ปุ่มมุมซ้ายบนเปิด settings sheet ที่ไม่มีข้อมูลผู้ใช้', (
+    testWidgets('ปุ่ม user มุมซ้ายบนเปิด settings sheet และมี breathing room', (
       tester,
     ) async {
       await pumpToSpace(tester);
 
-      expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.person_outline), findsNothing);
+      expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      final settingsTarget = find.byIcon(Icons.person_outline_rounded);
+      expect(tester.getTopLeft(settingsTarget).dy, greaterThanOrEqualTo(12));
+
+      await tester.tap(settingsTarget);
       await tester.pumpAndSettle();
 
       expect(find.text('ตั้งค่า'), findsOneWidget);
@@ -208,7 +255,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(Lens.sub.title), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await tester.tap(find.byIcon(Icons.person_outline_rounded));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(Switch));
         await tester.pumpAndSettle();
@@ -227,7 +274,7 @@ void main() {
     testWidgets('เลือกธีมมืดแล้วทั้งแอปเปลี่ยนทันที', (tester) async {
       await pumpToSpace(tester);
 
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.byIcon(Icons.person_outline_rounded));
       await tester.pumpAndSettle();
       await tester.tap(find.text('มืด'));
       await tester.pumpAndSettle();

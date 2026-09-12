@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
@@ -23,9 +25,14 @@ class LensNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final accent = current.accent;
+    final media = MediaQuery.of(context);
+    final bottomSystemInset = math.max(
+      media.viewPadding.bottom,
+      media.systemGestureInsets.bottom,
+    );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + bottomSystemInset),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.bottomCenter,
@@ -34,47 +41,44 @@ class LensNavBar extends StatelessWidget {
           stops: const [0, 0.58, 1],
         ),
       ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            Expanded(
-              child: _Pill(
-                lenses: lenses,
-                current: current,
-                onSelect: onSelect,
-              ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _Pill(
+              lenses: lenses,
+              current: current,
+              onSelect: onSelect,
             ),
-            const SizedBox(width: 11),
-            Semantics(
-              button: true,
-              label: 'เพิ่ม${current.label}',
-              child: GestureDetector(
-                onTap: onAdd,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: accent.hex,
-                    borderRadius: BorderRadius.circular(19),
-                    boxShadow: [
-                      BoxShadow(
-                        color: accent.hex.withValues(alpha: 0.33),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.add_rounded,
-                    size: 26,
-                    color: context.tokens.inkOnAccent,
-                  ),
+          ),
+          const SizedBox(width: 11),
+          Semantics(
+            button: true,
+            label: 'เพิ่ม${current.label}',
+            child: GestureDetector(
+              onTap: onAdd,
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: accent.hex,
+                  borderRadius: BorderRadius.circular(19),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.hex.withValues(alpha: 0.33),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  Icons.add_rounded,
+                  size: 26,
+                  color: context.tokens.inkOnAccent,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
