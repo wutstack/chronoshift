@@ -1,6 +1,8 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
@@ -8,8 +10,10 @@ import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.da
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_form_sheet.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
@@ -22,6 +26,14 @@ import 'package:intl/date_symbol_data_local.dart';
 
 final _today = DateTime(2026, 8, 24);
 final _utc = DateTime.utc(2026, 8, 23);
+
+Project _project(String id, String name) => Project(
+  id: id,
+  name: name,
+  color: 'purple',
+  createdAt: _utc,
+  updatedAt: _utc,
+);
 
 Task _task() => Task(
   id: 't1',
@@ -177,6 +189,97 @@ void main() {
   });
 
   group('touch target และ semantics', () {
+    testWidgets('MinTapTarget shrink-wrap child แต่ยังคงเป้าแตะ 48px', (
+      tester,
+    ) async {
+      const firstKey = Key('first-target');
+      const secondKey = Key('second-target');
+      await _pumpScaled(
+        tester,
+        const SizedBox(
+          width: 320,
+          child: Wrap(
+            spacing: 8,
+            children: [
+              MinTapTarget(
+                key: firstKey,
+                child: SizedBox(width: 72, height: 32),
+              ),
+              MinTapTarget(
+                key: secondKey,
+                child: SizedBox(width: 88, height: 32),
+              ),
+            ],
+          ),
+        ),
+        scale: 1,
+      );
+
+      final first = find.byKey(firstKey);
+      final second = find.byKey(secondKey);
+      _expectAtLeast48(tester, first);
+      _expectAtLeast48(tester, second);
+      expect(tester.getSize(first).width, lessThan(320));
+      expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
+    });
+
+    testWidgets('TaskFormSheet เรียง project chip หลายตัวต่อแถวบนมือถือ', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(372, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          locale: const Locale('th'),
+          home: Scaffold(
+            body: TaskFormSheet(
+              projects: [
+                _project('p1', 'LINE OA'),
+                _project('p2', 'LABEL2'),
+                _project('p3', 'ASSET-RFID'),
+              ],
+              onSave: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final inbox = tester.getCenter(find.text('กล่องเข้า'));
+      final lineOa = tester.getCenter(find.text('LINE OA'));
+      expect(inbox.dy, lineOa.dy);
+    });
+
+    testWidgets(
+      'SubscriptionFormSheet เรียง category chip หลายตัวต่อแถวบนมือถือ',
+      (tester) async {
+        tester.view.physicalSize = const Size(372, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildLightTheme(),
+            locale: const Locale('th'),
+            home: Scaffold(
+              body: SubscriptionFormSheet(onSave: (_) {}),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final entertain = tester.getCenter(
+          find.text(SubCategory.entertain.label),
+        );
+        final music = tester.getCenter(find.text(SubCategory.music.label));
+        expect(entertain.dy, music.dy);
+      },
+    );
     testWidgets('checkbox งานมีเป้าแตะอย่างน้อย 48px', (tester) async {
       await _pumpScaled(
         tester,

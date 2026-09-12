@@ -71,37 +71,42 @@ class _Option extends StatelessWidget {
     final t = context.tokens;
     final foreground = selected ? t.inkOf(color) : t.ink2;
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-        onTap: onTap,
-        child: MinTapTarget(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? t.surfaceOf(color) : t.surface,
-              border: Border.all(
-                color: selected ? color.hex : t.line,
-                width: 1.5,
-              ),
-              borderRadius: BorderRadius.circular(radiusChip),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null)
-                  Icon(icon, size: 13, color: foreground)
-                else
-                  ProjectDot(color: color, size: 8),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall!.copyWith(color: foreground),
+    return Align(
+      alignment: Alignment.centerLeft,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          onTap: onTap,
+          child: MinTapTarget(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              decoration: BoxDecoration(
+                color: selected ? t.surfaceOf(color) : t.surface,
+                border: Border.all(
+                  color: selected ? color.hex : t.line,
+                  width: 1.5,
                 ),
-              ],
+                borderRadius: BorderRadius.circular(radiusChip),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null)
+                    Icon(icon, size: 13, color: foreground)
+                  else
+                    ProjectDot(color: color, size: 8),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall!.copyWith(color: foreground),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
