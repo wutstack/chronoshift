@@ -81,6 +81,12 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// สีตัวอักษร/ไอคอนที่วางบน [surfaceOf] ของสีเดียวกัน
   Color inkOf(PaletteColor color) => dark ? color.hex : color.deep;
 
+  /// สีข้อความ/ไอคอนบนการ์ดสรุปของ Lens Sub
+  ///
+  /// ต้นแบบกำหนดธีมมืดเป็นม่วงอ่อนโดยเฉพาะเพื่อให้ contrast บนพื้นม่วงจาง
+  /// สูงพอ จึงเป็น semantic token แยกจาก [inkOf] ที่ใช้กับ accent ทั่วไป
+  Color get subSummaryInk => dark ? const Color(0xFFCFC4F7) : subAccent.deep;
+
   /// สีตัวอักษร/ไอคอนที่วางบนพื้นทึบของสี accent (ไม่ใช่บน [surfaceOf])
   ///
   /// ขาวทั้งสองธีมเพราะพื้นที่มันวางอยู่คือ `hex` ซึ่งเป็นสีเดียวกันทั้งสองธีม

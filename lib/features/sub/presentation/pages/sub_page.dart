@@ -4,17 +4,43 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_grouping.dart';
+import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_sheet_launcher.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_summary_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// Lens Sub — บริการที่สมัครไว้ แยกเป็น "กำลังใช้งาน" กับ "ยกเลิกแล้ว"
-class SubPage extends StatelessWidget {
+class SubPage extends StatefulWidget {
   const SubPage({super.key, this.todayProvider});
 
   final DateTime Function()? todayProvider;
+
+  @override
+  State<SubPage> createState() => _SubPageState();
+}
+
+class _SubPageState extends State<SubPage> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // ยอดเดือนนี้ ชิปนับวัน และรายการถัดไปขึ้นกับ "วันนี้"
+    // แอปถูกเปิดค้างข้ามคืนได้ กลับมา foreground แล้วต้องคำนวณใหม่ทันที
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,12 +57,18 @@ class SubPage extends StatelessWidget {
       );
     }
 
-    final currentDate = todayProvider?.call() ?? today();
+    final currentDate = widget.todayProvider?.call() ?? today();
     final groups = groupSubscriptions(state.subscriptions, today: currentDate);
+    final summary = buildSubscriptionSummary(
+      state.subscriptions,
+      today: currentDate,
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 132),
       children: [
+        if (summary != null)
+          SubscriptionSummaryCard(summary: summary, today: currentDate),
         if (groups.active.isNotEmpty)
           _Section(
             title: SubscriptionStatus.active.label,

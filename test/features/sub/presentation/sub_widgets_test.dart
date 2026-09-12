@@ -539,7 +539,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('ยังไม่มี Subscription'), findsNothing);
-      expect(find.text('สตรีมมิ่งหนัง'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SubscriptionCard),
+          matching: find.text('สตรีมมิ่งหนัง'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('บันเทิง · รายเดือน'), findsOneWidget);
     });
 
@@ -552,15 +558,32 @@ void main() {
       await tester.tap(find.text('บันทึก'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('ชื่อเก่า'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SubscriptionCard),
+          matching: find.text('ชื่อเก่า'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'ชื่อใหม่');
       await tester.pump();
       await tester.tap(find.text('บันทึกการแก้ไข'));
       await tester.pumpAndSettle();
 
-      expect(find.text('ชื่อใหม่'), findsOneWidget);
-      expect(find.text('ชื่อเก่า'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(SubscriptionCard),
+          matching: find.text('ชื่อใหม่'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(SubscriptionCard),
+          matching: find.text('ชื่อเก่า'),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('แตะการ์ดแล้วลบ กลับไป empty state', (tester) async {
@@ -572,7 +595,12 @@ void main() {
       await tester.tap(find.text('บันทึก'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('ลบฉัน'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SubscriptionCard),
+          matching: find.text('ลบฉัน'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('ลบ'));
       await tester.pumpAndSettle();
