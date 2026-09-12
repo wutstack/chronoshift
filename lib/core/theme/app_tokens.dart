@@ -10,6 +10,9 @@ const radiusSheet = 30.0;
 const radiusInput = 13.0;
 const radiusStatusChip = 8.0;
 
+/// ความสูงมาตรฐานของ field/control ที่ต้องคงเป้าแตะอย่างน้อย 48px
+const inputControlHeight = 50.0;
+
 /// สีพื้นผิวและตัวอักษรที่ Material ColorScheme ไม่มีที่ให้เก็บ
 ///
 /// อ่านผ่าน `Theme.of(context).extension<AppTokens>()!` หรือ `context.tokens`

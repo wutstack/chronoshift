@@ -45,7 +45,8 @@ class AppDateField extends StatelessWidget {
       child: GestureDetector(
         onTap: () => _pick(context),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          height: inputControlHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 13),
           decoration: BoxDecoration(
             color: t.inset,
             border: Border.all(color: t.line),

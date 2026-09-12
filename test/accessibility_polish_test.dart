@@ -1,6 +1,7 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
@@ -221,6 +222,43 @@ void main() {
       _expectAtLeast48(tester, second);
       expect(tester.getSize(first).width, lessThan(320));
       expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
+    });
+
+    testWidgets('AppDateField สูงเท่ากันก่อนและหลังมีวันที่', (tester) async {
+      const emptyKey = Key('empty-date-field');
+      const selectedKey = Key('selected-date-field');
+
+      await _pumpScaled(
+        tester,
+        Row(
+          children: [
+            Expanded(
+              child: AppDateField(
+                key: emptyKey,
+                value: null,
+                clearable: true,
+                onChanged: (_) {},
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: AppDateField(
+                key: selectedKey,
+                value: _today,
+                clearable: true,
+                onChanged: (_) {},
+              ),
+            ),
+          ],
+        ),
+        scale: 1,
+      );
+
+      final emptySize = tester.getSize(find.byKey(emptyKey));
+      final selectedSize = tester.getSize(find.byKey(selectedKey));
+      expect(emptySize.height, selectedSize.height);
+      expect(emptySize.height, greaterThanOrEqualTo(48));
+      _expectAtLeast48(tester, find.bySemanticsLabel('ล้างวันที่'));
     });
 
     testWidgets('TaskFormSheet เรียง project chip หลายตัวต่อแถวบนมือถือ', (
