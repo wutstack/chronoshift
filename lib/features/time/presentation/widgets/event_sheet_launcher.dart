@@ -5,6 +5,7 @@ import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.da
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// เปิดฟอร์มนัดหมาย แล้วต่อผลลัพธ์เข้ากับ cubit
 Future<void> openEventSheet(BuildContext context, {Event? event}) {
   final day = context.read<DayCubit>();
+  final timeView = context.read<TimeViewCubit>();
   final projects = context.read<ProjectsCubit>().projectsOrEmpty;
 
   /// นัดที่กำลังจะบันทึกทับเวลาที่ไม่ว่างของนัดไหนในวันเดียวกันไหม
@@ -29,25 +31,20 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
     excludeId: event?.id,
   );
 
-  void save(EventDraft draft) {
+  Future<void> save(EventDraft draft) async {
     if (event == null) {
-      unawaited(
-        day.create(
-          title: draft.title,
-          date: draft.date,
-          start: draft.start,
-          end: draft.end,
-          kind: draft.kind,
-          projectId: draft.projectId,
-          meetingLink: draft.meetingLink,
-          travelMinutes: draft.travelMinutes,
-        ),
+      await day.create(
+        title: draft.title,
+        date: draft.date,
+        start: draft.start,
+        end: draft.end,
+        kind: draft.kind,
+        projectId: draft.projectId,
+        meetingLink: draft.meetingLink,
+        travelMinutes: draft.travelMinutes,
       );
-      return;
-    }
-
-    unawaited(
-      day.update(
+    } else {
+      await day.update(
         event.copyWith(
           title: draft.title,
           date: draft.date,
@@ -58,8 +55,14 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
           meetingLink: draft.meetingLink,
           travelMinutes: draft.travelMinutes,
         ),
-      ),
-    );
+      );
+    }
+
+    // Event แสดงในมุมมองวัน ไม่ใช่ Gantt และผู้ใช้เปลี่ยนวันที่ในฟอร์มได้
+    // หลัง persist สำเร็จจึงพาไปยังวันของ Event เพื่อให้สิ่งที่เพิ่งบันทึก
+    // ปรากฏทันที แทนที่จะดูเหมือนข้อมูลหายเพราะยังอยู่คนละ view/date.
+    day.selectDate(draft.date);
+    timeView.select(TimeView.day);
   }
 
   return showAppSheet<void>(
@@ -72,7 +75,7 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
       findConflict: findConflict,
       onSave: (draft) {
         Navigator.of(sheetContext).pop();
-        save(draft);
+        unawaited(save(draft));
       },
       onDelete: event == null
           ? null

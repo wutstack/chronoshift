@@ -10,6 +10,7 @@ import 'package:chronoshifts/features/space/domain/repositories/task_repository.
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
@@ -291,6 +292,22 @@ void main() {
   });
 
   group('มุมมองวัน', () {
+    testWidgets('สร้างนัดจากไทม์ไลน์แล้วพาไปมุมมองวันและเห็นนัดทันที', (
+      tester,
+    ) async {
+      await projects.create(name: 'สุขภาพ', color: 'pink');
+
+      await pumpToTime(tester);
+      expect(find.byType(GanttView), findsOneWidget);
+
+      await addEvent(tester, 'สแตนด์อัพจากไทม์ไลน์');
+
+      expect(getIt<TimeViewCubit>().state, TimeView.day);
+      expect(find.byType(DayView), findsOneWidget);
+      expect(find.text('สแตนด์อัพจากไทม์ไลน์'), findsOneWidget);
+      expect(find.text('09:00–10:00'), findsOneWidget);
+    });
+
     testWidgets('สร้างนัดจากปุ่ม + แล้วโผล่ในรายการของวันนั้น', (tester) async {
       await projects.create(name: 'สุขภาพ', color: 'pink');
 
@@ -354,6 +371,68 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('นัดพรุ่งนี้'), findsNothing);
+    });
+
+    testWidgets('เปลี่ยนวันที่ในฟอร์มแล้วหลังบันทึกพาไปวันที่ของนัด', (
+      tester,
+    ) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      await openEventForm(tester, 'นัดวันอื่น');
+
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^เลือกวันที่')),
+      );
+      await tester.pumpAndSettle();
+
+      final currentDate = getIt<DayCubit>().state.date;
+      final targetDate = DateTime(
+        currentDate.year,
+        currentDate.month,
+        currentDate.day + 1,
+      );
+      await tester.tap(
+        find.text('${targetDate.day}', skipOffstage: false).last,
+      );
+      await tester.tap(find.text('ตกลง', skipOffstage: false));
+      await tester.pumpAndSettle();
+
+      await tapSave(tester);
+
+      expect(getIt<DayCubit>().state.date, dateOnly(targetDate));
+      expect(find.text('นัดวันอื่น'), findsOneWidget);
+    });
+
+    testWidgets('แก้นัดแล้วเปลี่ยนวันที่ พาไปวันใหม่และยังเห็นนัด', (
+      tester,
+    ) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      await addEvent(tester, 'นัดเดิม');
+
+      await tester.tap(find.text('นัดเดิม'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^เลือกวันที่')),
+      );
+      await tester.pumpAndSettle();
+
+      final currentDate = getIt<DayCubit>().state.date;
+      final targetDate = DateTime(
+        currentDate.year,
+        currentDate.month,
+        currentDate.day + 1,
+      );
+      await tester.tap(
+        find.text('${targetDate.day}', skipOffstage: false).last,
+      );
+      await tester.tap(find.text('ตกลง', skipOffstage: false));
+      await tester.pumpAndSettle();
+
+      await tapSave(tester, 'บันทึกการแก้ไข');
+
+      expect(getIt<DayCubit>().state.date, dateOnly(targetDate));
+      expect(find.text('นัดเดิม'), findsOneWidget);
     });
 
     testWidgets('แตะนัดแล้วเปิดฟอร์มแก้ไข บันทึกแล้วชื่อเปลี่ยน', (
