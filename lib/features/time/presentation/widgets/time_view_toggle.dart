@@ -5,7 +5,7 @@ import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:flutter/material.dart';
 
-/// ตัวสลับ "ไทม์ไลน์ / วันนี้ / นัดหมายรายวัน" ใต้หัวข้อของ Lens Time
+/// ตัวสลับ "ไทม์ไลน์ / วันนี้ / นัดหมาย" ใต้หัวข้อของ Lens Time
 class TimeViewToggle extends StatelessWidget {
   const TimeViewToggle({
     required this.current,

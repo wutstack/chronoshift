@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 enum TimeView {
   gantt('ไทม์ไลน์', timelineSubtitle),
   today('วันนี้', 'งานรายวัน'),
-  agenda('นัดหมายรายวัน', 'นัดหมายรายวัน');
+  agenda('นัดหมาย', 'นัดหมายรายวัน');
 
   const TimeView(this.label, this.subtitle);
 
