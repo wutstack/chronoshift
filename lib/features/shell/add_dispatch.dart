@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_sheet_launcher.dart';
 import 'package:flutter/widgets.dart';
 
@@ -16,6 +17,6 @@ void openAddSheet(BuildContext context, Lens lens) {
     case Lens.time:
       unawaited(openEventSheet(context));
     case Lens.sub:
-      return; // ticket 10 — ฟอร์มบริการ
+      unawaited(openSubscriptionSheet(context));
   }
 }

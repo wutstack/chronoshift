@@ -1,0 +1,146 @@
+// mocktail เทียบ named argument ทุกตัวที่ signature มี การเขียนค่าเริ่มต้น
+// ออกมาตรง ๆ จึงเป็น "ข้อความที่ยืนยัน" ไม่ใช่ของเกิน
+// ignore_for_file: avoid_redundant_argument_values
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
+import 'package:chronoshifts/features/sub/domain/usecases/subscription_usecases.dart';
+import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockSubscriptionRepository extends Mock
+    implements SubscriptionRepository {}
+
+Subscription _subscription({String id = 's1', String name = 'สตรีมมิ่งหนัง'}) {
+  final now = DateTime.utc(2026, 8, 23);
+  return Subscription(
+    id: id,
+    name: name,
+    category: SubCategory.entertain,
+    billingCycle: BillingCycle.monthly,
+    price: 419,
+    nextBillingDate: DateTime(2026, 9, 1),
+    createdAt: now,
+    updatedAt: now,
+  );
+}
+
+void main() {
+  late _MockSubscriptionRepository repository;
+
+  setUpAll(() {
+    registerFallbackValue(_subscription());
+    registerFallbackValue(SubCategory.other);
+    registerFallbackValue(BillingCycle.monthly);
+    registerFallbackValue(SubscriptionStatus.active);
+    registerFallbackValue(DateTime(2026));
+  });
+
+  setUp(() {
+    repository = _MockSubscriptionRepository();
+  });
+
+  SubscriptionsCubit buildCubit() => SubscriptionsCubit(
+    watchSubscriptions: WatchSubscriptions(repository),
+    createSubscription: CreateSubscription(repository),
+    updateSubscription: UpdateSubscription(repository),
+    deleteSubscription: DeleteSubscription(repository),
+  );
+
+  group('SubscriptionsCubit', () {
+    test('เริ่มที่สถานะกำลังโหลด', () {
+      when(repository.watchAll).thenAnswer((_) => const Stream.empty());
+      expect(buildCubit().state, const SubscriptionsState.loading());
+    });
+
+    blocTest<SubscriptionsCubit, SubscriptionsState>(
+      'ปล่อยรายการใหม่ทุกครั้งที่ stream ของ repository เปลี่ยน',
+      setUp: () {
+        when(repository.watchAll).thenAnswer(
+          (_) => Stream.fromIterable([
+            <Subscription>[],
+            [_subscription()],
+          ]),
+        );
+      },
+      build: buildCubit,
+      act: (cubit) => cubit.start(),
+      expect: () => [
+        const SubscriptionsState.loaded([]),
+        SubscriptionsState.loaded([_subscription()]),
+      ],
+    );
+
+    blocTest<SubscriptionsCubit, SubscriptionsState>(
+      'เรียก start ซ้ำ ไม่ subscribe ซ้ำ',
+      setUp: () {
+        when(
+          repository.watchAll,
+        ).thenAnswer((_) => Stream.value([_subscription()]));
+      },
+      build: buildCubit,
+      act: (cubit) => cubit
+        ..start()
+        ..start(),
+      expect: () => [
+        SubscriptionsState.loaded([_subscription()]),
+      ],
+    );
+
+    test('create ส่งต่อให้ use case', () async {
+      when(repository.watchAll).thenAnswer((_) => const Stream.empty());
+      when(
+        () => repository.create(
+          name: any(named: 'name'),
+          category: any(named: 'category'),
+          billingCycle: any(named: 'billingCycle'),
+          price: any(named: 'price'),
+          nextBillingDate: any(named: 'nextBillingDate'),
+          payment: any(named: 'payment'),
+          account: any(named: 'account'),
+          autoRenew: any(named: 'autoRenew'),
+          note: any(named: 'note'),
+          status: any(named: 'status'),
+        ),
+      ).thenAnswer((_) async => _subscription());
+
+      await buildCubit().create(
+        name: 'ใหม่',
+        category: SubCategory.work,
+        billingCycle: BillingCycle.yearly,
+        price: 999,
+        nextBillingDate: DateTime(2026, 12, 1),
+      );
+
+      verify(
+        () => repository.create(
+          name: 'ใหม่',
+          category: SubCategory.work,
+          billingCycle: BillingCycle.yearly,
+          price: 999,
+          nextBillingDate: DateTime(2026, 12, 1),
+          payment: '',
+          account: '',
+          autoRenew: true,
+          note: '',
+          status: SubscriptionStatus.active,
+        ),
+      ).called(1);
+    });
+
+    test('update และ delete ส่งต่อให้ use case', () async {
+      when(repository.watchAll).thenAnswer((_) => const Stream.empty());
+      when(() => repository.update(any())).thenAnswer((_) async {});
+      when(() => repository.delete(any())).thenAnswer((_) async {});
+
+      final cubit = buildCubit();
+      await cubit.update(_subscription(name: 'แก้แล้ว'));
+      await cubit.delete('s1');
+
+      verify(() => repository.update(any())).called(1);
+      verify(() => repository.delete('s1')).called(1);
+    });
+  });
+}

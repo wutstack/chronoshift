@@ -78,6 +78,10 @@ void main() {
 
   testWidgets('สถานะ lifecycle อื่นไม่ทำให้จอวาดใหม่', (tester) async {
     var now = DateTime(2026, 8, 24);
+    // ตรึง cubit ไว้ที่วันเดียวกับ todayProvider ไม่งั้น cubit จะตั้งต้นที่วัน
+    // ตามนาฬิกาจริง แล้วหัวจอจะไม่ขึ้น "วันนี้" ตั้งแต่แรก — เทสต์จะแดงเองเมื่อ
+    // เวลาเดินผ่านวันที่ 24 ไป ทั้งที่โค้ดไม่ได้พัง
+    getIt<DayCubit>().selectDate(now);
 
     await pumpTimePage(tester, todayProvider: () => now);
     getIt<TimeViewCubit>().select(TimeView.day);

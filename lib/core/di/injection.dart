@@ -9,6 +9,10 @@ import 'package:chronoshifts/features/space/domain/usecases/task_usecases.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
+import 'package:chronoshifts/features/sub/data/repositories/subscription_repository_impl.dart';
+import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
+import 'package:chronoshifts/features/sub/domain/usecases/subscription_usecases.dart';
+import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
 import 'package:chronoshifts/features/time/data/repositories/event_repository_impl.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:chronoshifts/features/time/domain/usecases/event_usecases.dart';
@@ -119,5 +123,30 @@ void configureDependencies({AppDatabase? database}) {
       ),
     )
     ..registerLazySingleton<ProjectFilterCubit>(ProjectFilterCubit.new)
-    ..registerLazySingleton<TimeViewCubit>(TimeViewCubit.new);
+    ..registerLazySingleton<TimeViewCubit>(TimeViewCubit.new)
+    ..registerLazySingleton<SubscriptionRepository>(
+      () => SubscriptionRepositoryImpl(getIt<AppDatabase>()),
+    )
+    ..registerLazySingleton<WatchSubscriptions>(
+      () => WatchSubscriptions(getIt<SubscriptionRepository>()),
+    )
+    ..registerLazySingleton<CreateSubscription>(
+      () => CreateSubscription(getIt<SubscriptionRepository>()),
+    )
+    ..registerLazySingleton<UpdateSubscription>(
+      () => UpdateSubscription(getIt<SubscriptionRepository>()),
+    )
+    ..registerLazySingleton<DeleteSubscription>(
+      () => DeleteSubscription(getIt<SubscriptionRepository>()),
+    )
+    // ระดับ shell เหมือน ProjectsCubit/DayCubit เพราะปุ่ม + ที่เปิดฟอร์ม
+    // บริการอยู่บนแถบล่างของ shell ไม่ใช่ในต้นไม้ของหน้า Sub เอง
+    ..registerLazySingleton<SubscriptionsCubit>(
+      () => SubscriptionsCubit(
+        watchSubscriptions: getIt<WatchSubscriptions>(),
+        createSubscription: getIt<CreateSubscription>(),
+        updateSubscription: getIt<UpdateSubscription>(),
+        deleteSubscription: getIt<DeleteSubscription>(),
+      ),
+    );
 }

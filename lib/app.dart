@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
+import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ class ChronoShiftApp extends StatelessWidget {
         BlocProvider.value(value: getIt<ProjectsCubit>()..start()),
         BlocProvider.value(value: getIt<TasksCubit>()..start()),
         BlocProvider.value(value: getIt<DayCubit>()..start()),
+        BlocProvider.value(value: getIt<SubscriptionsCubit>()..start()),
         BlocProvider.value(value: getIt<ProjectFilterCubit>()),
         BlocProvider.value(value: getIt<TimeViewCubit>()),
       ],

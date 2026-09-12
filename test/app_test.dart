@@ -160,14 +160,17 @@ void main() {
       Navigator.of(tester.element(find.text('นัดหมายใหม่'))).pop();
       await tester.pumpAndSettle();
 
-      // ticket 10 จะมาเสียบฟอร์มบริการทีหลัง ตอนนี้กดแล้วต้องเงียบ
       await tester.tap(find.text(Lens.sub.label));
       await tester.pumpAndSettle();
       await tester.tap(add);
       await tester.pumpAndSettle();
-
-      expect(find.text(Lens.sub.title), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(
+        find.text('Subscription ใหม่'),
+        findsOneWidget,
+        reason: 'ticket 10',
+      );
+      Navigator.of(tester.element(find.text('Subscription ใหม่'))).pop();
+      await tester.pumpAndSettle();
     });
   });
 

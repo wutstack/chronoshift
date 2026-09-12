@@ -1,0 +1,394 @@
+import 'package:chronoshifts/app.dart';
+import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_form_sheet.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+final _utc = DateTime.utc(2026, 8, 23);
+
+Subscription _subscription({
+  String id = 's1',
+  String name = 'สตรีมมิ่งหนัง',
+  SubCategory category = SubCategory.entertain,
+  BillingCycle billingCycle = BillingCycle.monthly,
+  double price = 419,
+  DateTime? nextBillingDate,
+}) => Subscription(
+  id: id,
+  name: name,
+  category: category,
+  billingCycle: billingCycle,
+  price: price,
+  nextBillingDate: nextBillingDate ?? DateTime(2026, 9),
+  createdAt: _utc,
+  updatedAt: _utc,
+);
+
+Future<void> pumpInApp(WidgetTester tester, Widget child) {
+  return tester.pumpWidget(
+    MaterialApp(
+      theme: buildLightTheme(),
+      locale: const Locale('th'),
+      // ต้องมีชุดเดียวกับใน app.dart ไม่งั้น picker ของ Material จะขึ้นปุ่ม
+      // ภาษาอังกฤษ ซึ่งไม่ใช่สิ่งที่ผู้ใช้เห็นจริง
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('th')],
+      home: Scaffold(body: child),
+    ),
+  );
+}
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('th');
+  });
+
+  group('SubscriptionFormSheet', () {
+    testWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
+      var saved = 0;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (_) => saved++),
+      );
+
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(saved, 0);
+    });
+
+    testWidgets('พิมพ์ชื่อแล้วบันทึกได้ และค่าตั้งต้นครบตามต้นแบบ', (
+      tester,
+    ) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, '  สตรีมมิ่งหนัง  ');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.name, 'สตรีมมิ่งหนัง');
+      expect(draft?.category, SubCategory.entertain);
+      expect(draft?.billingCycle, BillingCycle.monthly);
+      expect(draft?.price, 0);
+      final t = today();
+      expect(draft?.nextBillingDate, DateTime(t.year, t.month, t.day + 30));
+      expect(draft?.payment, '');
+      expect(draft?.account, '');
+      expect(draft?.autoRenew, isTrue);
+      expect(draft?.note, '');
+      expect(draft?.status, SubscriptionStatus.active);
+    });
+
+    testWidgets('เลือกหมวดหมู่อื่นแล้วค่าที่บันทึกเปลี่ยนตาม', (tester) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'ฟังเพลง');
+      await tester.pump();
+      await tester.tap(find.text('เพลง'));
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.category, SubCategory.music);
+    });
+
+    testWidgets('เลือกรอบบิลอื่นแล้วค่าที่บันทึกเปลี่ยนตาม', (tester) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'ที่จอดรถ');
+      await tester.pump();
+      await tester.tap(find.text('รายวัน'));
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.billingCycle, BillingCycle.daily);
+    });
+
+    testWidgets('พิมพ์ราคาแล้วค่าที่บันทึกเปลี่ยนตาม', (tester) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'สตรีมมิ่งหนัง');
+      await tester.enterText(find.byType(TextField).at(1), '250');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.price, 250);
+    });
+
+    testWidgets('ราคาติดลบพิมพ์ไม่ได้ แป้นรับแต่ตัวเลข', (tester) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'สตรีมมิ่งหนัง');
+      await tester.enterText(find.byType(TextField).at(1), '-15');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      // เครื่องหมายลบถูกกรองทิ้ง เหลือแต่ 15 — ชั้น domain กันซ้ำอีกชั้น
+      expect(draft?.price, 15);
+    });
+
+    testWidgets('เปลี่ยนวันตัดเงินรอบถัดไปได้', (tester) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+      await tester.enterText(find.byType(TextField).first, 'สตรีมมิ่งหนัง');
+      await tester.pump();
+
+      final t = today();
+      final initial = DateTime(t.year, t.month, t.day + 30);
+      final dateField = find.bySemanticsLabel(
+        'เลือกวันที่ ปัจจุบันคือ ${thaiFullDate(initial)}',
+      );
+      await tester.ensureVisible(dateField);
+      await tester.tap(dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ตกลง'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.nextBillingDate.day, 1);
+    });
+
+    testWidgets('สลับต่ออายุอัตโนมัติได้', (tester) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'สตรีมมิ่งหนัง');
+      await tester.pump();
+      await tester.ensureVisible(find.byType(Switch));
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      await tester.ensureVisible(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.autoRenew, isFalse);
+    });
+
+    testWidgets('เปลี่ยนสถานะเป็นยกเลิกแล้วได้', (tester) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'สตรีมมิ่งหนัง');
+      await tester.pump();
+      await tester.ensureVisible(find.text('ยกเลิกแล้ว'));
+      await tester.tap(find.text('ยกเลิกแล้ว'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.status, SubscriptionStatus.cancelled);
+    });
+
+    testWidgets('ไม่มีตัวเลือกสกุลเงินในฟอร์ม — v1 เก็บบาทอย่างเดียว', (
+      tester,
+    ) async {
+      await pumpInApp(tester, SubscriptionFormSheet(onSave: (_) {}));
+
+      expect(find.text('฿ บาท'), findsNothing);
+      expect(find.byType(DropdownButton<String>), findsNothing);
+    });
+
+    testWidgets('ตอนแก้ไขมีปุ่มลบ ตอนสร้างใหม่ไม่มี', (tester) async {
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription(),
+          onSave: (_) {},
+        ),
+      );
+      expect(find.text('บันทึกการแก้ไข'), findsOneWidget);
+      expect(find.bySemanticsLabel('ลบ'), findsNothing);
+
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription(),
+          onSave: (_) {},
+          onDelete: () {},
+        ),
+      );
+      expect(find.bySemanticsLabel('ลบ'), findsOneWidget);
+    });
+
+    testWidgets('แก้ไข: เติมค่าเดิมของบริการ ไม่ใช่ค่าตั้งต้นของบริการใหม่', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription(
+            name: 'ยิม Fitness',
+            category: SubCategory.fitness,
+            billingCycle: BillingCycle.yearly,
+            price: 7900,
+            nextBillingDate: DateTime(2026, 12, 25),
+          ),
+          onSave: (_) {},
+        ),
+      );
+
+      expect(find.text('แก้ไข Subscription'), findsOneWidget);
+      expect(find.text('ยิม Fitness'), findsOneWidget);
+      expect(find.text('7900'), findsOneWidget);
+      expect(find.text('25 ธ.ค. 2569'), findsOneWidget);
+    });
+  });
+
+  group('SubscriptionCard', () {
+    testWidgets('แสดงตัวย่อชื่อ ชื่อ หมวดหมู่ · รอบบิล และราคาต่อรอบ', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        SubscriptionCard(subscription: _subscription(), onTap: () {}),
+      );
+
+      expect(find.text('ส'), findsOneWidget, reason: 'ตัวย่อจากชื่อบริการ');
+      expect(find.text('สตรีมมิ่งหนัง'), findsOneWidget);
+      expect(find.text('บันเทิง · รายเดือน'), findsOneWidget);
+      expect(find.text('฿419'), findsOneWidget);
+      expect(find.text('/เดือน'), findsOneWidget);
+    });
+
+    testWidgets('แตะการ์ดแล้วเรียก onTap', (tester) async {
+      var tapped = 0;
+      await pumpInApp(
+        tester,
+        SubscriptionCard(
+          subscription: _subscription(),
+          onTap: () => tapped++,
+        ),
+      );
+
+      await tester.tap(find.text('สตรีมมิ่งหนัง'));
+
+      expect(tapped, 1);
+    });
+  });
+
+  group('โฟลว์จริงทั้งเส้น', () {
+    setUp(() async {
+      await getIt.reset();
+      configureDependencies(database: AppDatabase(NativeDatabase.memory()));
+    });
+
+    Future<void> pumpToSub(WidgetTester tester) async {
+      await tester.pumpWidget(const ChronoShiftApp());
+      await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(Lens.sub.label));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ยังไม่มีบริการเลย ขึ้น empty state', (tester) async {
+      await pumpToSub(tester);
+
+      expect(find.text('ยังไม่มี Subscription'), findsOneWidget);
+    });
+
+    testWidgets('เพิ่มบริการจากปุ่ม + แล้วโผล่เป็นการ์ดทันที', (tester) async {
+      await pumpToSub(tester);
+
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'สตรีมมิ่งหนัง');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ยังไม่มี Subscription'), findsNothing);
+      expect(find.text('สตรีมมิ่งหนัง'), findsOneWidget);
+      expect(find.text('บันเทิง · รายเดือน'), findsOneWidget);
+    });
+
+    testWidgets('แตะการ์ดแล้วแก้ชื่อ รายการเปลี่ยนตามทันที', (tester) async {
+      await pumpToSub(tester);
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'ชื่อเก่า');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ชื่อเก่า'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'ชื่อใหม่');
+      await tester.pump();
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ชื่อใหม่'), findsOneWidget);
+      expect(find.text('ชื่อเก่า'), findsNothing);
+    });
+
+    testWidgets('แตะการ์ดแล้วลบ กลับไป empty state', (tester) async {
+      await pumpToSub(tester);
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'ลบฉัน');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ลบฉัน'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('ลบ'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ยังไม่มี Subscription'), findsOneWidget);
+    });
+  });
+}

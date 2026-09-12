@@ -1,0 +1,170 @@
+import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/features/sub/data/repositories/subscription_repository_impl.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late AppDatabase db;
+  late SubscriptionRepositoryImpl repository;
+
+  setUp(() {
+    // ฐานข้อมูลจริงในหน่วยความจำ — ได้ทดสอบ SQL จริงโดยไม่ต้อง mock DAO
+    db = AppDatabase(NativeDatabase.memory());
+    repository = SubscriptionRepositoryImpl(db);
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  Future<Subscription> create({
+    String name = 'สตรีมมิ่งหนัง',
+    SubCategory category = SubCategory.entertain,
+    BillingCycle billingCycle = BillingCycle.monthly,
+    double price = 419,
+    DateTime? nextBillingDate,
+    SubscriptionStatus status = SubscriptionStatus.active,
+  }) => repository.create(
+    name: name,
+    category: category,
+    billingCycle: billingCycle,
+    price: price,
+    nextBillingDate: nextBillingDate ?? DateTime(2026, 9),
+    status: status,
+  );
+
+  group('create', () {
+    test('ได้ id กับเวลาที่ตั้งให้ และอ่านกลับมาได้', () async {
+      final created = await create();
+
+      expect(created.id, isNotEmpty);
+      expect(created.createdAt.isUtc, isTrue);
+      expect(created.updatedAt, created.createdAt);
+      expect(created.currency, 'THB', reason: 'v1 เก็บบาทเสมอ');
+      expect(
+        created.autoRenew,
+        isTrue,
+        reason: 'ค่าตั้งต้นคือต่ออายุอัตโนมัติ',
+      );
+      expect(created.status, SubscriptionStatus.active);
+
+      expect(await repository.watchAll().first, [created]);
+    });
+
+    test('เก็บวันตัดเงินรอบถัดไปแล้วอ่านกลับมาได้วันเดิม', () async {
+      await create(nextBillingDate: DateTime(2026, 10, 15));
+
+      final subscription = (await repository.watchAll().first).single;
+      expect(subscription.nextBillingDate, DateTime(2026, 10, 15));
+    });
+
+    test('เวลาที่ติดมากับวันตัดเงินถูกตัดออกก่อนเก็บ', () async {
+      await create(nextBillingDate: DateTime(2026, 9, 1, 22, 15));
+
+      final subscription = (await repository.watchAll().first).single;
+      expect(subscription.nextBillingDate, DateTime(2026, 9));
+    });
+
+    test('เก็บหมวดหมู่ครบเจ็ดหมวดและรอบบิลครบสามแบบ', () async {
+      for (final category in SubCategory.values) {
+        await create(name: category.name, category: category);
+      }
+      for (final cycle in BillingCycle.values) {
+        await create(name: cycle.name, billingCycle: cycle);
+      }
+
+      final all = await repository.watchAll().first;
+      expect(
+        all.where((s) => s.name == SubCategory.entertain.name).single.category,
+        SubCategory.entertain,
+      );
+      expect(
+        all.where((s) => s.name == BillingCycle.daily.name).single.billingCycle,
+        BillingCycle.daily,
+      );
+    });
+
+    test('สร้างเป็นสถานะยกเลิกแล้วได้ตรง ๆ', () async {
+      await create(status: SubscriptionStatus.cancelled);
+
+      final subscription = (await repository.watchAll().first).single;
+      expect(subscription.status, SubscriptionStatus.cancelled);
+    });
+
+    test('ราคาติดลบถูก CHECK ของตารางกันไว้', () async {
+      // ชั้น domain กันอยู่แล้ว นี่คือด่านสุดท้ายเผื่อมีคนเรียก repo ตรง ๆ
+      await expectLater(create(price: -1), throwsA(anything));
+    });
+  });
+
+  group('watchAll', () {
+    test('เรียงตามเวลาที่สร้าง', () async {
+      final first = await create(name: 'หนึ่ง');
+      final second = await create(name: 'สอง');
+
+      final all = await repository.watchAll().first;
+      expect(all.map((s) => s.id), [first.id, second.id]);
+    });
+
+    test('ปล่อยค่าใหม่เองทุกครั้งที่ข้อมูลเปลี่ยน', () async {
+      final emissions = <int>[];
+      final subscription = repository.watchAll().listen(
+        (subscriptions) => emissions.add(subscriptions.length),
+      );
+
+      await pumpEventQueue();
+      final created = await create();
+      await pumpEventQueue();
+      await repository.delete(created.id);
+      await pumpEventQueue();
+
+      await subscription.cancel();
+      expect(emissions, [0, 1, 0]);
+    });
+  });
+
+  group('update', () {
+    test('เปลี่ยนค่าที่แก้ และเลื่อน updatedAt ให้ใหม่กว่าเดิม', () async {
+      final created = await create();
+
+      await repository.update(created.copyWith(name: 'ชื่อใหม่'));
+
+      final updated = (await repository.watchAll().first).single;
+      expect(updated.name, 'ชื่อใหม่');
+      expect(updated.createdAt, created.createdAt);
+      expect(
+        updated.updatedAt.isBefore(created.updatedAt),
+        isFalse,
+        reason: 'updatedAt ต้องไม่ถอยหลัง',
+      );
+    });
+
+    test('บังคับ currency เป็น THB เสมอ ถึงจะส่งค่าอื่นเข้ามา', () async {
+      final created = await create();
+
+      await repository.update(created.copyWith(currency: 'USD'));
+
+      final updated = (await repository.watchAll().first).single;
+      expect(updated.currency, 'THB');
+    });
+  });
+
+  group('delete', () {
+    test('ลบแล้วหายจากรายการ', () async {
+      final created = await create();
+
+      await repository.delete(created.id);
+
+      expect(await repository.watchAll().first, isEmpty);
+    });
+
+    test('ลบ id ที่ไม่มีอยู่ ไม่พังและไม่กระทบตัวอื่น', () async {
+      await create();
+
+      await repository.delete('ไม่มีอยู่จริง');
+
+      expect(await repository.watchAll().first, hasLength(1));
+    });
+  });
+}

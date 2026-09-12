@@ -1,4 +1,5 @@
 import 'package:chronoshifts/core/domain/day_time.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
@@ -159,7 +160,53 @@ class Events extends Table {
   ];
 }
 
-@DriftDatabase(tables: [Projects, Tasks, Events])
+/// บริการที่สมัครไว้ — ไม่มี `project_id` เพราะไม่ผูกกับโปรเจกต์ใด (CONTEXT.md)
+@DataClassName('SubscriptionRow')
+class Subscriptions extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get name => text().withLength(min: 1, max: 200)();
+
+  /// เก็บชื่อค่าของ [SubCategory] ตรง ๆ เหมือน [Events.kind]
+  TextColumn get category => textEnum<SubCategory>()();
+
+  /// เก็บชื่อค่าของ [BillingCycle] ตรง ๆ — รวม `daily` ที่
+  /// `supabase_schema.sql` เดิมไม่มี ตาม ticket 10
+  TextColumn get billingCycle => textEnum<BillingCycle>()();
+
+  RealColumn get price => real()();
+
+  /// เก็บ THB เสมอใน v1 — คอลัมน์นี้มีไว้ให้ตรงกับ schema เผื่อรองรับหลาย
+  /// สกุลเงินใน phase 2 แต่ฟอร์มไม่มีตัวเลือกให้เปลี่ยน (ticket 10)
+  TextColumn get currency => text().withDefault(const Constant('THB'))();
+
+  TextColumn get nextBillingDate => text().map(const DateOnlyConverter())();
+
+  TextColumn get payment => text().withDefault(const Constant(''))();
+
+  TextColumn get account => text().withDefault(const Constant(''))();
+
+  BoolColumn get autoRenew => boolean().withDefault(const Constant(true))();
+
+  TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// เก็บชื่อค่าของ [SubscriptionStatus] ตรง ๆ
+  TextColumn get status => textEnum<SubscriptionStatus>()();
+
+  DateTimeColumn get createdAt => dateTime()();
+
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  /// ด่านสุดท้ายของกติกา "ราคาต้องไม่ติดลบ" ที่ชั้น domain บังคับอยู่แล้ว
+  /// (เหมือน `CHECK (end_time >= start_time)` ของ [Events])
+  @override
+  List<String> get customConstraints => const ['CHECK (price >= 0)'];
+}
+
+@DriftDatabase(tables: [Projects, Tasks, Events, Subscriptions])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'chronoshift'));
@@ -175,7 +222,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// เพิ่มขึ้นทีละหนึ่งเมื่อมีตารางใหม่ (งาน นัดหมาย บริการ)
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

@@ -429,7 +429,7 @@ void main() {
     });
 
     testWidgets('ชิปแสดงช่วงวันที่และ semantics ของสถานะ', (tester) async {
-      final current = today();
+      final current = _fixedToday;
       final start = current.subtract(const Duration(days: 2));
       final end = current.subtract(const Duration(days: 1));
       await pumpInApp(
@@ -465,7 +465,7 @@ void main() {
     });
 
     testWidgets('ชิปสถานะกำลังทำและอนาคตอ่าน semantics ได้', (tester) async {
-      final current = today();
+      final current = _fixedToday;
       final todayRange = thaiRange(current, current)!;
       await pumpInApp(
         tester,
