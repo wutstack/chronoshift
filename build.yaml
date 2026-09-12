@@ -1,0 +1,8 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Must match AppDatabase.options so schema snapshots reflect the
+          # physical SQLite schema used by real installs.
+          store_date_time_values_as_text: true

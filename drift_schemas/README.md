@@ -1,0 +1,22 @@
+# Drift schema history
+
+ไฟล์ `drift_schema_vN.json` ในโฟลเดอร์นี้เป็น historical schema snapshots สำหรับ migration tests ของ `AppDatabase`
+
+| Schema | Commit | ตารางที่เพิ่มในเวอร์ชันนั้น |
+| --- | --- | --- |
+| v1 | `43ba3cb` | `projects` |
+| v2 | `0996df0` | `tasks` |
+| v3 | `b21ae09` | `events` |
+| v4 | `ba84e31` | `subscriptions` |
+
+## การ regenerate snapshot
+
+ต้อง checkout source ของ commit ตามตาราง (แนะนำใช้ temporary git worktree) ก่อน จากนั้น copy `build.yaml` จาก HEAD ปัจจุบันเข้า temporary worktree ด้วย เพราะ commit v1–v4 ยังไม่มีไฟล์นี้ แล้วค่อยรัน `flutter pub get` และ `dart run build_runner build` เพราะ generated Drift files ไม่ได้อยู่ใน git
+
+historical lockfile ของ v1–v4 resolve เป็น `drift 2.34.3` + `drift_dev 2.34.0` ซึ่ง `drift_dev schema` compile ไม่ผ่านด้วยกัน ให้ pin/override `drift` เป็น `2.34.0` **เฉพาะ temporary worktree** ให้ตรงกับ `drift_dev 2.34.0` สำหรับการ dump เท่านั้น ห้ามแก้ historical commit เพื่อกลบประวัติ
+
+จากนั้นรัน `drift_dev schema dump` จาก worktree ของเวอร์ชันนั้น โดยให้ output กลับมาที่โฟลเดอร์นี้ในชื่อ `drift_schema_vN.json`
+
+`build.yaml` ตั้ง `store_date_time_values_as_text: true` ให้ตรงกับ `AppDatabase.options` และฐานข้อมูลจริงบนเครื่อง ห้าม dump schema โดยไม่มี option นี้ เพราะ `created_at` / `updated_at` จะถูก serialize เป็น `INTEGER` ทั้งที่ DB จริงใช้ `TEXT`
+
+หลังเปลี่ยน snapshot ให้ regenerate helper ที่ commit อยู่ใน `test/core/database/generated_migrations/` ด้วย `drift_dev schema generate` แล้วรัน `test/core/database/app_database_migration_test.dart`
