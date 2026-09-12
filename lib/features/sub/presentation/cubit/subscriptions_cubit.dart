@@ -26,12 +26,14 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
     required this.createSubscription,
     required this.updateSubscription,
     required this.deleteSubscription,
+    required this.toggleSubscriptionAutoRenew,
   }) : super(const SubscriptionsState.loading());
 
   final WatchSubscriptions watchSubscriptions;
   final CreateSubscription createSubscription;
   final UpdateSubscription updateSubscription;
   final DeleteSubscription deleteSubscription;
+  final ToggleSubscriptionAutoRenew toggleSubscriptionAutoRenew;
 
   StreamSubscription<List<Subscription>>? _subscription;
 
@@ -69,6 +71,9 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
       updateSubscription(subscription);
 
   Future<void> delete(String id) => deleteSubscription(id);
+
+  Future<void> toggleAutoRenew(Subscription subscription) =>
+      toggleSubscriptionAutoRenew(subscription);
 
   @override
   Future<void> close() async {

@@ -47,6 +47,7 @@ void main() {
     createSubscription: CreateSubscription(repository),
     updateSubscription: UpdateSubscription(repository),
     deleteSubscription: DeleteSubscription(repository),
+    toggleSubscriptionAutoRenew: ToggleSubscriptionAutoRenew(repository),
   );
 
   group('SubscriptionsCubit', () {
@@ -141,6 +142,18 @@ void main() {
 
       verify(() => repository.update(any())).called(1);
       verify(() => repository.delete('s1')).called(1);
+    });
+
+    test('toggleAutoRenew ส่งต่อให้ use case', () async {
+      when(repository.watchAll).thenAnswer((_) => const Stream.empty());
+      when(() => repository.update(any())).thenAnswer((_) async {});
+
+      await buildCubit().toggleAutoRenew(_subscription());
+
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single
+              as Subscription;
+      expect(saved.autoRenew, isFalse);
     });
   });
 }

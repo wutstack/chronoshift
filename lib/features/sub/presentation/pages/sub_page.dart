@@ -1,14 +1,20 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/domain/subscription_grouping.dart';
 import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_sheet_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-/// Lens Sub — บริการที่สมัครไว้ (แถวบนของการ์ดเท่านั้น ticket 11/12 มาต่อยอด)
+/// Lens Sub — บริการที่สมัครไว้ แยกเป็น "กำลังใช้งาน" กับ "ยกเลิกแล้ว"
 class SubPage extends StatelessWidget {
-  const SubPage({super.key});
+  const SubPage({super.key, this.todayProvider});
+
+  final DateTime Function()? todayProvider;
 
   @override
   Widget build(BuildContext context) {
@@ -25,17 +31,91 @@ class SubPage extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
+    final currentDate = todayProvider?.call() ?? today();
+    final groups = groupSubscriptions(state.subscriptions, today: currentDate);
+
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 132),
-      itemCount: state.subscriptions.length,
-      itemBuilder: (context, index) {
-        final subscription = state.subscriptions[index];
-        return SubscriptionCard(
-          subscription: subscription,
-          onTap: () =>
-              openSubscriptionSheet(context, subscription: subscription),
-        );
-      },
+      children: [
+        if (groups.active.isNotEmpty)
+          _Section(
+            title: SubscriptionStatus.active.label,
+            subscriptions: groups.active,
+            today: currentDate,
+          ),
+        if (groups.cancelled.isNotEmpty)
+          _Section(
+            title: SubscriptionStatus.cancelled.label,
+            subscriptions: groups.cancelled,
+            today: currentDate,
+          ),
+      ],
+    );
+  }
+}
+
+/// กลุ่มหนึ่งกลุ่มในรายการ — หัวข้อพร้อมตัวนับจำนวนตามด้วยการ์ดของกลุ่มนั้น
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.subscriptions,
+    required this.today,
+  });
+
+  final String title;
+  final List<Subscription> subscriptions;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 11),
+            child: Row(
+              children: [
+                Text(title, style: text.bodyLarge),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  constraints: const BoxConstraints(minWidth: 18),
+                  decoration: BoxDecoration(
+                    color: t.sunk,
+                    borderRadius: BorderRadius.circular(radiusChip),
+                  ),
+                  child: Text(
+                    '${subscriptions.length}',
+                    textAlign: TextAlign.center,
+                    style: text.labelSmall!.copyWith(
+                      color: t.ink2,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final subscription in subscriptions)
+            SubscriptionCard(
+              subscription: subscription,
+              today: today,
+              onTap: () =>
+                  openSubscriptionSheet(context, subscription: subscription),
+              onToggleAutoRenew: () => context
+                  .read<SubscriptionsCubit>()
+                  .toggleAutoRenew(subscription),
+            ),
+        ],
+      ),
     );
   }
 }

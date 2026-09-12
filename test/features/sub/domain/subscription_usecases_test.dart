@@ -207,4 +207,30 @@ void main() {
       verify(() => repository.delete('s1')).called(1);
     });
   });
+
+  group('ToggleSubscriptionAutoRenew', () {
+    test('พลิกค่า autoRenew จากเปิดเป็นปิด', () async {
+      when(() => repository.update(any())).thenAnswer((_) async {});
+
+      await ToggleSubscriptionAutoRenew(repository)(_subscription());
+
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single
+              as Subscription;
+      expect(saved.autoRenew, isFalse);
+    });
+
+    test('พลิกค่า autoRenew จากปิดเป็นเปิด ไม่แตะฟิลด์อื่น', () async {
+      when(() => repository.update(any())).thenAnswer((_) async {});
+      final subscription = _subscription().copyWith(autoRenew: false);
+
+      await ToggleSubscriptionAutoRenew(repository)(subscription);
+
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single
+              as Subscription;
+      expect(saved.autoRenew, isTrue);
+      expect(saved.name, subscription.name);
+    });
+  });
 }

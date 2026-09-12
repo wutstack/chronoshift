@@ -72,3 +72,18 @@ class DeleteSubscription {
 
   Future<void> call(String id) => _repository.delete(id);
 }
+
+/// เปิด/ปิดต่ออายุอัตโนมัติ
+///
+/// แยกจาก [UpdateSubscription] เหมือน `ToggleTaskDone` ของ Space เพราะเป็น
+/// การกดครั้งเดียวจากการ์ด ไม่ใช่การบันทึกฟอร์มทั้งใบ จุดเรียกจึงไม่ต้องรู้
+/// ฟิลด์อื่นของบริการเลย แค่ส่งตัวที่กดมาให้พลิกค่าเดียว
+class ToggleSubscriptionAutoRenew {
+  const ToggleSubscriptionAutoRenew(this._repository);
+
+  final SubscriptionRepository _repository;
+
+  Future<void> call(Subscription subscription) => _repository.update(
+    subscription.copyWith(autoRenew: !subscription.autoRenew),
+  );
+}
