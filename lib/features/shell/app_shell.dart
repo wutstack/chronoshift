@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
+import 'package:chronoshifts/features/settings/presentation/widgets/settings_sheet.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
@@ -19,40 +23,48 @@ class AppShell extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  /// Lens ที่แสดงในแถบล่าง — ticket 13 จะให้ซ่อน Sub ได้จากหน้าตั้งค่า
-  List<Lens> get _lenses => Lens.values;
-
-  Lens get _current => _lenses[navigationShell.currentIndex];
+  Lens get _current => Lens.values[navigationShell.currentIndex];
 
   void _select(BuildContext context, Lens lens) {
     if (lens == _current) return;
     hapticSelect(context);
-    navigationShell.goBranch(_lenses.indexOf(lens));
+    navigationShell.goBranch(lens.index);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              SafeArea(bottom: false, child: _Header(lens: _current)),
-              Expanded(child: navigationShell),
-            ],
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: LensNavBar(
-              lenses: _lenses,
-              current: _current,
-              onSelect: (lens) => _select(context, lens),
-              onAdd: () => openAddSheet(context, _current),
+    final hideSub = context.watch<SubVisibilityCubit>().state;
+    final visibleLenses = hideSub ? const [Lens.space, Lens.time] : Lens.values;
+
+    return BlocListener<SubVisibilityCubit, bool>(
+      listenWhen: (previous, current) => !previous && current,
+      listener: (context, hidden) {
+        if (hidden && navigationShell.currentIndex == Lens.sub.index) {
+          navigationShell.goBranch(Lens.space.index);
+        }
+      },
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                SafeArea(bottom: false, child: _Header(lens: _current)),
+                Expanded(child: navigationShell),
+              ],
             ),
-          ),
-        ],
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: LensNavBar(
+                lenses: visibleLenses,
+                current: _current,
+                onSelect: (lens) => _select(context, lens),
+                onAdd: () => openAddSheet(context, _current),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -72,6 +84,32 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Row(
         children: [
+          Semantics(
+            button: true,
+            label: 'ตั้งค่า',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                hapticSelect(context);
+                unawaited(openSettingsSheet(context));
+              },
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: t.surfaceOf(spaceAccent),
+                  border: Border.all(color: t.line),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.settings_outlined,
+                  size: 21,
+                  color: t.inkOf(spaceAccent),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

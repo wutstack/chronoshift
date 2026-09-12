@@ -1,5 +1,7 @@
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -11,6 +13,10 @@ Future<void> main() async {
   await initializeDateFormatting('th');
 
   configureDependencies();
+  await Future.wait([
+    getIt<ThemeCubit>().load(),
+    getIt<SubVisibilityCubit>().load(),
+  ]);
 
   runApp(const ChronoShiftApp());
 }

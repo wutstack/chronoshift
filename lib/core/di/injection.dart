@@ -1,5 +1,9 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/router/app_router.dart';
+import 'package:chronoshifts/features/settings/data/settings_repository_impl.dart';
+import 'package:chronoshifts/features/settings/domain/repositories/settings_repository.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:chronoshifts/features/space/data/repositories/project_repository_impl.dart';
 import 'package:chronoshifts/features/space/data/repositories/task_repository_impl.dart';
 import 'package:chronoshifts/features/space/domain/repositories/project_repository.dart';
@@ -36,6 +40,15 @@ final GetIt getIt = GetIt.instance;
 void configureDependencies({AppDatabase? database}) {
   getIt
     ..registerLazySingleton<GoRouter>(createAppRouter)
+    ..registerLazySingleton<SettingsRepository>(
+      SettingsRepositoryImpl.new,
+    )
+    ..registerLazySingleton<ThemeCubit>(
+      () => ThemeCubit(getIt<SettingsRepository>()),
+    )
+    ..registerLazySingleton<SubVisibilityCubit>(
+      () => SubVisibilityCubit(getIt<SettingsRepository>()),
+    )
     ..registerLazySingleton<AppDatabase>(
       () => database ?? AppDatabase(),
       dispose: (db) => db.close(),

@@ -1,5 +1,7 @@
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
@@ -20,6 +22,8 @@ class ChronoShiftApp extends StatelessWidget {
     // ต้องอ่าน cubit ตัวเดียวกัน
     return MultiBlocProvider(
       providers: [
+        BlocProvider.value(value: getIt<ThemeCubit>()),
+        BlocProvider.value(value: getIt<SubVisibilityCubit>()),
         BlocProvider.value(value: getIt<ProjectsCubit>()..start()),
         BlocProvider.value(value: getIt<TasksCubit>()..start()),
         BlocProvider.value(value: getIt<DayCubit>()..start()),
@@ -41,7 +45,7 @@ class _Router extends StatelessWidget {
       routerConfig: getIt<GoRouter>(),
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
-      // ค่าตั้งต้นคือตามระบบ — ticket 13 จะให้ผู้ใช้เลือกเองแล้วจำค่าไว้
+      themeMode: context.watch<ThemeCubit>().state.themeMode,
       locale: const Locale('th'),
       supportedLocales: const [Locale('th')],
       localizationsDelegates: const [

@@ -174,6 +174,70 @@ void main() {
     });
   });
 
+  group('ตั้งค่า', () {
+    testWidgets('ปุ่มมุมซ้ายบนเปิด settings sheet ที่ไม่มีข้อมูลผู้ใช้', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+
+      expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.person_outline), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ตั้งค่า'), findsOneWidget);
+      expect(find.text('ตามระบบ'), findsOneWidget);
+      expect(find.text('สว่าง'), findsOneWidget);
+      expect(find.text('มืด'), findsOneWidget);
+      expect(find.text('ซ่อนแท็บ Subscription'), findsOneWidget);
+      expect(find.text('เวอร์ชันแอป'), findsOneWidget);
+      expect(find.text('1.0.0'), findsOneWidget);
+      expect(find.text('ออกจากระบบ'), findsNothing);
+      expect(find.textContaining('@'), findsNothing);
+    });
+
+    testWidgets(
+      'อยู่ที่ Sub แล้วซ่อนแท็บ ต้องกลับ Space และแถบล่างเหลือสอง Lens',
+      (
+        tester,
+      ) async {
+        await pumpToSpace(tester);
+
+        await tester.tap(find.text(Lens.sub.label));
+        await tester.pumpAndSettle();
+        expect(find.text(Lens.sub.title), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(Switch));
+        await tester.pumpAndSettle();
+
+        expect(find.text(Lens.space.title), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(LensNavBar),
+            matching: find.text(Lens.sub.label),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('เลือกธีมมืดแล้วทั้งแอปเปลี่ยนทันที', (tester) async {
+      await pumpToSpace(tester);
+
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('มืด'));
+      await tester.pumpAndSettle();
+
+      final t = tokensOf(tester, find.byType(SpacePage));
+      expect(t.dark, isTrue);
+      expect(t.bg, const Color(0xFF171512));
+    });
+  });
+
   group('ธีม', () {
     testWidgets('ธีมสว่างใช้ token ชุดสว่าง', (tester) async {
       await pumpToSpace(tester);
