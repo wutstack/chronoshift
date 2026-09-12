@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:flutter/material.dart';
@@ -80,31 +81,33 @@ class _Tab extends StatelessWidget {
         selected: selected,
         child: GestureDetector(
           onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: background,
-              border: Border.all(
-                color: selected && dotColor == null
-                    ? Colors.transparent
-                    : border,
-              ),
-              borderRadius: BorderRadius.circular(radiusChip),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (dotColor != null) ...[
-                  ProjectDot(color: dotColor, size: 8),
-                  const SizedBox(width: 7),
-                ],
-                Text(
-                  label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall!.copyWith(color: foreground),
+          child: MinTapTarget(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                color: background,
+                border: Border.all(
+                  color: selected && dotColor == null
+                      ? Colors.transparent
+                      : border,
                 ),
-              ],
+                borderRadius: BorderRadius.circular(radiusChip),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (dotColor != null) ...[
+                    ProjectDot(color: dotColor, size: 8),
+                    const SizedBox(width: 7),
+                  ],
+                  Text(
+                    label,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall!.copyWith(color: foreground),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

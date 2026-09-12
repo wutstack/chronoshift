@@ -121,6 +121,7 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextField).first, 'สีเอง');
+      await tester.ensureVisible(find.bySemanticsLabel('กำหนดเอง'));
       await tester.tap(find.bySemanticsLabel('กำหนดเอง'));
       await tester.pump();
       await tester.enterText(find.byType(TextField).last, '#7B61E0');

@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
@@ -182,35 +183,40 @@ class _DoneBar extends StatelessWidget {
           hapticSelect(context);
           onTap();
         },
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-          decoration: BoxDecoration(
-            color: t.inset,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.check_rounded, size: 13, color: spaceAccent.hex),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'เสร็จแล้ว $count รายการ',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelMedium!.copyWith(color: t.ink2),
+        child: MinTapTarget(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            decoration: BoxDecoration(
+              color: t.inset,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.check_rounded, size: 13, color: spaceAccent.hex),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'เสร็จแล้ว $count รายการ',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelMedium!.copyWith(color: t.ink2),
+                  ),
                 ),
-              ),
-              AnimatedRotation(
-                turns: expanded ? 0.25 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: t.ink3,
+                AnimatedRotation(
+                  turns: expanded ? 0.25 : 0,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: t.ink3,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -276,9 +282,11 @@ class _GroupHeader extends StatelessWidget {
               label: 'แก้ไขโปรเจกต์ ${current.name}',
               child: GestureDetector(
                 onTap: () => openProjectSheet(context, project: current),
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Icon(Icons.edit_outlined, size: 18, color: t.ink3),
+                child: MinTapTarget(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Icon(Icons.edit_outlined, size: 18, color: t.ink3),
+                  ),
                 ),
               ),
             ),

@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
@@ -177,16 +178,18 @@ class _NavButton extends StatelessWidget {
           hapticSelect(context);
           onTap();
         },
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: t.surface,
-            border: Border.all(color: t.line),
-            borderRadius: BorderRadius.circular(radiusButton),
-            boxShadow: t.shadowCard,
+        child: MinTapTarget(
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: t.surface,
+              border: Border.all(color: t.line),
+              borderRadius: BorderRadius.circular(radiusButton),
+              boxShadow: t.shadowCard,
+            ),
+            child: Icon(icon, size: 22, color: t.ink2),
           ),
-          child: Icon(icon, size: 22, color: t.ink2),
         ),
       ),
     );
@@ -205,19 +208,27 @@ class _BackToToday extends StatelessWidget {
     return Center(
       child: Semantics(
         button: true,
+        label: 'กลับมาวันนี้',
         child: GestureDetector(
           onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-            decoration: BoxDecoration(
-              color: t.surfaceOf(timeAccent),
-              borderRadius: BorderRadius.circular(radiusChip),
-            ),
-            child: Text(
-              'กลับมาวันนี้',
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall!.copyWith(color: t.inkOf(timeAccent)),
+          child: MinTapTarget(
+            child: ExcludeSemantics(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: t.surfaceOf(timeAccent),
+                  borderRadius: BorderRadius.circular(radiusChip),
+                ),
+                child: Text(
+                  'กลับมาวันนี้',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall!.copyWith(color: t.inkOf(timeAccent)),
+                ),
+              ),
             ),
           ),
         ),
@@ -621,33 +632,38 @@ class _JoinButton extends StatelessWidget {
 
     return Semantics(
       button: true,
+      label: 'เข้าประชุม',
       child: GestureDetector(
         // แตะปุ่มนี้ต้องไม่เปิดฟอร์มแก้ไขข้างหลังไปด้วย — GestureDetector
         // ตัวในชนะการชิงท่าทางอยู่แล้ว แต่ต้องเป็น opaque ไม่ใช่ปล่อยผ่าน
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: timeAccent.hex,
-            borderRadius: BorderRadius.circular(radiusStatusChip),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.videocam_rounded,
-                size: 13,
-                color: t.inkOnAccent,
+        child: MinTapTarget(
+          child: ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: timeAccent.hex,
+                borderRadius: BorderRadius.circular(radiusStatusChip),
               ),
-              const SizedBox(width: 5),
-              Text(
-                'เข้าประชุม',
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall!.copyWith(color: t.inkOnAccent),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.videocam_rounded,
+                    size: 13,
+                    color: t.inkOnAccent,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'เข้าประชุม',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall!.copyWith(color: t.inkOnAccent),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

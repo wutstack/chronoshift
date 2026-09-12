@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:flutter/material.dart';
@@ -75,31 +76,33 @@ class _Option extends StatelessWidget {
       selected: selected,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? t.surfaceOf(color) : t.surface,
-            border: Border.all(
-              color: selected ? color.hex : t.line,
-              width: 1.5,
-            ),
-            borderRadius: BorderRadius.circular(radiusChip),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null)
-                Icon(icon, size: 13, color: foreground)
-              else
-                ProjectDot(color: color, size: 8),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall!.copyWith(color: foreground),
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? t.surfaceOf(color) : t.surface,
+              border: Border.all(
+                color: selected ? color.hex : t.line,
+                width: 1.5,
               ),
-            ],
+              borderRadius: BorderRadius.circular(radiusChip),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null)
+                  Icon(icon, size: 13, color: foreground)
+                else
+                  ProjectDot(color: color, size: 8),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall!.copyWith(color: foreground),
+                ),
+              ],
+            ),
           ),
         ),
       ),

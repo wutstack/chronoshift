@@ -2,6 +2,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/date_status_chip.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:flutter/material.dart';
 
@@ -114,18 +115,24 @@ class _DoneBox extends StatelessWidget {
       label: done ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ',
       child: GestureDetector(
         onTap: () => _tap(context),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 23,
-          height: 23,
-          decoration: BoxDecoration(
-            color: done ? spaceAccent.hex : t.surface,
-            border: done ? null : Border.all(color: t.controlBorder, width: 2),
-            borderRadius: BorderRadius.circular(8),
+        child: MinTapTarget(
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            width: 23,
+            height: 23,
+            decoration: BoxDecoration(
+              color: done ? spaceAccent.hex : t.surface,
+              border: done
+                  ? null
+                  : Border.all(color: t.controlBorder, width: 2),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: done
+                ? Icon(Icons.check_rounded, size: 14, color: t.inkOnAccent)
+                : null,
           ),
-          child: done
-              ? Icon(Icons.check_rounded, size: 14, color: t.inkOnAccent)
-              : null,
         ),
       ),
     );

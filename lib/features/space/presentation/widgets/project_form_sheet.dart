@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:flutter/material.dart';
@@ -246,18 +247,20 @@ class _Swatch extends StatelessWidget {
       label: label,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color,
-            border: selected ? Border.all(color: t.surface, width: 3) : null,
-            boxShadow: selected
-                ? [BoxShadow(color: color, spreadRadius: 2)]
-                : null,
+        child: MinTapTarget(
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color,
+              border: selected ? Border.all(color: t.surface, width: 3) : null,
+              boxShadow: selected
+                  ? [BoxShadow(color: color, spreadRadius: 2)]
+                  : null,
+            ),
+            child: icon == null ? null : Icon(icon, size: 16, color: t.surface),
           ),
-          child: icon == null ? null : Icon(icon, size: 16, color: t.surface),
         ),
       ),
     );

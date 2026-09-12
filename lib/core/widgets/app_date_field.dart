@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:flutter/material.dart';
 
 /// ช่องเลือกวันที่ที่แสดงผลเป็น พ.ศ.
@@ -69,9 +70,21 @@ class AppDateField extends StatelessWidget {
                 ),
               ),
               if (clearable && value != null)
-                GestureDetector(
-                  onTap: () => onChanged(null),
-                  child: Icon(Icons.close_rounded, size: 18, color: t.ink3),
+                Semantics(
+                  button: true,
+                  label: 'ล้างวันที่',
+                  child: GestureDetector(
+                    onTap: () => onChanged(null),
+                    child: MinTapTarget(
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: t.ink3,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
             ],
           ),

@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 /// ขนาดจากดีไซน์ — หนึ่งวันกว้างเท่านี้ คอลัมน์ชื่อกว้างเท่านี้
 const _dayWidth = 36.0;
 const _labelWidth = 142.0;
-const _rowHeight = 32.0;
+const _rowHeight = 48.0;
 const _headHeight = 44.0;
 
 /// ระยะที่เผื่อไว้ทางซ้ายของวันนี้ตอนเลื่อนจอมาให้ตอนเปิด

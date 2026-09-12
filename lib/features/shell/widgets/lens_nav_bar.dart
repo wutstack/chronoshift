@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:flutter/material.dart';
 
 /// แถบล่าง: ปุ่มสลับ Lens แบบ pill กับปุ่ม + ที่เปลี่ยนสีตาม Lens
@@ -167,31 +168,33 @@ class _Segment extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: selected ? lens.accent.hex : t.dotIdle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  lens.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: label.copyWith(
-                    color: selected ? t.inkOf(lens.accent) : t.ink3,
+        child: MinTapTarget(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? lens.accent.hex : t.dotIdle,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    lens.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: label.copyWith(
+                      color: selected ? t.inkOf(lens.accent) : t.ink3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

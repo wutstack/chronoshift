@@ -129,6 +129,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, 'ที่จอดรถ');
       await tester.pump();
+      await tester.ensureVisible(find.text('รายวัน'));
       await tester.tap(find.text('รายวัน'));
       await tester.pump();
       await tester.tap(find.text('บันทึก'));

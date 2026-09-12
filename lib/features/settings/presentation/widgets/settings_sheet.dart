@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/settings/domain/theme_preference.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
@@ -107,32 +108,34 @@ class _ThemeOption extends StatelessWidget {
           hapticSelect(context);
           unawaited(context.read<ThemeCubit>().setPreference(preference));
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
-          decoration: BoxDecoration(
-            color: selected ? t.surfaceOf(spaceAccent) : t.surface,
-            border: Border.all(
-              color: selected ? spaceAccent.hex : t.line,
-              width: 1.5,
-            ),
-            borderRadius: BorderRadius.circular(radiusButton),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 17, color: foreground),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelLarge!.copyWith(color: foreground),
-                ),
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+            decoration: BoxDecoration(
+              color: selected ? t.surfaceOf(spaceAccent) : t.surface,
+              border: Border.all(
+                color: selected ? spaceAccent.hex : t.line,
+                width: 1.5,
               ),
-            ],
+              borderRadius: BorderRadius.circular(radiusButton),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: foreground),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelLarge!.copyWith(color: foreground),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

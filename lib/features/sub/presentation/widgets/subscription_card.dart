@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/presentation/sub_category_style.dart';
@@ -302,11 +303,12 @@ class _NextBillingInfo extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final days = daysUntilNextBilling(nextBillingDate, today: today);
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Icon(Icons.calendar_today_outlined, size: 13, color: t.ink2),
-        const SizedBox(width: 5),
         Text(
           thaiDay(nextBillingDate),
           style: text.labelSmall!.copyWith(
@@ -314,7 +316,6 @@ class _NextBillingInfo extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(width: 8),
         BillingCountdownChip(days: days),
       ],
     );
@@ -346,17 +347,30 @@ class BillingCountdownChip extends StatelessWidget {
       BillingReminderLevel.normal => (bg: t.sunk, fg: t.ink2),
     };
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.bg,
-        borderRadius: BorderRadius.circular(radiusStatusChip),
-      ),
-      child: Text(
-        billingCountdownLabel(days),
-        style: Theme.of(context).textTheme.labelSmall!.copyWith(
-          color: colors.fg,
-          fontWeight: FontWeight.bold,
+    final label = billingCountdownLabel(days);
+    final semanticLabel = switch (level) {
+      BillingReminderLevel.critical => 'ถึงกำหนดเร่งด่วน $label',
+      BillingReminderLevel.warning => 'ใกล้ถึงกำหนด $label',
+      BillingReminderLevel.normal => label,
+    };
+
+    return Semantics(
+      container: true,
+      label: semanticLabel,
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: colors.bg,
+            borderRadius: BorderRadius.circular(radiusStatusChip),
+          ),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall!.copyWith(
+              color: colors.fg,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
       ),
     );
@@ -394,26 +408,28 @@ class _AutoRenewToggle extends StatelessWidget {
       label: label,
       child: GestureDetector(
         onTap: () => _tap(context),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-            color: autoRenew ? t.surfaceOf(spaceAccent) : t.sunk,
-            borderRadius: BorderRadius.circular(radiusStatusChip),
-          ),
-          child: ExcludeSemantics(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.autorenew_rounded, size: 12, color: fg),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  style: text.labelSmall!.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.bold,
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: autoRenew ? t.surfaceOf(spaceAccent) : t.sunk,
+              borderRadius: BorderRadius.circular(radiusStatusChip),
+            ),
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.autorenew_rounded, size: 12, color: fg),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    style: text.labelSmall!.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

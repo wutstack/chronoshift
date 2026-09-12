@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/app_time_field.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_picker.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
@@ -430,19 +431,21 @@ class _ConfirmButton extends StatelessWidget {
       button: true,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: background,
-            border: border == null ? null : Border.all(color: border!),
-            borderRadius: BorderRadius.circular(radiusInput),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall!.copyWith(color: foreground),
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: background,
+              border: border == null ? null : Border.all(color: border!),
+              borderRadius: BorderRadius.circular(radiusInput),
+            ),
+            child: Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall!.copyWith(color: foreground),
+            ),
           ),
         ),
       ),
@@ -472,28 +475,30 @@ class _KindOption extends StatelessWidget {
       selected: selected,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          decoration: BoxDecoration(
-            color: selected ? t.surfaceOf(timeAccent) : t.surface,
-            border: Border.all(
-              color: selected ? timeAccent.hex : t.controlBorder,
-              width: 1.5,
-            ),
-            borderRadius: BorderRadius.circular(radiusInput),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(kind.icon, size: 15, color: foreground),
-              const SizedBox(width: 6),
-              Text(
-                kind.label,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium!.copyWith(color: foreground),
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+              color: selected ? t.surfaceOf(timeAccent) : t.surface,
+              border: Border.all(
+                color: selected ? timeAccent.hex : t.controlBorder,
+                width: 1.5,
               ),
-            ],
+              borderRadius: BorderRadius.circular(radiusInput),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(kind.icon, size: 15, color: foreground),
+                const SizedBox(width: 6),
+                Text(
+                  kind.label,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium!.copyWith(color: foreground),
+                ),
+              ],
+            ),
           ),
         ),
       ),

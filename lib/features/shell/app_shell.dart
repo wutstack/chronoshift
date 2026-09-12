@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/widgets/settings_sheet.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
@@ -93,18 +94,20 @@ class _Header extends StatelessWidget {
                 hapticSelect(context);
                 unawaited(openSettingsSheet(context));
               },
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: t.surfaceOf(spaceAccent),
-                  border: Border.all(color: t.line),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.settings_outlined,
-                  size: 21,
-                  color: t.inkOf(spaceAccent),
+              child: MinTapTarget(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: t.surfaceOf(spaceAccent),
+                    border: Border.all(color: t.line),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.settings_outlined,
+                    size: 21,
+                    color: t.inkOf(spaceAccent),
+                  ),
                 ),
               ),
             ),
@@ -159,28 +162,30 @@ class _AddProjectChip extends StatelessWidget {
       button: true,
       child: GestureDetector(
         onTap: () => openProjectSheet(context),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
-          decoration: BoxDecoration(
-            color: t.surfaceOf(spaceAccent),
-            borderRadius: BorderRadius.circular(radiusChip),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.add_rounded,
-                size: 14,
-                color: t.inkOf(spaceAccent),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                'โปรเจกต์',
-                style: Theme.of(context).textTheme.labelSmall!.copyWith(
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
+            decoration: BoxDecoration(
+              color: t.surfaceOf(spaceAccent),
+              borderRadius: BorderRadius.circular(radiusChip),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.add_rounded,
+                  size: 14,
                   color: t.inkOf(spaceAccent),
                 ),
-              ),
-            ],
+                const SizedBox(width: 4),
+                Text(
+                  'โปรเจกต์',
+                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                    color: t.inkOf(spaceAccent),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

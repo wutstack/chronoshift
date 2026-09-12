@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/category_picker.dart';
 import 'package:flutter/material.dart';
@@ -307,22 +308,24 @@ class _PillOption extends StatelessWidget {
       selected: selected,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? t.surfaceOf(subAccent) : t.surface,
-            border: Border.all(
-              color: selected ? subAccent.hex : t.controlBorder,
-              width: 1.5,
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? t.surfaceOf(subAccent) : t.surface,
+              border: Border.all(
+                color: selected ? subAccent.hex : t.controlBorder,
+                width: 1.5,
+              ),
+              borderRadius: BorderRadius.circular(radiusInput),
             ),
-            borderRadius: BorderRadius.circular(radiusInput),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium!.copyWith(color: foreground),
+            child: Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium!.copyWith(color: foreground),
+            ),
           ),
         ),
       ),

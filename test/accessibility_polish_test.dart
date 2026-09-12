@@ -1,0 +1,298 @@
+import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/features/space/domain/entities/task.dart';
+import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
+import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+final _today = DateTime(2026, 8, 24);
+final _utc = DateTime.utc(2026, 8, 23);
+
+Task _task() => Task(
+  id: 't1',
+  title: 'ออกแบบหน้าแรกสำหรับแคมเปญเปิดตัวผลิตภัณฑ์ใหม่',
+  done: false,
+  detail: 'ตรวจเนื้อหา รูปภาพ และปุ่มเรียกให้ทำงานครบก่อนส่งให้ทีม',
+  note: 'รอไฟล์จากทีมการตลาด',
+  startDate: _today,
+  endDate: _today,
+  createdAt: _utc,
+  updatedAt: _utc,
+);
+
+Subscription _subscription() => Subscription(
+  id: 's1',
+  name: 'บริการสตรีมมิ่งสำหรับครอบครัวแบบรายเดือน',
+  category: SubCategory.entertain,
+  billingCycle: BillingCycle.monthly,
+  price: 419,
+  nextBillingDate: _today.add(const Duration(days: 3)),
+  createdAt: _utc,
+  updatedAt: _utc,
+);
+
+Event _event() => Event(
+  id: 'e1',
+  title: 'ประชุมวางแผนงานไตรมาสกับทีมออกแบบและทีมการตลาด',
+  date: _today,
+  start: const Duration(hours: 9, minutes: 30),
+  end: const Duration(hours: 10, minutes: 30),
+  kind: EventKind.online,
+  meetingLink: 'https://meet.example.com/quarter',
+  createdAt: _utc,
+  updatedAt: _utc,
+);
+
+Future<void> _pumpScaled(
+  WidgetTester tester,
+  Widget child, {
+  required double scale,
+  bool disableAnimations = false,
+}) {
+  return tester.pumpWidget(
+    MaterialApp(
+      theme: buildLightTheme(),
+      locale: const Locale('th'),
+      home: MediaQuery(
+        data: MediaQueryData(
+          textScaler: TextScaler.linear(scale),
+          disableAnimations: disableAnimations,
+        ),
+        child: Scaffold(body: child),
+      ),
+    ),
+  );
+}
+
+void _expectAtLeast48(WidgetTester tester, Finder finder) {
+  final size = tester.getSize(finder);
+  expect(size.width, greaterThanOrEqualTo(48));
+  expect(size.height, greaterThanOrEqualTo(48));
+}
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('th');
+  });
+
+  setUp(() async {
+    await getIt.reset();
+    configureDependencies(database: AppDatabase(NativeDatabase.memory()));
+  });
+
+  group('text scaling', () {
+    testWidgets('Space ไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
+      final repository = getIt<TaskRepository>();
+      await repository.create(
+        title: _task().title,
+        startDate: _today,
+        endDate: _today,
+        detail: _task().detail,
+        note: _task().note,
+      );
+      final projects = getIt<ProjectsCubit>()..start();
+      final tasks = getIt<TasksCubit>()..start();
+      final filter = getIt<ProjectFilterCubit>();
+
+      for (final scale in [1.3, 2.0]) {
+        await _pumpScaled(
+          tester,
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: projects),
+              BlocProvider.value(value: tasks),
+              BlocProvider.value(value: filter),
+            ],
+            child: SpacePage(todayProvider: () => _today),
+          ),
+          scale: scale,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'text scale $scale');
+        expect(find.text(_task().title), findsOneWidget);
+      }
+    });
+
+    testWidgets('มุมมองวันไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
+      for (final scale in [1.3, 2.0]) {
+        await _pumpScaled(
+          tester,
+          DayView(
+            projects: const [],
+            tasks: [_task()],
+            events: [_event()],
+            date: _today,
+            today: _today,
+            onShiftDate: (_) {},
+            onSelectDate: (_) {},
+            onOpenTask: (_) {},
+            onOpenEvent: (_) {},
+            onJoinMeeting: (_) {},
+          ),
+          scale: scale,
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: 'text scale $scale');
+        expect(find.text(_event().title), findsOneWidget);
+      }
+    });
+
+    testWidgets('Sub card ไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
+      for (final scale in [1.3, 2.0]) {
+        await _pumpScaled(
+          tester,
+          ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              SubscriptionCard(
+                subscription: _subscription(),
+                today: _today,
+                onTap: () {},
+                onToggleAutoRenew: () {},
+              ),
+            ],
+          ),
+          scale: scale,
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: 'text scale $scale');
+        expect(find.text(_subscription().name), findsOneWidget);
+      }
+    });
+  });
+
+  group('touch target และ semantics', () {
+    testWidgets('checkbox งานมีเป้าแตะอย่างน้อย 48px', (tester) async {
+      await _pumpScaled(
+        tester,
+        TaskCard(
+          task: _task(),
+          today: _today,
+          onTap: () {},
+          onToggleDone: () {},
+        ),
+        scale: 1,
+      );
+
+      _expectAtLeast48(tester, find.bySemanticsLabel('ยังไม่เสร็จ'));
+    });
+
+    testWidgets('ปุ่มวันก่อนหน้า/ถัดไปและเข้าประชุมมีเป้าแตะ 48px', (
+      tester,
+    ) async {
+      await _pumpScaled(
+        tester,
+        DayView(
+          projects: const [],
+          tasks: const [],
+          events: [_event()],
+          date: _today,
+          today: _today,
+          onShiftDate: (_) {},
+          onSelectDate: (_) {},
+          onOpenTask: (_) {},
+          onOpenEvent: (_) {},
+          onJoinMeeting: (_) {},
+        ),
+        scale: 1,
+      );
+
+      _expectAtLeast48(tester, find.bySemanticsLabel('วันก่อนหน้า'));
+      _expectAtLeast48(tester, find.bySemanticsLabel('วันถัดไป'));
+      _expectAtLeast48(tester, find.bySemanticsLabel('เข้าประชุม'));
+    });
+
+    testWidgets('ปุ่มกลับมาวันนี้มี semantics เดียวและเป้าแตะ 48px', (
+      tester,
+    ) async {
+      await _pumpScaled(
+        tester,
+        DayView(
+          projects: const [],
+          tasks: const [],
+          events: const [],
+          date: _today.add(const Duration(days: 1)),
+          today: _today,
+          onShiftDate: (_) {},
+          onSelectDate: (_) {},
+          onOpenTask: (_) {},
+          onOpenEvent: (_) {},
+          onJoinMeeting: (_) {},
+        ),
+        scale: 1,
+      );
+
+      final backToToday = find.bySemanticsLabel('กลับมาวันนี้');
+      expect(backToToday, findsOneWidget);
+      _expectAtLeast48(tester, backToToday);
+    });
+
+    testWidgets('ปุ่มต่ออายุมีเป้าแตะ 48px และชิปนับวันบอกระดับเตือน', (
+      tester,
+    ) async {
+      await _pumpScaled(
+        tester,
+        SubscriptionCard(
+          subscription: _subscription(),
+          today: _today,
+          onTap: () {},
+          onToggleAutoRenew: () {},
+        ),
+        scale: 1,
+      );
+
+      _expectAtLeast48(tester, find.bySemanticsLabel('ต่ออัตโนมัติ'));
+      expect(
+        find.bySemanticsLabel('ใกล้ถึงกำหนด อีก 3 วัน'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('reduced motion', () {
+    testWidgets(
+      'checkbox และ time toggle ปิด animation เมื่อผู้ใช้ลดการเคลื่อนไหว',
+      (
+        tester,
+      ) async {
+        await _pumpScaled(
+          tester,
+          Column(
+            children: [
+              TaskCard(
+                task: _task(),
+                today: _today,
+                onTap: () {},
+                onToggleDone: () {},
+              ),
+              TimeViewToggle(current: TimeView.gantt, onSelect: (_) {}),
+            ],
+          ),
+          scale: 1,
+          disableAnimations: true,
+        );
+
+        for (final animated in tester.widgetList<AnimatedContainer>(
+          find.byType(AnimatedContainer),
+        )) {
+          expect(animated.duration, Duration.zero);
+        }
+      },
+    );
+  });
+}
