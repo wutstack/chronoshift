@@ -4,7 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// มุมมองย่อยของ Lens Time
 enum TimeView {
   gantt('ไทม์ไลน์', timelineSubtitle),
-  day('วัน', 'นัดหมายรายวัน');
+  today('วันนี้', 'งานรายวัน'),
+  agenda('นัดหมายรายวัน', 'นัดหมายรายวัน');
 
   const TimeView(this.label, this.subtitle);
 
@@ -21,7 +22,7 @@ enum TimeView {
 /// หัวจอที่วาดคำบรรยายอยู่ใน `AppShell` ซึ่งอยู่เหนือหน้าของ Lens ถ้าเก็บเป็น
 /// state ของหน้า Time หัวจอจะเอื้อมมาอ่านไม่ถึง
 class TimeViewCubit extends Cubit<TimeView> {
-  TimeViewCubit() : super(TimeView.gantt);
+  TimeViewCubit() : super(TimeView.agenda);
 
   void select(TimeView view) => emit(view);
 }

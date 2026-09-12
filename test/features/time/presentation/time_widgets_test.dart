@@ -14,25 +14,66 @@ import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 /// เปิดแอปแล้วสลับไป Lens Time
-Future<void> pumpToTime(WidgetTester tester) async {
+Future<void> pumpToTime(
+  WidgetTester tester, {
+  TimeView? view = TimeView.gantt,
+}) async {
   await tester.pumpWidget(const ChronoShiftApp());
   await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
   await tester.pumpAndSettle();
   await tester.tap(find.text(Lens.time.label));
   await tester.pumpAndSettle();
+
+  if (view != null && getIt<TimeViewCubit>().state != view) {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TimeViewToggle),
+        matching: find.text(view.label),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 }
 
 /// สลับไปแท็บ "วัน"
-Future<void> openDay(WidgetTester tester) async {
-  await tester.tap(find.text(TimeView.day.label));
+Future<void> openAgenda(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(TimeViewToggle),
+      matching: find.text(TimeView.agenda.label),
+    ),
+  );
   await tester.pumpAndSettle();
 }
+
+Future<void> openToday(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(TimeViewToggle),
+      matching: find.text(TimeView.today.label),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> openGantt(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(TimeViewToggle),
+      matching: find.text(TimeView.gantt.label),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> openDay(WidgetTester tester) => openAgenda(tester);
 
 /// เปิดฟอร์มนัดหมายจากปุ่ม + ที่แถบล่าง แล้วพิมพ์ชื่อให้
 Future<void> openEventForm(WidgetTester tester, String title) async {
@@ -93,27 +134,58 @@ void main() {
   });
 
   group('ตัวสลับมุมมอง', () {
-    testWidgets('เริ่มที่ไทม์ไลน์ และคำบรรยายใต้หัวข้อเปลี่ยนตามมุมมอง', (
+    testWidgets('เข้า Time ครั้งแรกเปิดนัดหมายรายวันเป็นค่าเริ่มต้น', (
       tester,
     ) async {
-      await pumpToTime(tester);
+      await pumpToTime(tester, view: null);
 
-      expect(find.text('ภาพรวมทั้งโครงการ'), findsOneWidget);
-      expect(find.text('นัดหมายรายวัน'), findsNothing);
-
-      await tester.tap(find.text('วัน'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('นัดหมายรายวัน'), findsOneWidget);
-      expect(find.text('ภาพรวมทั้งโครงการ'), findsNothing);
+      expect(getIt<TimeViewCubit>().state, TimeView.agenda);
+      expect(find.byType(DayView), findsOneWidget);
+      expect(find.text('นัดหมาย'), findsOneWidget);
+      expect(find.text('กำลังทำในวันนี้'), findsNothing);
     });
 
-    testWidgets('สลับไปมุมมองวันแล้วไทม์ไลน์หาย', (tester) async {
-      await pumpToTime(tester);
-      await openDay(tester);
+    testWidgets('สลับครบสามมุมมองและแยกงานออกจากนัดหมาย', (tester) async {
+      final project = await projects.create(name: 'สุขภาพ', color: 'pink');
+      await tasks.create(
+        title: 'วิ่ง 5 กม.',
+        projectId: project.id,
+        startDate: today(),
+        endDate: today(),
+      );
 
-      expect(find.byType(GanttView), findsNothing);
-      expect(find.byType(DayView), findsOneWidget);
+      await pumpToTime(tester, view: null);
+      expect(find.text('นัดหมาย'), findsOneWidget);
+      expect(find.text('วิ่ง 5 กม.'), findsNothing);
+
+      await openToday(tester);
+      expect(find.text('วิ่ง 5 กม.'), findsOneWidget);
+      expect(find.text('นัดหมาย'), findsNothing);
+
+      await openGantt(tester);
+      expect(find.byType(GanttView), findsOneWidget);
+      expect(find.byType(DayView), findsNothing);
+    });
+
+    testWidgets('กดวันนี้ซ้ำพากลับมาวันปัจจุบัน', (tester) async {
+      await pumpToTime(tester, view: null);
+      await openToday(tester);
+
+      final todayDate = dateOnly(today());
+      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
+      await tester.pumpAndSettle();
+      expect(getIt<DayCubit>().state.date, isNot(todayDate));
+
+      await openToday(tester);
+
+      expect(getIt<DayCubit>().state.date, todayDate);
+      expect(
+        find.descendant(
+          of: find.byType(DayView),
+          matching: find.text('วันนี้'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -302,7 +374,7 @@ void main() {
 
       await addEvent(tester, 'สแตนด์อัพจากไทม์ไลน์');
 
-      expect(getIt<TimeViewCubit>().state, TimeView.day);
+      expect(getIt<TimeViewCubit>().state, TimeView.agenda);
       expect(find.byType(DayView), findsOneWidget);
       expect(find.text('สแตนด์อัพจากไทม์ไลน์'), findsOneWidget);
       expect(find.text('09:00–10:00'), findsOneWidget);
@@ -346,13 +418,25 @@ void main() {
 
       expect(find.text('สแตนด์อัพทีม'), findsNothing);
       expect(find.text('ไม่มีนัดหมายในวันนี้'), findsOneWidget);
-      expect(find.text('วันนี้'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(DayView),
+          matching: find.text('วันนี้'),
+        ),
+        findsNothing,
+      );
 
       await tester.tap(find.text('กลับมาวันนี้'));
       await tester.pumpAndSettle();
 
       expect(find.text('สแตนด์อัพทีม'), findsOneWidget);
-      expect(find.text('วันนี้'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(DayView),
+          matching: find.text('วันนี้'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('นัดใหม่เกิดในวันที่เปิดดูอยู่ ไม่ใช่วันนี้เสมอ', (
@@ -468,7 +552,7 @@ void main() {
       expect(find.text('ไม่มีนัดหมายในวันนี้'), findsOneWidget);
     });
 
-    testWidgets('งานที่คร่อมวันนี้ขึ้นเหนือรายการนัด', (tester) async {
+    testWidgets('มุมมองวันนี้แสดงงานโดยไม่มีรายการนัดหมายปน', (tester) async {
       final project = await projects.create(name: 'สุขภาพ', color: 'pink');
       await tasks.create(
         title: 'วิ่ง 5 กม.',
@@ -478,14 +562,12 @@ void main() {
       );
 
       await pumpToTime(tester);
-      await openDay(tester);
+      await openToday(tester);
 
       expect(find.text('กำลังทำในวันนี้'), findsOneWidget);
       expect(find.text('ครบกำหนด'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text('วิ่ง 5 กม.')).dy,
-        lessThan(tester.getTopLeft(find.text('นัดหมาย')).dy),
-      );
+      expect(find.text('วิ่ง 5 กม.'), findsOneWidget);
+      expect(find.text('นัดหมาย'), findsNothing);
     });
 
     testWidgets('แตะงานในรายการวันแล้วไป Space ที่กรองโปรเจกต์นั้น', (
@@ -499,7 +581,7 @@ void main() {
       );
 
       await pumpToTime(tester);
-      await openDay(tester);
+      await openToday(tester);
       await tester.tap(find.text('วิ่ง 5 กม.'));
       await tester.pumpAndSettle();
 
@@ -517,7 +599,7 @@ void main() {
       getIt<ProjectFilterCubit>().select(project.id);
 
       await pumpToTime(tester);
-      await openDay(tester);
+      await openToday(tester);
       await tester.tap(find.text('งานลอย'));
       await tester.pumpAndSettle();
 

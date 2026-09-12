@@ -13,7 +13,10 @@ import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/event_kind_style.dart';
 import 'package:flutter/material.dart';
 
-/// มุมมองรายวัน — งานที่คร่อมวันนั้น ตามด้วยนัดหมายเรียงตามเวลา
+/// เนื้อหาที่หน้า Day แสดง โดยยังใช้ตัวเลือกวันที่และ layout เดิมร่วมกัน
+enum DayViewSection { all, tasks, events }
+
+/// มุมมองรายวันของงานหรือนัดหมาย โดยใช้ตัวเลือกวันที่ชุดเดียวกัน
 class DayView extends StatelessWidget {
   const DayView({
     required this.projects,
@@ -26,6 +29,7 @@ class DayView extends StatelessWidget {
     required this.onOpenTask,
     required this.onOpenEvent,
     required this.onJoinMeeting,
+    this.section = DayViewSection.all,
     super.key,
   });
 
@@ -34,6 +38,8 @@ class DayView extends StatelessWidget {
 
   /// `null` = ยังไม่ได้นัดของวันนี้มา ต่างจากรายการว่างที่หมายถึงวันนั้นว่าง
   final List<Event>? events;
+
+  final DayViewSection section;
 
   /// วันที่ที่เปิดอยู่
   final DateTime date;
@@ -70,7 +76,7 @@ class DayView extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 16),
             child: _BackToToday(onTap: () => onSelectDate(dateOnly(today))),
           ),
-        if (dayTasks.isNotEmpty) ...[
+        if (section != DayViewSection.events && dayTasks.isNotEmpty) ...[
           const _Subhead('กำลังทำในวันนี้'),
           for (final entry in dayTasks)
             Padding(
@@ -83,19 +89,21 @@ class DayView extends StatelessWidget {
             ),
           const SizedBox(height: 14),
         ],
-        const _Subhead('นัดหมาย'),
-        if (dayEvents != null && dayEvents.isEmpty) const _NoEvents(),
-        for (final entry in withConflicts(dayEvents ?? const []))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _EventCard(
-              event: entry.event,
-              conflictWith: entry.conflictWith?.title,
-              project: projectsById[entry.event.projectId],
-              onTap: () => onOpenEvent(entry.event),
-              onJoinMeeting: onJoinMeeting,
+        if (section != DayViewSection.tasks) ...[
+          const _Subhead('นัดหมาย'),
+          if (dayEvents != null && dayEvents.isEmpty) const _NoEvents(),
+          for (final entry in withConflicts(dayEvents ?? const []))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _EventCard(
+                event: entry.event,
+                conflictWith: entry.conflictWith?.title,
+                project: projectsById[entry.event.projectId],
+                onTap: () => onOpenEvent(entry.event),
+                onJoinMeeting: onJoinMeeting,
+              ),
             ),
-          ),
+        ],
       ],
     );
   }

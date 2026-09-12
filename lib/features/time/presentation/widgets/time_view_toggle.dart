@@ -5,7 +5,7 @@ import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:flutter/material.dart';
 
-/// ตัวสลับ "ไทม์ไลน์ / วัน" ใต้หัวข้อของ Lens Time
+/// ตัวสลับ "ไทม์ไลน์ / วันนี้ / นัดหมายรายวัน" ใต้หัวข้อของ Lens Time
 class TimeViewToggle extends StatelessWidget {
   const TimeViewToggle({
     required this.current,
@@ -19,6 +19,8 @@ class TimeViewToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final index = TimeView.values.indexOf(current);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 2, 16, 14),
@@ -27,21 +29,51 @@ class TimeViewToggle extends StatelessWidget {
         color: t.sunk,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Row(
-        children: [
-          for (final view in TimeView.values)
-            Expanded(
-              child: _Segment(
-                view: view,
-                selected: view == current,
-                onTap: () {
-                  if (view == current) return;
-                  hapticSelect(context);
-                  onSelect(view);
-                },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segmentWidth = constraints.maxWidth / TimeView.values.length;
+
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 360),
+                curve: Curves.easeOutBack,
+                left: segmentWidth * index,
+                top: 0,
+                bottom: 0,
+                width: segmentWidth,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: t.surface,
+                    borderRadius: BorderRadius.circular(11),
+                    boxShadow: t.shadowCard,
+                  ),
+                ),
               ),
-            ),
-        ],
+              Row(
+                children: [
+                  for (final view in TimeView.values)
+                    Expanded(
+                      child: _Segment(
+                        view: view,
+                        selected: view == current,
+                        onTap: () {
+                          // "วันนี้" เป็นทั้งมุมมองและทางลัดกลับมาวันปัจจุบัน
+                          // จึงต้องกดซ้ำได้แม้กำลังอยู่มุมมองนี้ ส่วนมุมมองอื่น
+                          // ไม่ต้อง emit ซ้ำเมื่อแตะตัวที่เลือกอยู่แล้ว
+                          if (view == current && view != TimeView.today) return;
+                          hapticSelect(context);
+                          onSelect(view);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -66,33 +98,32 @@ class _Segment extends StatelessWidget {
       button: true,
       selected: selected,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: MinTapTarget(
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 220),
+          child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 9),
-            decoration: BoxDecoration(
-              color: selected ? t.surface : Colors.transparent,
-              borderRadius: BorderRadius.circular(11),
-              boxShadow: selected ? t.shadowCard : null,
-            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
                   view == TimeView.gantt
                       ? Icons.view_timeline_outlined
+                      : view == TimeView.today
+                      ? Icons.today_outlined
                       : Icons.event_note_outlined,
                   size: 16,
                   color: selected ? t.inkOf(timeAccent) : t.ink2,
                 ),
                 const SizedBox(width: 7),
-                Text(
-                  view.label,
-                  style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                    color: selected ? t.inkOf(timeAccent) : t.ink2,
+                Flexible(
+                  child: Text(
+                    view.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                      color: selected ? t.inkOf(timeAccent) : t.ink2,
+                    ),
                   ),
                 ),
               ],

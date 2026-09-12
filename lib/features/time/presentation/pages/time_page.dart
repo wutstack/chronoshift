@@ -77,7 +77,12 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
       children: [
         TimeViewToggle(
           current: view,
-          onSelect: (value) => context.read<TimeViewCubit>().select(value),
+          onSelect: (value) {
+            if (value == TimeView.today) {
+              context.read<DayCubit>().selectDate(_today);
+            }
+            context.read<TimeViewCubit>().select(value);
+          },
         ),
         Expanded(
           child: switch (view) {
@@ -85,7 +90,16 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
               projectsState.projects,
               tasksState.tasks,
             ),
-            TimeView.day => _day(projectsState.projects, tasksState.tasks),
+            TimeView.today => _day(
+              projectsState.projects,
+              tasksState.tasks,
+              DayViewSection.tasks,
+            ),
+            TimeView.agenda => _day(
+              projectsState.projects,
+              tasksState.tasks,
+              DayViewSection.events,
+            ),
           },
         ),
       ],
@@ -113,13 +127,18 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _day(List<Project> projects, List<Task> tasks) {
+  Widget _day(
+    List<Project> projects,
+    List<Task> tasks,
+    DayViewSection section,
+  ) {
     final day = context.watch<DayCubit>();
 
     return DayView(
       projects: projects,
       tasks: tasks,
       events: day.state.events,
+      section: section,
       date: day.state.date,
       today: _today,
       onShiftDate: day.shiftDate,

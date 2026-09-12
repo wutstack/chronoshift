@@ -58,11 +58,12 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
       );
     }
 
-    // Event แสดงในมุมมองวัน ไม่ใช่ Gantt และผู้ใช้เปลี่ยนวันที่ในฟอร์มได้
-    // หลัง persist สำเร็จจึงพาไปยังวันของ Event เพื่อให้สิ่งที่เพิ่งบันทึก
-    // ปรากฏทันที แทนที่จะดูเหมือนข้อมูลหายเพราะยังอยู่คนละ view/date.
+    // Event แสดงในมุมมองนัดหมายรายวัน ไม่ใช่ Gantt/งานรายวัน และผู้ใช้
+    // เปลี่ยนวันที่ในฟอร์มได้ หลัง persist สำเร็จจึงพาไปยังวันของ Event
+    // เพื่อให้สิ่งที่เพิ่งบันทึกปรากฏทันที แทนที่จะดูเหมือนข้อมูลหาย
+    // เพราะอยู่คนละ view.
     day.selectDate(draft.date);
-    timeView.select(TimeView.day);
+    timeView.select(TimeView.agenda);
   }
 
   return showAppSheet<void>(

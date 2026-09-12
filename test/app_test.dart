@@ -88,8 +88,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(Lens.time.title), findsOneWidget);
-      // คำบรรยายของ Time มาจากมุมมองย่อยที่เปิดอยู่ ไม่ใช่ค่าคงที่ของ Lens
-      expect(find.text(TimeView.gantt.subtitle), findsOneWidget);
+      // Time เปิดมาที่นัดหมายรายวันเป็นค่าเริ่มต้น คำบรรยายจึงตาม view นี้
+      expect(find.text(TimeView.agenda.subtitle), findsNWidgets(2));
       expect(find.text(Lens.space.title), findsNothing);
 
       await tester.tap(find.text(Lens.sub.label));

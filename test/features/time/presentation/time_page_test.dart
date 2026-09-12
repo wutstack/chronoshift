@@ -7,6 +7,7 @@ import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart'
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -61,17 +62,23 @@ void main() {
     getIt<DayCubit>().selectDate(now);
 
     await pumpTimePage(tester, todayProvider: () => now);
-    getIt<TimeViewCubit>().select(TimeView.day);
+    getIt<TimeViewCubit>().select(TimeView.agenda);
     await tester.pumpAndSettle();
 
-    expect(find.text('วันนี้'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(DayView), matching: find.text('วันนี้')),
+      findsOneWidget,
+    );
     expect(find.text('กลับมาวันนี้'), findsNothing);
 
     now = DateTime(2026, 8, 25);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
-    expect(find.text('วันนี้'), findsNothing);
+    expect(
+      find.descendant(of: find.byType(DayView), matching: find.text('วันนี้')),
+      findsNothing,
+    );
     expect(find.text('วันจันทร์'), findsOneWidget);
     expect(find.text('กลับมาวันนี้'), findsOneWidget);
   });
@@ -84,13 +91,16 @@ void main() {
     getIt<DayCubit>().selectDate(now);
 
     await pumpTimePage(tester, todayProvider: () => now);
-    getIt<TimeViewCubit>().select(TimeView.day);
+    getIt<TimeViewCubit>().select(TimeView.agenda);
     await tester.pumpAndSettle();
 
     now = DateTime(2026, 8, 25);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pumpAndSettle();
 
-    expect(find.text('วันนี้'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(DayView), matching: find.text('วันนี้')),
+      findsOneWidget,
+    );
   });
 }

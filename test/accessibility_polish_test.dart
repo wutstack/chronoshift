@@ -318,6 +318,33 @@ void main() {
         expect(entertain.dy, music.dy);
       },
     );
+    testWidgets('TimeViewToggle กดพื้นที่ว่างของแต่ละ segment ได้', (
+      tester,
+    ) async {
+      TimeView? selected;
+      await _pumpScaled(
+        tester,
+        SizedBox(
+          width: 360,
+          child: TimeViewToggle(
+            current: TimeView.agenda,
+            onSelect: (view) => selected = view,
+          ),
+        ),
+        scale: 1,
+      );
+
+      final toggle = find.byType(TimeViewToggle);
+      final topLeft = tester.getTopLeft(toggle);
+      final size = tester.getSize(toggle);
+
+      // แตะบริเวณว่างซ้ายสุดของ segment แรก ไม่ใช่บน icon/ข้อความ
+      await tester.tapAt(Offset(topLeft.dx + 25, topLeft.dy + size.height / 2));
+      await tester.pump();
+
+      expect(selected, TimeView.gantt);
+    });
+
     testWidgets('checkbox งานมีเป้าแตะอย่างน้อย 48px', (tester) async {
       await _pumpScaled(
         tester,
@@ -433,6 +460,12 @@ void main() {
         )) {
           expect(animated.duration, Duration.zero);
         }
+        expect(
+          tester
+              .widget<AnimatedPositioned>(find.byType(AnimatedPositioned))
+              .duration,
+          Duration.zero,
+        );
       },
     );
   });
