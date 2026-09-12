@@ -227,17 +227,18 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      // ตารางถูก "เพิ่ม" ทีละใบข้าม ticket จึงสร้างเฉพาะที่ยังไม่มี
-      // ห้ามใช้ destructiveFallback เด็ดขาด เพราะจะล้างข้อมูลที่ใช้อยู่จริง
-      //
-      // ข้อจำกัดที่ต้องรู้ก่อนแก้ตาราง: loop นี้ออก CREATE TABLE IF NOT EXISTS
-      // จึงรองรับแค่ "ตารางใบใหม่ทั้งใบ" เท่านั้น
-      // - เพิ่มคอลัมน์ในตารางที่มีอยู่แล้ว → ต้องเรียก m.addColumn() แยกตาม
-      //   ค่า from เอง ไม่งั้นเครื่องที่อัปเกรดมาจะเปิดแอปผ่านแล้วพังตอน query
-      //   แรกด้วย "no such column" โดยไม่มีอะไรเตือนตอน migrate
-      // - เพิ่ม @TableIndex → loop นี้วนแค่ allTables ไม่แตะ index ต้องสร้างเอง
-      for (final table in allTables) {
-        await m.createTable(table);
+      // ประวัติ schema ของ v1-v4 เป็นการเพิ่มตารางใหม่ทีละใบเท่านั้น:
+      // v1 projects → v2 tasks → v3 events → v4 subscriptions.
+      // เขียน mapping ตามเวอร์ชันโดยตรงเพื่อให้ migration รอบถัดไปไม่เผลอ
+      // พึ่ง createTable(allTables) ซึ่งไม่รองรับ addColumn/index/constraint ใหม่.
+      if (from < 2) {
+        await m.createTable(tasks);
+      }
+      if (from < 3) {
+        await m.createTable(events);
+      }
+      if (from < 4) {
+        await m.createTable(subscriptions);
       }
     },
     beforeOpen: (details) async {
