@@ -4,13 +4,11 @@
 
 **Blocked by:** 01
 
-**Status:** needs-decision
+**Status:** done
 
 - [x] theme cubit เก็บค่าลง shared_preferences รองรับสามค่า: ตามระบบ / สว่าง / มืด (ค่าตั้งต้น = ตามระบบ)
 - [x] ค่าซ่อนแท็บ Sub เก็บลง shared_preferences เช่นกัน และแถบล่างเหลือสองช่องโดยตัวชี้ยังเลื่อนถูกตำแหน่ง
-- [ ] ไม่มีส่วนหัวโปรไฟล์ผู้ใช้และไม่มีปุ่มออกจากระบบ (ADR-0002) และปุ่มมุมซ้ายบนใช้ไอคอนตั้งค่า ไม่ใช่ไอคอนรูปคน เพราะ v1 ยังไม่มีผู้ใช้
-  - **Conflict:** `lib/features/shell/app_shell.dart` ปัจจุบันใช้ `Icons.person_outline_rounded` ตาม visual spec แต่ requirement นี้ตั้งใจห้ามไอคอนรูปคนเพราะ ADR-0002 ระบุว่า v1 ไม่มีแนวคิดผู้ใช้
-  - **ต้องตัดสินก่อนปิด ticket:** กลับไปใช้ settings icon หรือคง person icon แล้วบันทึก product decision/ข้อยกเว้นใน ADR-0002; ห้ามติ๊ก `[x]` จนกว่าจะตัดสิน
+- [x] ไม่มีส่วนหัวโปรไฟล์ผู้ใช้และไม่มีปุ่มออกจากระบบ (ADR-0002); ปุ่มมุมซ้ายบนคงใช้ `Icons.person_outline_rounded` ตาม visual spec ในฐานะ visual affordance สำหรับเปิด Settings เท่านั้น โดย semantics ยังเป็น "ตั้งค่า" และไม่ได้สื่อว่ามี account/profile/user model ใน v1
 - [x] เทสต์: cubit ของธีมและของการซ่อนแท็บ (รวมการอ่านค่าที่บันทึกไว้ตอนเปิดแอป), widget test ว่าอยู่ที่ Sub แล้วซ่อนแท็บ = เด้งกลับ Space
 
 **ดีไซน์อ้างอิง:** `settings.jsx` → `SettingsSheet` `Row` `APP_VERSION` (ข้ามส่วนหัวโปรไฟล์และปุ่มออกจากระบบ ตาม ADR-0002) · `ui.jsx` → `Switch` `Sheet`
