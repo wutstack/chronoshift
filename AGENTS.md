@@ -5,19 +5,20 @@
 ## อ่านก่อนเริ่มทุก ticket
 
 1. `docs/spec-v1.md` — spec ของ v1 เป็นเอกสารหลัก **แทนที่** `spec/CONTEXT.md` ที่เป็นเอกสารส่งมอบจากดีไซน์
-2. `CONTEXT.md` — glossary ใช้คำตามนี้ทั้งในโค้ดและบนจอ
-3. `docs/adr/` — ทำไม v1 ถึงไม่มี auth, ไม่มี Supabase, ไม่มีการแจ้งเตือน
-4. `docs/tickets/` — ticket ทั้ง 14 ใบ ทำตามลำดับ blocked-by
-5. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget
+2. ถ้าทำ Auth/Account phase ให้อ่าน `docs/spec-auth.md` เพิ่ม และใช้ `docs/auth-tickets/` แทน `docs/tickets/` สำหรับลำดับงาน Auth
+3. `CONTEXT.md` — glossary ใช้คำตามนี้ทั้งในโค้ดและบนจอ
+4. `docs/adr/` — เหตุผลของ decision หลัก รวมทั้ง offline-first และ Auth/Guest boundary
+5. `docs/tickets/` — ticket v1 ทั้ง 14 ใบ; `docs/auth-tickets/` — ticket Auth/Account ทำตามลำดับ blocked-by
+6. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget
 
 ## กติกาที่ห้ามแหก
 
-- **ไม่เพิ่ม dependency** นอกรายการใน `docs/spec-v1.md` โดยไม่ถามก่อน
+- งาน v1 **ไม่เพิ่ม dependency** นอกรายการใน `docs/spec-v1.md` โดยไม่ถามก่อน; งาน Auth/Account เพิ่มได้เฉพาะ dependency ที่จำเป็นต่อ provider/config ตาม `docs/spec-auth.md` และ ticket ที่กำลังทำ ห้ามพ่วงของที่ไม่เกี่ยว
 - **ไม่ hardcode สีหรือขนาดตัวอักษรใน widget** ทุกอย่างมาจาก `AppTheme` / จานสีใน `core/theme`
 - **กติกาโดเมนอยู่ในชั้น domain เป็น Dart ล้วน** ไม่ใช่ในวิดเจ็ต และรับ "วันนี้" เป็นพารามิเตอร์เสมอ
 - **repository อ่านข้อมูลคืนเป็น `Stream`** จาก `watch()` ของ drift ไม่ใช่ `Future`
 - **ห้าม cache "วันนี้" ไว้ในตัวแปรระดับโมดูล**
-- **ไม่มีแนวคิด "ผู้ใช้" ใน v1** ไม่มี user_id ไม่มีหน้า login ไม่มีปุ่มออกจากระบบ
+- **v1 เดิมไม่มีแนวคิด "ผู้ใช้"** ตาม ADR-0002; เมื่อทำ `docs/auth-tickets/` ให้ใช้ model `Guest` / `User` / `Account` จาก `CONTEXT.md` และ `docs/spec-auth.md` แทน
 - ทุก ticket ต้องมาพร้อมเทสต์ CI บังคับ coverage 80%
 
 ## คำสั่งที่ใช้บ่อย

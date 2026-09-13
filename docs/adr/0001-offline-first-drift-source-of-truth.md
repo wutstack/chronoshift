@@ -2,7 +2,7 @@
 
 v1 ต้องใช้งานได้จริงโดยไม่ต้องมีเน็ตและไม่มีระบบล็อกอิน (ดู ADR-0002) ทุกการอ่านและเขียนจึงวิ่งเข้า drift โดยตรง ไม่มี remote data source, ไม่มี `NetworkInfo` fallback, ไม่มี sync layer ใน v1 — repository implementation มีแค่ local data source ตัวเดียว
 
-Supabase (`supabase_flutter`) ยังเป็น backend ที่เลือกไว้สำหรับ phase 2 ตอนที่ Google auth เข้ามา เพื่อไม่ให้ตอนนั้นต้อง migrate ข้อมูล ทุกแถวใน drift ถือ **uuid v4 ที่สร้างฝั่ง client** เป็น primary key และถือ `updated_at` (UTC) ตั้งแต่ v1 ให้ตรงกับ `supabase_schema.sql` — sync แบบ last-write-wins ในอนาคตจึงเป็นการเติม remote data source กับคอลัมน์ `user_id` เท่านั้น ไม่ต้องรื้อ schema
+Supabase (`supabase_flutter`) ยังเป็น backend ที่เลือกไว้สำหรับ phase 2 ตอนที่ Google auth เข้ามา เพื่อไม่ให้ตอนนั้นต้อง migrate identity namespace ข้อมูล ทุกแถวใน drift ถือ **uuid v4 ที่สร้างฝั่ง client** เป็น primary key และถือ `updated_at` (UTC) ตั้งแต่ v1 ให้ตรงกับ `supabase_schema.sql` — Auth/Account phase จะเพิ่ม local ownership (`user_id`) ก่อนตาม ADR-0004/`docs/spec-auth.md`; ส่วน sync แบบ last-write-wins ในอนาคตจึงเติม remote data source และ reconciliation logic โดยไม่ต้องเปลี่ยน primary key ของข้อมูลเดิม
 
 ## Consequences
 
