@@ -43,7 +43,7 @@ jobs:
 
       # 5. อัปโหลดขึ้น Firebase App Distribution (ใช้ Service Account แทน Token แบบเก่า)
       - name: Upload to Firebase App Distribution
-        uses: wzieba/Firebase-App-Distribution@v1
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
         with:
           appId: ${{ secrets.FIREBASE_APP_ID }}
           serviceCredentialsFileContent: ${{ secrets.CREDENTIAL_FILE_CONTENT }}
