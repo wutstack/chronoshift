@@ -1,4 +1,6 @@
 import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/database/owner_scope.dart';
+import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
@@ -6,23 +8,27 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 /// v1 รองรับสกุลเงินเดียวคือบาท — ชั้นข้อมูลเป็นคนล็อกค่านี้ ไม่ใช่ผู้เรียก
-/// (ดูเหตุผลใน `docs/spec-v1.md`)
 const _currency = 'THB';
 
 /// อ่าน/เขียนบริการที่สมัครไว้ผ่าน drift และแปลงแถวเป็น entity ของโดเมน
 class SubscriptionRepositoryImpl implements SubscriptionRepository {
-  SubscriptionRepositoryImpl(this._db, {Uuid? uuid})
-    : _uuid = uuid ?? const Uuid();
+  SubscriptionRepositoryImpl(
+    this._db, {
+    required this._activeOwner,
+    Uuid? uuid,
+  }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
+  final ActiveOwner _activeOwner;
   final Uuid _uuid;
 
   @override
-  Stream<List<Subscription>> watchAll() {
+  Stream<List<Subscription>> watchAll() => _activeOwner.bind((userId) {
     final query = _db.select(_db.subscriptions)
+      ..where((s) => ownedBy(s.userId, userId))
       ..orderBy([(s) => OrderingTerm.asc(s.createdAt)]);
     return query.watch().map((rows) => rows.map(_toEntity).toList());
-  }
+  });
 
   @override
   Future<Subscription> create({
@@ -44,8 +50,6 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       category: category,
       billingCycle: billingCycle,
       price: price,
-      // ไม่ส่ง currency ที่นี่ — default ของ entity ตั้ง THB ให้เอง และ
-      // create() ก็ไม่เปิดพารามิเตอร์ให้ผู้เรียกเปลี่ยนอยู่แล้ว
       nextBillingDate: dateOnly(nextBillingDate),
       payment: payment,
       account: account,
@@ -56,27 +60,41 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       updatedAt: now,
     );
 
-    await _db.into(_db.subscriptions).insert(_toRow(subscription));
+    await _db
+        .into(_db.subscriptions)
+        .insert(
+          _toRow(subscription, userId: _activeOwner.userId),
+        );
     return subscription;
   }
 
   @override
   Future<void> update(Subscription subscription) async {
-    await _db
-        .update(_db.subscriptions)
-        .replace(
-          _toRow(
-            subscription.copyWith(
-              currency: _currency,
-              updatedAt: DateTime.now().toUtc(),
-            ),
-          ),
-        );
+    final userId = _activeOwner.userId;
+    final changed =
+        await (_db.update(_db.subscriptions)..where(
+              (s) => s.id.equals(subscription.id) & ownedBy(s.userId, userId),
+            ))
+            .write(
+              _toRow(
+                subscription.copyWith(
+                  currency: _currency,
+                  updatedAt: DateTime.now().toUtc(),
+                ),
+                userId: userId,
+              ).toCompanion(false),
+            );
+    if (changed == 0) {
+      throw StateError('Subscription does not belong to the active owner.');
+    }
   }
 
   @override
   Future<void> delete(String id) async {
-    await (_db.delete(_db.subscriptions)..where((s) => s.id.equals(id))).go();
+    final userId = _activeOwner.userId;
+    await (_db.delete(
+      _db.subscriptions,
+    )..where((s) => s.id.equals(id) & ownedBy(s.userId, userId))).go();
   }
 
   Subscription _toEntity(SubscriptionRow row) => Subscription(
@@ -96,8 +114,12 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     updatedAt: row.updatedAt.toUtc(),
   );
 
-  SubscriptionRow _toRow(Subscription subscription) => SubscriptionRow(
+  SubscriptionRow _toRow(
+    Subscription subscription, {
+    required String? userId,
+  }) => SubscriptionRow(
     id: subscription.id,
+    userId: userId,
     name: subscription.name,
     category: subscription.category,
     billingCycle: subscription.billingCycle,

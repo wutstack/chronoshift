@@ -44,10 +44,14 @@ class DayTimeConverter extends TypeConverter<Duration, String> {
 /// ในชั้น domain ซึ่งเป็นคนละอย่างกันโดยตั้งใจ
 @DataClassName('ProjectRow')
 @TableIndex(name: 'projects_created_idx', columns: {#createdAt})
+@TableIndex(name: 'projects_user_created_idx', columns: {#userId, #createdAt})
 class Projects extends Table {
   /// uuid v4 ที่สร้างฝั่ง client เพื่อให้ sync ขึ้น Supabase ทีหลังได้
   /// โดยไม่ชนกัน
   TextColumn get id => text()();
+
+  /// `null` = Guest, UUID = User จาก Supabase Auth namespace
+  TextColumn get userId => text().nullable()();
 
   TextColumn get name => text().withLength(min: 1, max: 120)();
 
@@ -73,8 +77,12 @@ class Projects extends Table {
 /// ลบโปรเจกต์แล้วงานจึงตกกลับกล่องเข้าเองด้วย `ON DELETE SET NULL`
 /// ไม่ใช่หายไปพร้อมโปรเจกต์
 @DataClassName('TaskRow')
+@TableIndex(name: 'tasks_user_created_idx', columns: {#userId, #createdAt})
 class Tasks extends Table {
   TextColumn get id => text()();
+
+  /// `null` = Guest, UUID = User จาก Supabase Auth namespace
+  TextColumn get userId => text().nullable()();
 
   /// null = อยู่ในกล่องเข้า
   TextColumn get projectId => text().nullable().references(
@@ -116,8 +124,15 @@ class Tasks extends Table {
   name: 'events_date_start_created_idx',
   columns: {#eventDate, #startTime, #createdAt},
 )
+@TableIndex(
+  name: 'events_user_date_start_created_idx',
+  columns: {#userId, #eventDate, #startTime, #createdAt},
+)
 class Events extends Table {
   TextColumn get id => text()();
+
+  /// `null` = Guest, UUID = User จาก Supabase Auth namespace
+  TextColumn get userId => text().nullable()();
 
   /// null = ไม่สังกัดโปรเจกต์ แสดงเป็น "กล่องเข้า"
   TextColumn get projectId => text().nullable().references(
@@ -166,8 +181,15 @@ class Events extends Table {
 
 /// บริการที่สมัครไว้ — ไม่มี `project_id` เพราะไม่ผูกกับโปรเจกต์ใด (CONTEXT.md)
 @DataClassName('SubscriptionRow')
+@TableIndex(
+  name: 'subscriptions_user_created_idx',
+  columns: {#userId, #createdAt},
+)
 class Subscriptions extends Table {
   TextColumn get id => text()();
+
+  /// `null` = Guest, UUID = User จาก Supabase Auth namespace
+  TextColumn get userId => text().nullable()();
 
   TextColumn get name => text().withLength(min: 1, max: 200)();
 
@@ -226,7 +248,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// เพิ่มขึ้นทีละหนึ่งเมื่อ schema เปลี่ยนและต้องมี upgrade path ชัดเจน
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -234,8 +256,8 @@ class AppDatabase extends _$AppDatabase {
       // v1-v4 เพิ่มตารางใหม่ทีละใบ:
       // v1 projects → v2 tasks → v3 events → v4 subscriptions.
       // v5 เพิ่ม composite index ของ Events สำหรับ watchByDate().
-      // เขียน mapping ตามเวอร์ชันโดยตรงเพื่อให้ migration รอบถัดไปไม่เผลอ
-      // พึ่ง createTable(allTables) ซึ่งไม่รองรับ addColumn/index/constraint ใหม่.
+      // v6 เพิ่ม nullable user_id ให้ข้อมูลหลักทั้งหมด (null = Guest)
+      // พร้อม owner-scoped indexes โดยไม่แตะข้อมูลเดิม.
       if (from < 2) {
         await m.createTable(tasks);
       }
@@ -247,6 +269,25 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 5) {
         await m.createIndex(eventsDateStartCreatedIdx);
+      }
+      if (from < 6) {
+        // ตารางที่ถูก create ระหว่าง migration จากเวอร์ชันเก่า จะใช้ shape
+        // ปัจจุบันอยู่แล้ว จึง addColumn เฉพาะตารางที่มีอยู่ตั้งแต่ source
+        // version เพื่อไม่สร้าง user_id ซ้ำตอน migrate v1-v3 มาถึง v6.
+        await m.addColumn(projects, projects.userId);
+        if (from >= 2) {
+          await m.addColumn(tasks, tasks.userId);
+        }
+        if (from >= 3) {
+          await m.addColumn(events, events.userId);
+        }
+        if (from >= 4) {
+          await m.addColumn(subscriptions, subscriptions.userId);
+        }
+        await m.createIndex(projectsUserCreatedIdx);
+        await m.createIndex(tasksUserCreatedIdx);
+        await m.createIndex(eventsUserDateStartCreatedIdx);
+        await m.createIndex(subscriptionsUserCreatedIdx);
       }
     },
     beforeOpen: (details) async {

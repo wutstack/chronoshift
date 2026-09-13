@@ -1,4 +1,5 @@
 import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/features/space/data/repositories/project_repository_impl.dart';
 import 'package:chronoshifts/features/time/data/repositories/event_repository_impl.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
@@ -10,16 +11,19 @@ const _ten = Duration(hours: 10);
 
 void main() {
   late AppDatabase db;
+  late ActiveOwner owner;
   late EventRepositoryImpl events;
   late ProjectRepositoryImpl projects;
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
-    events = EventRepositoryImpl(db);
-    projects = ProjectRepositoryImpl(db);
+    owner = ActiveOwner();
+    events = EventRepositoryImpl(db, activeOwner: owner);
+    projects = ProjectRepositoryImpl(db, activeOwner: owner);
   });
 
   tearDown(() async {
+    await owner.close();
     await db.close();
   });
 

@@ -43,6 +43,7 @@ class DayCubit extends Cubit<DayState> {
   final FindEventConflict findEventConflict;
 
   StreamSubscription<List<Event>>? _subscription;
+  int _listenGeneration = 0;
 
   /// เรียกได้ซ้ำ — จุดเรียกเดียวคือ `app.dart` แต่ถ้าวันหนึ่งมีสองที่ ต้องไม่
   /// กลายเป็นสองสตรีมที่ต่างคน emit ทับกัน
@@ -68,12 +69,20 @@ class DayCubit extends Cubit<DayState> {
   );
 
   void _listen(DateTime date) {
-    // ยกเลิกของวันเก่าก่อนสมัครวันใหม่ — Dart หยุดส่งค่าให้ทันทีที่ cancel()
-    // จึงไม่ต้องมีด่านกรองว่า "ค่านี้เป็นของวันไหน" ในตัว listener อีกชั้น
-    unawaited(_subscription?.cancel());
-    _subscription = watchEventsByDate(
-      date,
-    ).listen((events) => emit(state.copyWith(events: events)));
+    final generation = ++_listenGeneration;
+    final previous = _subscription;
+
+    // ไม่ให้การเปิดวันใหม่รอ Future จากการยกเลิก stream วันเก่า เพราะ query
+    // stream บางชนิดอาจทำ cleanup แบบ async. Generation guard ด้านล่างทำให้
+    // ค่าที่มาช้าจาก stream เก่าถูกทิ้งอยู่แล้ว จึงสลับวันได้ทันทีโดยปลอดภัย.
+    _subscription = watchEventsByDate(date).listen(
+      (events) {
+        if (!isClosed && generation == _listenGeneration) {
+          emit(state.copyWith(events: events));
+        }
+      },
+    );
+    unawaited(previous?.cancel());
   }
 
   Future<void> create({
@@ -115,7 +124,9 @@ class DayCubit extends Cubit<DayState> {
 
   @override
   Future<void> close() async {
+    ++_listenGeneration;
     await _subscription?.cancel();
+    _subscription = null;
     return super.close();
   }
 }

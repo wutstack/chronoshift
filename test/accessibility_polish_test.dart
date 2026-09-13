@@ -25,6 +25,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'helpers/app_widget_fixture.dart';
+
 final _today = DateTime(2026, 8, 24);
 final _utc = DateTime.utc(2026, 8, 23);
 
@@ -108,8 +110,9 @@ void main() {
     configureDependencies(database: AppDatabase(NativeDatabase.memory()));
   });
 
+
   group('text scaling', () {
-    testWidgets('Space ไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
+    appTestWidgets('Space ไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
       final repository = getIt<TaskRepository>();
       await repository.create(
         title: _task().title,
@@ -141,7 +144,7 @@ void main() {
       }
     });
 
-    testWidgets('มุมมองวันไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
+    appTestWidgets('มุมมองวันไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
       for (final scale in [1.3, 2.0]) {
         await _pumpScaled(
           tester,
@@ -165,7 +168,7 @@ void main() {
       }
     });
 
-    testWidgets('Sub card ไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
+    appTestWidgets('Sub card ไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
       for (final scale in [1.3, 2.0]) {
         await _pumpScaled(
           tester,
@@ -190,7 +193,7 @@ void main() {
   });
 
   group('touch target และ semantics', () {
-    testWidgets('MinTapTarget shrink-wrap child แต่ยังคงเป้าแตะ 48px', (
+    appTestWidgets('MinTapTarget shrink-wrap child แต่ยังคงเป้าแตะ 48px', (
       tester,
     ) async {
       const firstKey = Key('first-target');
@@ -224,7 +227,9 @@ void main() {
       expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
     });
 
-    testWidgets('AppDateField สูงเท่ากันก่อนและหลังมีวันที่', (tester) async {
+    appTestWidgets('AppDateField สูงเท่ากันก่อนและหลังมีวันที่', (
+      tester,
+    ) async {
       const emptyKey = Key('empty-date-field');
       const selectedKey = Key('selected-date-field');
 
@@ -261,7 +266,7 @@ void main() {
       _expectAtLeast48(tester, find.bySemanticsLabel('ล้างวันที่'));
     });
 
-    testWidgets('TaskFormSheet เรียง project chip หลายตัวต่อแถวบนมือถือ', (
+    appTestWidgets('TaskFormSheet เรียง project chip หลายตัวต่อแถวบนมือถือ', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(372, 900);
@@ -292,7 +297,7 @@ void main() {
       expect(inbox.dy, lineOa.dy);
     });
 
-    testWidgets(
+    appTestWidgets(
       'SubscriptionFormSheet เรียง category chip หลายตัวต่อแถวบนมือถือ',
       (tester) async {
         tester.view.physicalSize = const Size(372, 900);
@@ -318,7 +323,7 @@ void main() {
         expect(entertain.dy, music.dy);
       },
     );
-    testWidgets('TimeViewToggle กดพื้นที่ว่างของแต่ละ segment ได้', (
+    appTestWidgets('TimeViewToggle กดพื้นที่ว่างของแต่ละ segment ได้', (
       tester,
     ) async {
       TimeView? selected;
@@ -345,7 +350,7 @@ void main() {
       expect(selected, TimeView.gantt);
     });
 
-    testWidgets('checkbox งานมีเป้าแตะอย่างน้อย 48px', (tester) async {
+    appTestWidgets('checkbox งานมีเป้าแตะอย่างน้อย 48px', (tester) async {
       await _pumpScaled(
         tester,
         TaskCard(
@@ -360,7 +365,7 @@ void main() {
       _expectAtLeast48(tester, find.bySemanticsLabel('ยังไม่เสร็จ'));
     });
 
-    testWidgets('ปุ่มวันก่อนหน้า/ถัดไปและเข้าประชุมมีเป้าแตะ 48px', (
+    appTestWidgets('ปุ่มวันก่อนหน้า/ถัดไปและเข้าประชุมมีเป้าแตะ 48px', (
       tester,
     ) async {
       await _pumpScaled(
@@ -385,7 +390,7 @@ void main() {
       _expectAtLeast48(tester, find.bySemanticsLabel('เข้าประชุม'));
     });
 
-    testWidgets('ปุ่มกลับมาวันนี้มี semantics เดียวและเป้าแตะ 48px', (
+    appTestWidgets('ปุ่มกลับมาวันนี้มี semantics เดียวและเป้าแตะ 48px', (
       tester,
     ) async {
       await _pumpScaled(
@@ -410,7 +415,7 @@ void main() {
       _expectAtLeast48(tester, backToToday);
     });
 
-    testWidgets('ปุ่มต่ออายุมีเป้าแตะ 48px และชิปนับวันบอกระดับเตือน', (
+    appTestWidgets('ปุ่มต่ออายุมีเป้าแตะ 48px และชิปนับวันบอกระดับเตือน', (
       tester,
     ) async {
       await _pumpScaled(
@@ -433,7 +438,7 @@ void main() {
   });
 
   group('reduced motion', () {
-    testWidgets(
+    appTestWidgets(
       'checkbox และ time toggle ปิด animation เมื่อผู้ใช้ลดการเคลื่อนไหว',
       (
         tester,

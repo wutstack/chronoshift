@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../helpers/app_widget_fixture.dart';
+
 Project _project({
   String id = 'p1',
   String name = 'รีแบรนด์เว็บไซต์',
@@ -45,7 +47,7 @@ void main() {
   });
 
   group('ProjectFormSheet', () {
-    testWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
+    appTestWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
       var saved = 0;
       await pumpInApp(
         tester,
@@ -58,7 +60,9 @@ void main() {
       expect(saved, 0);
     });
 
-    testWidgets('พิมพ์ชื่อแล้วบันทึกได้ และชื่อถูกตัดช่องว่าง', (tester) async {
+    appTestWidgets('พิมพ์ชื่อแล้วบันทึกได้ และชื่อถูกตัดช่องว่าง', (
+      tester,
+    ) async {
       ProjectDraft? draft;
       await pumpInApp(
         tester,
@@ -74,7 +78,7 @@ void main() {
       expect(draft?.color, 'green');
     });
 
-    testWidgets('ตอนแก้ไขมีปุ่มลบ ตอนสร้างใหม่ไม่มี', (tester) async {
+    appTestWidgets('ตอนแก้ไขมีปุ่มลบ ตอนสร้างใหม่ไม่มี', (tester) async {
       await pumpInApp(
         tester,
         ProjectFormSheet(project: _project(), onSave: (_) {}),
@@ -93,7 +97,9 @@ void main() {
       expect(find.bySemanticsLabel('ลบ'), findsOneWidget);
     });
 
-    testWidgets('วันจบมาก่อนวันเริ่ม เตือนและกดบันทึกไม่ได้', (tester) async {
+    appTestWidgets('วันจบมาก่อนวันเริ่ม เตือนและกดบันทึกไม่ได้', (
+      tester,
+    ) async {
       var saved = 0;
       await pumpInApp(
         tester,
@@ -113,7 +119,7 @@ void main() {
       expect(saved, 0);
     });
 
-    testWidgets('ใส่รหัสสีเองได้', (tester) async {
+    appTestWidgets('ใส่รหัสสีเองได้', (tester) async {
       ProjectDraft? draft;
       await pumpInApp(
         tester,
@@ -134,7 +140,7 @@ void main() {
   });
 
   group('ProjectTabs', () {
-    testWidgets('มีแท็บทั้งหมดนำหน้า และแตะแล้วแจ้งกลับ', (tester) async {
+    appTestWidgets('มีแท็บทั้งหมดนำหน้า และแตะแล้วแจ้งกลับ', (tester) async {
       String? selected = 'ยังไม่ถูกเรียก';
       await pumpInApp(
         tester,
@@ -166,7 +172,8 @@ void main() {
       configureDependencies(database: AppDatabase(NativeDatabase.memory()));
     });
 
-    testWidgets('สร้างโปรเจกต์จากหัวจอ แล้วมันโผล่ในรายการและในแถบกรอง', (
+
+    appTestWidgets('สร้างโปรเจกต์จากหัวจอ แล้วมันโผล่ในรายการและในแถบกรอง', (
       tester,
     ) async {
       await tester.pumpWidget(const ChronoShiftApp());
@@ -186,7 +193,7 @@ void main() {
       expect(find.text('แอปมือถือ Q3'), findsOneWidget);
     });
 
-    testWidgets('แก้ชื่อจากไอคอนดินสอ แล้วรายการเปลี่ยนตามทันที', (
+    appTestWidgets('แก้ชื่อจากไอคอนดินสอ แล้วรายการเปลี่ยนตามทันที', (
       tester,
     ) async {
       await pumpAppWithProject(tester, 'ชื่อเก่า');
@@ -202,7 +209,7 @@ void main() {
       expect(find.text('ชื่อเก่า'), findsNothing);
     });
 
-    testWidgets('ลบโปรเจกต์ที่กำลังกรองอยู่ ตัวกรองต้องถูกล้างด้วย', (
+    appTestWidgets('ลบโปรเจกต์ที่กำลังกรองอยู่ ตัวกรองต้องถูกล้างด้วย', (
       tester,
     ) async {
       await pumpAppWithProject(tester, 'สุขภาพ');

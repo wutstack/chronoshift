@@ -23,6 +23,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../helpers/app_widget_fixture.dart';
+
 /// "วันนี้" ที่ตรึงไว้ให้เทสต์การ์ด — ไม่อ่านนาฬิกาจริง เทสต์จะได้ไม่เปลี่ยนผล
 /// ตามวันที่รัน
 final _fixedToday = DateTime(2026, 8, 24);
@@ -136,7 +138,7 @@ void main() {
   });
 
   group('TaskFormSheet', () {
-    testWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
+    appTestWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
       var saved = 0;
       await pumpInApp(
         tester,
@@ -149,7 +151,9 @@ void main() {
       expect(saved, 0);
     });
 
-    testWidgets('งานใหม่ตั้งต้นที่กล่องเข้าและวันนี้ถึงวันนี้', (tester) async {
+    appTestWidgets('งานใหม่ตั้งต้นที่กล่องเข้าและวันนี้ถึงวันนี้', (
+      tester,
+    ) async {
       TaskDraft? draft;
       await pumpInApp(
         tester,
@@ -170,7 +174,7 @@ void main() {
       expect(draft?.endDate, today());
     });
 
-    testWidgets('เปิดจากโปรเจกต์ที่กรองอยู่ ฟอร์มเลือกโปรเจกต์นั้นให้เลย', (
+    appTestWidgets('เปิดจากโปรเจกต์ที่กรองอยู่ ฟอร์มเลือกโปรเจกต์นั้นให้เลย', (
       tester,
     ) async {
       TaskDraft? draft;
@@ -191,7 +195,7 @@ void main() {
       expect(draft?.projectId, 'p1');
     });
 
-    testWidgets('แก้งานที่อยู่กล่องเข้า ตัวกรองห้ามลากมันเข้าโปรเจกต์', (
+    appTestWidgets('แก้งานที่อยู่กล่องเข้า ตัวกรองห้ามลากมันเข้าโปรเจกต์', (
       tester,
     ) async {
       TaskDraft? draft;
@@ -216,7 +220,7 @@ void main() {
       );
     });
 
-    testWidgets('ย้ายงานกลับกล่องเข้าได้', (tester) async {
+    appTestWidgets('ย้ายงานกลับกล่องเข้าได้', (tester) async {
       TaskDraft? draft;
       await pumpInApp(
         tester,
@@ -235,7 +239,7 @@ void main() {
       expect(draft?.projectId, isNull);
     });
 
-    testWidgets('ตอนแก้ไขมีปุ่มลบ ตอนสร้างใหม่ไม่มี', (tester) async {
+    appTestWidgets('ตอนแก้ไขมีปุ่มลบ ตอนสร้างใหม่ไม่มี', (tester) async {
       await pumpInApp(
         tester,
         TaskFormSheet(projects: const [], task: _task(), onSave: (_) {}),
@@ -255,7 +259,9 @@ void main() {
       expect(find.bySemanticsLabel('ลบ'), findsOneWidget);
     });
 
-    testWidgets('วันจบมาก่อนวันเริ่ม เตือนและกดบันทึกไม่ได้', (tester) async {
+    appTestWidgets('วันจบมาก่อนวันเริ่ม เตือนและกดบันทึกไม่ได้', (
+      tester,
+    ) async {
       var saved = 0;
       await pumpInApp(
         tester,
@@ -278,7 +284,7 @@ void main() {
   });
 
   group('TaskCard', () {
-    testWidgets('มีหมายเหตุขึ้นป้าย ไม่มีก็ไม่ขึ้น', (tester) async {
+    appTestWidgets('มีหมายเหตุขึ้นป้าย ไม่มีก็ไม่ขึ้น', (tester) async {
       await pumpInApp(
         tester,
         TaskCard(
@@ -302,7 +308,7 @@ void main() {
       expect(find.text('หมายเหตุ'), findsNothing);
     });
 
-    testWidgets('งานที่เสร็จแล้ว ชิปทิ้งสีสถานะไปใช้สีเทา', (tester) async {
+    appTestWidgets('งานที่เสร็จแล้ว ชิปทิ้งสีสถานะไปใช้สีเทา', (tester) async {
       final overdue = _task(title: 'เลยกำหนด').copyWith(
         startDate: _fixedToday.subtract(const Duration(days: 3)),
         endDate: _fixedToday.subtract(const Duration(days: 1)),
@@ -346,7 +352,7 @@ void main() {
       expect(chipColor(tester), tokens.ink3);
     });
 
-    testWidgets('รายละเอียดยาวถูกตัดท้ายบรรทัดเดียว', (tester) async {
+    appTestWidgets('รายละเอียดยาวถูกตัดท้ายบรรทัดเดียว', (tester) async {
       await pumpInApp(
         tester,
         TaskCard(
@@ -364,7 +370,7 @@ void main() {
       expect(detail.overflow, TextOverflow.ellipsis);
     });
 
-    testWidgets('ช่องติ๊กบอกสถานะให้ screen reader และแตะแล้วแจ้งกลับ', (
+    appTestWidgets('ช่องติ๊กบอกสถานะให้ screen reader และแตะแล้วแจ้งกลับ', (
       tester,
     ) async {
       var toggled = 0;
@@ -396,7 +402,9 @@ void main() {
       expect(find.bySemanticsLabel('เสร็จแล้ว'), findsOneWidget);
     });
 
-    testWidgets('แตะช่องติ๊กแล้วไม่เผลอเปิดฟอร์มแก้ไขไปด้วย', (tester) async {
+    appTestWidgets('แตะช่องติ๊กแล้วไม่เผลอเปิดฟอร์มแก้ไขไปด้วย', (
+      tester,
+    ) async {
       var opened = 0;
       await pumpInApp(
         tester,
@@ -412,7 +420,7 @@ void main() {
       expect(opened, 0, reason: 'ช่องติ๊กต้องกินคลิกไว้เอง');
     });
 
-    testWidgets('งานที่เสร็จแล้วหรี่ลงและชื่อถูกขีดฆ่า', (tester) async {
+    appTestWidgets('งานที่เสร็จแล้วหรี่ลงและชื่อถูกขีดฆ่า', (tester) async {
       await pumpInApp(
         tester,
         TaskCard(
@@ -428,7 +436,7 @@ void main() {
       expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, lessThan(1));
     });
 
-    testWidgets('ชิปแสดงช่วงวันที่และ semantics ของสถานะ', (tester) async {
+    appTestWidgets('ชิปแสดงช่วงวันที่และ semantics ของสถานะ', (tester) async {
       final current = _fixedToday;
       final start = current.subtract(const Duration(days: 2));
       final end = current.subtract(const Duration(days: 1));
@@ -447,7 +455,7 @@ void main() {
       expect(find.bySemanticsLabel('$range เลยกำหนด'), findsOneWidget);
     });
 
-    testWidgets('งานไม่มีวันที่แสดงข้อความและ semantics ว่าไม่มีวันที่', (
+    appTestWidgets('งานไม่มีวันที่แสดงข้อความและ semantics ว่าไม่มีวันที่', (
       tester,
     ) async {
       await pumpInApp(
@@ -464,7 +472,7 @@ void main() {
       expect(find.bySemanticsLabel('ไม่มีวันที่'), findsOneWidget);
     });
 
-    testWidgets('ชิปสถานะกำลังทำและอนาคตอ่าน semantics ได้', (tester) async {
+    appTestWidgets('ชิปสถานะกำลังทำและอนาคตอ่าน semantics ได้', (tester) async {
       final current = _fixedToday;
       final todayRange = thaiRange(current, current)!;
       await pumpInApp(
@@ -502,7 +510,7 @@ void main() {
       configureDependencies(database: AppDatabase(NativeDatabase.memory()));
     });
 
-    testWidgets('เพิ่มงานจากปุ่ม + แล้วมันโผล่ใต้กล่องเข้าทันที', (
+    appTestWidgets('เพิ่มงานจากปุ่ม + แล้วมันโผล่ใต้กล่องเข้าทันที', (
       tester,
     ) async {
       await pumpToSpace(tester);
@@ -516,7 +524,9 @@ void main() {
       expect(find.text('ยังไม่มีงาน'), findsNothing);
     });
 
-    testWidgets('กลับมา foreground แล้วชิปสถานะยังถูกวาดใหม่', (tester) async {
+    appTestWidgets('กลับมา foreground แล้วชิปสถานะยังถูกวาดใหม่', (
+      tester,
+    ) async {
       var current = DateTime(2026, 8, 23);
       await pumpSpacePage(tester, todayProvider: () => current);
 
@@ -542,7 +552,7 @@ void main() {
       expect(find.bySemanticsLabel('$range เลยกำหนด'), findsOneWidget);
     });
 
-    testWidgets('งานบนจอเรียงตามสถานะและวันเริ่ม', (tester) async {
+    appTestWidgets('งานบนจอเรียงตามสถานะและวันเริ่ม', (tester) async {
       final repository = getIt<TaskRepository>();
       final current = today();
       await repository.create(
@@ -616,24 +626,27 @@ void main() {
       );
     });
 
-    testWidgets('โปรเจกต์เปล่าถูกซ่อน แต่โผล่พร้อมกล่องเส้นประเมื่อกรองมัน', (
-      tester,
-    ) async {
-      await pumpToSpace(tester);
-      await addProject(tester, 'สุขภาพ');
+    appTestWidgets(
+      'โปรเจกต์เปล่าถูกซ่อน แต่โผล่พร้อมกล่องเส้นประเมื่อกรองมัน',
+      (
+        tester,
+      ) async {
+        await pumpToSpace(tester);
+        await addProject(tester, 'สุขภาพ');
 
-      // "ทั้งหมด": ชื่อโผล่แค่ในแถบกรอง ไม่มีหัวกลุ่มให้เกะกะ
-      expect(find.text('สุขภาพ'), findsOneWidget);
-      expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsNothing);
+        // "ทั้งหมด": ชื่อโผล่แค่ในแถบกรอง ไม่มีหัวกลุ่มให้เกะกะ
+        expect(find.text('สุขภาพ'), findsOneWidget);
+        expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsNothing);
 
-      await tester.tap(find.text('สุขภาพ'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('สุขภาพ'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('สุขภาพ'), findsNWidgets(2));
-      expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsOneWidget);
-    });
+        expect(find.text('สุขภาพ'), findsNWidgets(2));
+        expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsOneWidget);
+      },
+    );
 
-    testWidgets('งานใหม่เกิดในโปรเจกต์ที่กรองอยู่ ไม่ตกกล่องเข้า', (
+    appTestWidgets('งานใหม่เกิดในโปรเจกต์ที่กรองอยู่ ไม่ตกกล่องเข้า', (
       tester,
     ) async {
       await pumpToSpace(tester);
@@ -647,7 +660,7 @@ void main() {
       expect(find.text('กล่องเข้า'), findsNothing);
     });
 
-    testWidgets('แตะการ์ดแล้วแก้ชื่อ รายการเปลี่ยนตามทันที', (tester) async {
+    appTestWidgets('แตะการ์ดแล้วแก้ชื่อ รายการเปลี่ยนตามทันที', (tester) async {
       await pumpToSpace(tester);
       await addTask(tester, 'ชื่อเก่า');
 
@@ -662,7 +675,7 @@ void main() {
       expect(find.text('ชื่อเก่า'), findsNothing);
     });
 
-    testWidgets('ลบงานจากในฟอร์ม แล้วกลับไปหน้าว่าง', (tester) async {
+    appTestWidgets('ลบงานจากในฟอร์ม แล้วกลับไปหน้าว่าง', (tester) async {
       await pumpToSpace(tester);
       await addTask(tester, 'ลบฉัน');
 
@@ -675,7 +688,9 @@ void main() {
       expect(find.text('ยังไม่มีงาน'), findsOneWidget);
     });
 
-    testWidgets('ลบโปรเจกต์ งานของมันตกกล่องเข้า ไม่หายไปด้วย', (tester) async {
+    appTestWidgets('ลบโปรเจกต์ งานของมันตกกล่องเข้า ไม่หายไปด้วย', (
+      tester,
+    ) async {
       await pumpToSpace(tester);
       await addProject(tester, 'รีแบรนด์');
       await tester.tap(find.text('รีแบรนด์'));
@@ -699,7 +714,7 @@ void main() {
       configureDependencies(database: AppDatabase(NativeDatabase.memory()));
     });
 
-    testWidgets('ติ๊กแล้วงานหายจากรายการหลัก ไปโผล่ในแถบที่กางออก', (
+    appTestWidgets('ติ๊กแล้วงานหายจากรายการหลัก ไปโผล่ในแถบที่กางออก', (
       tester,
     ) async {
       await pumpToSpace(tester);
@@ -723,7 +738,9 @@ void main() {
       expect(find.bySemanticsLabel('เสร็จแล้ว'), findsOneWidget);
     });
 
-    testWidgets('ติ๊กซ้ำในแถบที่กางอยู่ งานกลับขึ้นรายการหลัก', (tester) async {
+    appTestWidgets('ติ๊กซ้ำในแถบที่กางอยู่ งานกลับขึ้นรายการหลัก', (
+      tester,
+    ) async {
       await pumpToSpace(tester);
       await addTask(tester, 'ซ่อมก๊อกน้ำ');
 
@@ -739,7 +756,7 @@ void main() {
       expect(find.text('ซ่อมก๊อกน้ำ'), findsOneWidget);
     });
 
-    testWidgets('แถบจำสถานะกางไว้ ไม่หุบเองตอนสลับ Lens ไปกลับ', (
+    appTestWidgets('แถบจำสถานะกางไว้ ไม่หุบเองตอนสลับ Lens ไปกลับ', (
       tester,
     ) async {
       await pumpToSpace(tester);
@@ -757,27 +774,30 @@ void main() {
       expect(find.text('ซ่อมก๊อกน้ำ'), findsOneWidget);
     });
 
-    testWidgets('งานเสร็จหมดทั้งกลุ่ม เหลือหัวกลุ่มกับแถบ ไม่ใช่กล่องเส้นประ', (
-      tester,
-    ) async {
-      await pumpToSpace(tester);
-      await addProject(tester, 'งานบ้าน');
-      await tester.tap(find.text('งานบ้าน'));
-      await tester.pumpAndSettle();
-      await addTask(tester, 'ซ่อมก๊อกน้ำ');
+    appTestWidgets(
+      'งานเสร็จหมดทั้งกลุ่ม เหลือหัวกลุ่มกับแถบ ไม่ใช่กล่องเส้นประ',
+      (
+        tester,
+      ) async {
+        await pumpToSpace(tester);
+        await addProject(tester, 'งานบ้าน');
+        await tester.tap(find.text('งานบ้าน'));
+        await tester.pumpAndSettle();
+        await addTask(tester, 'ซ่อมก๊อกน้ำ');
 
-      await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
+        await tester.pumpAndSettle();
 
-      // กลุ่มยังมีงานอยู่ แค่เสร็จหมด — กล่อง "ยังไม่มีงานในโปรเจกต์นี้"
-      // ที่ใช้กับกลุ่มที่ว่างจริงต้องไม่โผล่มาหลอกว่างานหายไปไหน
-      expect(find.text('งานบ้าน'), findsNWidgets(2));
-      expect(find.text('เสร็จแล้ว 1 รายการ'), findsOneWidget);
-      expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsNothing);
-      expect(find.text('ยังไม่มีงาน'), findsNothing);
-    });
+        // กลุ่มยังมีงานอยู่ แค่เสร็จหมด — กล่อง "ยังไม่มีงานในโปรเจกต์นี้"
+        // ที่ใช้กับกลุ่มที่ว่างจริงต้องไม่โผล่มาหลอกว่างานหายไปไหน
+        expect(find.text('งานบ้าน'), findsNWidgets(2));
+        expect(find.text('เสร็จแล้ว 1 รายการ'), findsOneWidget);
+        expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsNothing);
+        expect(find.text('ยังไม่มีงาน'), findsNothing);
+      },
+    );
 
-    testWidgets('แต่ละกลุ่มมีแถบของตัวเอง กางกลุ่มหนึ่งไม่กางอีกกลุ่ม', (
+    appTestWidgets('แต่ละกลุ่มมีแถบของตัวเอง กางกลุ่มหนึ่งไม่กางอีกกลุ่ม', (
       tester,
     ) async {
       await pumpToSpace(tester);

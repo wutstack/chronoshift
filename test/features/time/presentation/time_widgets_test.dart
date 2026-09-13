@@ -20,6 +20,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../helpers/app_widget_fixture.dart';
+
 /// เปิดแอปแล้วสลับไป Lens Time
 Future<void> pumpToTime(
   WidgetTester tester, {
@@ -42,7 +44,7 @@ Future<void> pumpToTime(
   }
 }
 
-/// สลับไปแท็บ "วัน"
+/// สลับไปมุมมอง "นัดหมาย"
 Future<void> openAgenda(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
@@ -133,19 +135,33 @@ void main() {
     tasks = getIt<TaskRepository>();
   });
 
+
   group('ตัวสลับมุมมอง', () {
-    testWidgets('เข้า Time ครั้งแรกเปิดนัดหมายรายวันเป็นค่าเริ่มต้น', (
+    appTestWidgets('เข้า Time ครั้งแรกเปิดนัดหมายเป็นค่าเริ่มต้น', (
       tester,
     ) async {
       await pumpToTime(tester, view: null);
 
       expect(getIt<TimeViewCubit>().state, TimeView.agenda);
       expect(find.byType(DayView), findsOneWidget);
-      expect(find.text('นัดหมาย'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TimeViewToggle),
+          matching: find.text(TimeView.agenda.label),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(DayView),
+          matching: find.text('นัดหมาย'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('กำลังทำในวันนี้'), findsNothing);
     });
 
-    testWidgets('สลับครบสามมุมมองและแยกงานออกจากนัดหมาย', (tester) async {
+    appTestWidgets('สลับครบสามมุมมองและแยกงานออกจากนัดหมาย', (tester) async {
       final project = await projects.create(name: 'สุขภาพ', color: 'pink');
       await tasks.create(
         title: 'วิ่ง 5 กม.',
@@ -155,19 +171,38 @@ void main() {
       );
 
       await pumpToTime(tester, view: null);
-      expect(find.text('นัดหมาย'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TimeViewToggle),
+          matching: find.text(TimeView.agenda.label),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(DayView),
+          matching: find.text('นัดหมาย'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('วิ่ง 5 กม.'), findsNothing);
 
       await openToday(tester);
       expect(find.text('วิ่ง 5 กม.'), findsOneWidget);
-      expect(find.text('นัดหมาย'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(DayView),
+          matching: find.text('นัดหมาย'),
+        ),
+        findsNothing,
+      );
 
       await openGantt(tester);
       expect(find.byType(GanttView), findsOneWidget);
       expect(find.byType(DayView), findsNothing);
     });
 
-    testWidgets('กดวันนี้ซ้ำพากลับมาวันปัจจุบัน', (tester) async {
+    appTestWidgets('กดวันนี้ซ้ำพากลับมาวันปัจจุบัน', (tester) async {
       await pumpToTime(tester, view: null);
       await openToday(tester);
 
@@ -190,7 +225,7 @@ void main() {
   });
 
   group('ไทม์ไลน์', () {
-    testWidgets('ยังไม่มีโปรเจกต์และงานที่มีวันที่ ขึ้น empty state', (
+    appTestWidgets('ยังไม่มีโปรเจกต์และงานที่มีวันที่ ขึ้น empty state', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -199,7 +234,9 @@ void main() {
       expect(find.byType(GanttView), findsNothing);
     });
 
-    testWidgets('งานที่ไม่มีวันที่ทั้งคู่ ไม่ขึ้นบนไทม์ไลน์', (tester) async {
+    appTestWidgets('งานที่ไม่มีวันที่ทั้งคู่ ไม่ขึ้นบนไทม์ไลน์', (
+      tester,
+    ) async {
       final projects = getIt<ProjectRepository>();
       final tasks = getIt<TaskRepository>();
       final project = await projects.create(name: 'สุขภาพ', color: 'pink');
@@ -217,7 +254,7 @@ void main() {
       expect(find.text('งานไม่มีวันที่'), findsNothing);
     });
 
-    testWidgets('งานในกล่องเข้าที่มีวันที่ อยู่เป็นกลุ่มท้ายสุด', (
+    appTestWidgets('งานในกล่องเข้าที่มีวันที่ อยู่เป็นกลุ่มท้ายสุด', (
       tester,
     ) async {
       final projects = getIt<ProjectRepository>();
@@ -232,7 +269,7 @@ void main() {
       expect(inbox.dy, greaterThan(project.dy));
     });
 
-    testWidgets('งานที่เสร็จแล้วชื่อถูกขีดฆ่าบนคอลัมน์ซ้าย', (tester) async {
+    appTestWidgets('งานที่เสร็จแล้วชื่อถูกขีดฆ่าบนคอลัมน์ซ้าย', (tester) async {
       final tasks = getIt<TaskRepository>();
       final task = await tasks.create(
         title: 'ปิดไปแล้ว',
@@ -247,7 +284,7 @@ void main() {
       expect(label.style?.decoration, TextDecoration.lineThrough);
     });
 
-    testWidgets('เปิดมาแล้วเส้นวันนี้อยู่ในจอ ถึงช่วงเวลาจะยาวเป็นเดือน', (
+    appTestWidgets('เปิดมาแล้วเส้นวันนี้อยู่ในจอ ถึงช่วงเวลาจะยาวเป็นเดือน', (
       tester,
     ) async {
       // โปรเจกต์ที่เริ่มเมื่อสามเดือนก่อนดันขอบซ้ายออกไปไกล ถ้าไม่เลื่อนให้
@@ -279,7 +316,7 @@ void main() {
       expect(marker.right, lessThanOrEqualTo(viewport.right));
     });
 
-    testWidgets('หัวตารางกับรางกว้างเท่ากันเป๊ะ ช่องวันจะได้ไม่เหลื่อม', (
+    appTestWidgets('หัวตารางกับรางกว้างเท่ากันเป๊ะ ช่องวันจะได้ไม่เหลื่อม', (
       tester,
     ) async {
       final projects = getIt<ProjectRepository>();
@@ -308,7 +345,7 @@ void main() {
       );
     });
 
-    testWidgets('ลากคอลัมน์ชื่อแนวนอนแล้วรางเลื่อนตาม ไม่ใช่เด้งไป Space', (
+    appTestWidgets('ลากคอลัมน์ชื่อแนวนอนแล้วรางเลื่อนตาม ไม่ใช่เด้งไป Space', (
       tester,
     ) async {
       final projects = getIt<ProjectRepository>();
@@ -364,7 +401,7 @@ void main() {
   });
 
   group('มุมมองวัน', () {
-    testWidgets('สร้างนัดจากไทม์ไลน์แล้วพาไปมุมมองวันและเห็นนัดทันที', (
+    appTestWidgets('สร้างนัดจากไทม์ไลน์แล้วพาไปมุมมองวันและเห็นนัดทันที', (
       tester,
     ) async {
       await projects.create(name: 'สุขภาพ', color: 'pink');
@@ -380,7 +417,9 @@ void main() {
       expect(find.text('09:00–10:00'), findsOneWidget);
     });
 
-    testWidgets('สร้างนัดจากปุ่ม + แล้วโผล่ในรายการของวันนั้น', (tester) async {
+    appTestWidgets('สร้างนัดจากปุ่ม + แล้วโผล่ในรายการของวันนั้น', (
+      tester,
+    ) async {
       await projects.create(name: 'สุขภาพ', color: 'pink');
 
       await pumpToTime(tester);
@@ -396,7 +435,7 @@ void main() {
       expect(find.text('ไม่มีนัดหมายในวันนี้'), findsNothing);
     });
 
-    testWidgets('ยังไม่มีโปรเจกต์ก็บันทึกนัดได้ ขึ้นเป็นกล่องเข้า', (
+    appTestWidgets('ยังไม่มีโปรเจกต์ก็บันทึกนัดได้ ขึ้นเป็นกล่องเข้า', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -406,7 +445,7 @@ void main() {
       expect(find.text('กล่องเข้า · ออนไลน์'), findsOneWidget);
     });
 
-    testWidgets('นัดที่สร้างไว้อยู่แค่วันของตัวเอง เลื่อนวันแล้วหาย', (
+    appTestWidgets('นัดที่สร้างไว้อยู่แค่วันของตัวเอง เลื่อนวันแล้วหาย', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -439,7 +478,7 @@ void main() {
       );
     });
 
-    testWidgets('นัดใหม่เกิดในวันที่เปิดดูอยู่ ไม่ใช่วันนี้เสมอ', (
+    appTestWidgets('นัดใหม่เกิดในวันที่เปิดดูอยู่ ไม่ใช่วันนี้เสมอ', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -457,7 +496,7 @@ void main() {
       expect(find.text('นัดพรุ่งนี้'), findsNothing);
     });
 
-    testWidgets('เปลี่ยนวันที่ในฟอร์มแล้วหลังบันทึกพาไปวันที่ของนัด', (
+    appTestWidgets('เปลี่ยนวันที่ในฟอร์มแล้วหลังบันทึกพาไปวันที่ของนัด', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -487,7 +526,7 @@ void main() {
       expect(find.text('นัดวันอื่น'), findsOneWidget);
     });
 
-    testWidgets('แก้นัดแล้วเปลี่ยนวันที่ พาไปวันใหม่และยังเห็นนัด', (
+    appTestWidgets('แก้นัดแล้วเปลี่ยนวันที่ พาไปวันใหม่และยังเห็นนัด', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -519,7 +558,7 @@ void main() {
       expect(find.text('นัดเดิม'), findsOneWidget);
     });
 
-    testWidgets('แตะนัดแล้วเปิดฟอร์มแก้ไข บันทึกแล้วชื่อเปลี่ยน', (
+    appTestWidgets('แตะนัดแล้วเปิดฟอร์มแก้ไข บันทึกแล้วชื่อเปลี่ยน', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -538,7 +577,7 @@ void main() {
       expect(find.text('ชื่อเก่า'), findsNothing);
     });
 
-    testWidgets('ลบนัดจากฟอร์มแก้ไขแล้วหายจากรายการ', (tester) async {
+    appTestWidgets('ลบนัดจากฟอร์มแก้ไขแล้วหายจากรายการ', (tester) async {
       await pumpToTime(tester);
       await openDay(tester);
       await addEvent(tester, 'ยกเลิกนัดนี้');
@@ -552,7 +591,9 @@ void main() {
       expect(find.text('ไม่มีนัดหมายในวันนี้'), findsOneWidget);
     });
 
-    testWidgets('มุมมองวันนี้แสดงงานโดยไม่มีรายการนัดหมายปน', (tester) async {
+    appTestWidgets('มุมมองวันนี้แสดงงานโดยไม่มีรายการนัดหมายปน', (
+      tester,
+    ) async {
       final project = await projects.create(name: 'สุขภาพ', color: 'pink');
       await tasks.create(
         title: 'วิ่ง 5 กม.',
@@ -567,10 +608,16 @@ void main() {
       expect(find.text('กำลังทำในวันนี้'), findsOneWidget);
       expect(find.text('ครบกำหนด'), findsOneWidget);
       expect(find.text('วิ่ง 5 กม.'), findsOneWidget);
-      expect(find.text('นัดหมาย'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(DayView),
+          matching: find.text('นัดหมาย'),
+        ),
+        findsNothing,
+      );
     });
 
-    testWidgets('แตะงานในรายการวันแล้วไป Space ที่กรองโปรเจกต์นั้น', (
+    appTestWidgets('แตะงานในรายการวันแล้วไป Space ที่กรองโปรเจกต์นั้น', (
       tester,
     ) async {
       final project = await projects.create(name: 'สุขภาพ', color: 'pink');
@@ -589,7 +636,7 @@ void main() {
       expect(getIt<ProjectFilterCubit>().state, project.id);
     });
 
-    testWidgets('งานในกล่องเข้าไป Space แบบ "ทั้งหมด" ไม่ใช่กรองค้างไว้', (
+    appTestWidgets('งานในกล่องเข้าไป Space แบบ "ทั้งหมด" ไม่ใช่กรองค้างไว้', (
       tester,
     ) async {
       // กล่องเข้าไม่ใช่โปรเจกต์ ถ้าไปสั่ง select() ด้วย id ที่ไม่มีจริง
@@ -609,7 +656,9 @@ void main() {
   });
 
   group('เตือนนัดชนตอนบันทึก', () {
-    testWidgets('บันทึกนัดที่ทับเวลาเดิม เจอกล่องยืนยันก่อน', (tester) async {
+    appTestWidgets('บันทึกนัดที่ทับเวลาเดิม เจอกล่องยืนยันก่อน', (
+      tester,
+    ) async {
       await pumpToTime(tester);
       await openDay(tester);
       await addEvent(tester, 'สแตนด์อัพทีม');
@@ -629,7 +678,9 @@ void main() {
       expect(find.text('ชนกับ "พบลูกค้า"'), findsOneWidget);
     });
 
-    testWidgets('กดยกเลิกในกล่องยืนยันแล้วนัดใหม่ไม่ถูกบันทึก', (tester) async {
+    appTestWidgets('กดยกเลิกในกล่องยืนยันแล้วนัดใหม่ไม่ถูกบันทึก', (
+      tester,
+    ) async {
       await pumpToTime(tester);
       await openDay(tester);
       await addEvent(tester, 'สแตนด์อัพทีม');
@@ -648,7 +699,7 @@ void main() {
       expect(find.text('พบลูกค้า'), findsNothing);
     });
 
-    testWidgets('แก้นัดเดิมโดยไม่เปลี่ยนเวลา ต้องไม่เตือนว่าชนกับตัวเอง', (
+    appTestWidgets('แก้นัดเดิมโดยไม่เปลี่ยนเวลา ต้องไม่เตือนว่าชนกับตัวเอง', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -665,7 +716,9 @@ void main() {
       expect(find.text('ชื่อใหม่'), findsOneWidget);
     });
 
-    testWidgets('นัดคนละวันไม่ชนกัน ถึงเวลาบนหน้าปัดจะทับกัน', (tester) async {
+    appTestWidgets('นัดคนละวันไม่ชนกัน ถึงเวลาบนหน้าปัดจะทับกัน', (
+      tester,
+    ) async {
       await pumpToTime(tester);
       await openDay(tester);
       await addEvent(tester, 'สแตนด์อัพทีม');
@@ -681,7 +734,7 @@ void main() {
   });
 
   group('กระโดดไป Space', () {
-    testWidgets('แตะชื่อโปรเจกต์แล้วไป Space ที่กรองโปรเจกต์นั้นไว้', (
+    appTestWidgets('แตะชื่อโปรเจกต์แล้วไป Space ที่กรองโปรเจกต์นั้นไว้', (
       tester,
     ) async {
       final projects = getIt<ProjectRepository>();

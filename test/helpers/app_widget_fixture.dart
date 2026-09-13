@@ -1,0 +1,23 @@
+import 'package:chronoshifts/core/di/injection.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Dispose app singletons before the widget test's fake clock is discarded.
+void appTestWidgets(String description, WidgetTesterCallback callback) {
+  testWidgets(description, (tester) async {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      var completed = false;
+      final reset = getIt.reset().whenComplete(() => completed = true);
+      final deadline = Stopwatch()..start();
+      while (!completed && deadline.elapsed < const Duration(seconds: 10)) {
+        // A null duration flushes microtasks only; Drift also uses Timer.run.
+        await tester.pump(Duration.zero);
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      }
+      expect(completed, isTrue, reason: 'App disposal did not finish in 10s');
+      await reset;
+    });
+    await callback(tester);
+  });
+}

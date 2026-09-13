@@ -8,7 +8,8 @@
 | v2 | `0996df0` | `tasks` |
 | v3 | `b21ae09` | `events` |
 | v4 | `ba84e31` | `subscriptions` |
-| v5 | schema change นี้ | index `events_date_start_created_idx` บน `(event_date, start_time, created_at)` |
+| v5 | `73a4900` | index `events_date_start_created_idx` บน `(event_date, start_time, created_at)` |
+| v6 | auth ticket 01 | nullable `user_id` บนข้อมูลหลักทั้ง 4 ตาราง + owner-scoped indexes |
 
 ## การ regenerate snapshot
 

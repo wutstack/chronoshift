@@ -23,7 +23,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      5,
+      6,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -31,6 +31,7 @@ void main() {
     expect(projects, hasLength(1));
     expect(projects.single.id, 'project-v1');
     expect(projects.single.name, 'Legacy project');
+    expect(projects.single.userId, isNull);
 
     expect(await db.select(db.tasks).get(), isEmpty);
     expect(await db.select(db.events).get(), isEmpty);
@@ -64,13 +65,14 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      5,
+      6,
       options: const ValidationOptions(validateDropped: true),
     );
 
     final taskBeforeDelete = await db.select(db.tasks).getSingle();
     expect(taskBeforeDelete.id, 'task-v2');
     expect(taskBeforeDelete.projectId, 'project-v2');
+    expect(taskBeforeDelete.userId, isNull);
 
     await db.delete(db.projects).go();
 
@@ -107,13 +109,14 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      5,
+      6,
       options: const ValidationOptions(validateDropped: true),
     );
 
     final event = await db.select(db.events).getSingle();
     expect(event.id, 'event-v3');
     expect(event.projectId, 'project-v3');
+    expect(event.userId, isNull);
     expect(event.startTime, const Duration(hours: 9));
     expect(event.endTime, const Duration(hours: 10));
 
@@ -135,7 +138,7 @@ void main() {
   });
 
   test(
-    'migrates v4 to v5, preserves events, and creates the date index',
+    'migrates v4 to latest, preserves events, and creates the date index',
     () async {
       final schema = await verifier.schemaAt(4);
       addTearDown(schema.close);
@@ -168,7 +171,7 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         db,
-        5,
+        6,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -199,4 +202,61 @@ void main() {
       await db.close();
     },
   );
+
+  test('migrates v5 data into Guest ownership across all tables', () async {
+    final schema = await verifier.schemaAt(5);
+    addTearDown(schema.close);
+
+    schema.rawDatabase.execute('''
+      INSERT INTO projects (
+        id, name, color, start_date, end_date, created_at, updated_at
+      ) VALUES (
+        'project-v5', 'Owned later', '#445566', NULL, NULL,
+        '2026-05-01T00:00:00.000Z', '2026-05-01T00:00:00.000Z'
+      )
+    ''');
+    schema.rawDatabase.execute('''
+      INSERT INTO tasks (
+        id, project_id, title, done, start_date, end_date, detail, note,
+        created_at, updated_at
+      ) VALUES (
+        'task-v5', 'project-v5', 'Legacy task', 0, NULL, NULL, '', '',
+        '2026-05-01T00:00:00.000Z', '2026-05-01T00:00:00.000Z'
+      )
+    ''');
+    schema.rawDatabase.execute('''
+      INSERT INTO events (
+        id, project_id, title, event_date, start_time, end_time, kind,
+        meeting_link, travel_minutes, created_at, updated_at
+      ) VALUES (
+        'event-v5', 'project-v5', 'Legacy event', '2026-05-02', '09:00', '10:00',
+        'online', '', 30,
+        '2026-05-01T00:00:00.000Z', '2026-05-01T00:00:00.000Z'
+      )
+    ''');
+    schema.rawDatabase.execute('''
+      INSERT INTO subscriptions (
+        id, name, category, billing_cycle, price, currency, next_billing_date,
+        payment, account, auto_renew, note, status, created_at, updated_at
+      ) VALUES (
+        'sub-v5', 'Legacy sub', 'other', 'monthly', 99, 'THB', '2026-05-03',
+        '', '', 1, '', 'active',
+        '2026-05-01T00:00:00.000Z', '2026-05-01T00:00:00.000Z'
+      )
+    ''');
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(
+      db,
+      6,
+      options: const ValidationOptions(validateDropped: true),
+    );
+
+    expect((await db.select(db.projects).getSingle()).userId, isNull);
+    expect((await db.select(db.tasks).getSingle()).userId, isNull);
+    expect((await db.select(db.events).getSingle()).userId, isNull);
+    expect((await db.select(db.subscriptions).getSingle()).userId, isNull);
+
+    await db.close();
+  });
 }

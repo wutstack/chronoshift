@@ -14,6 +14,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../helpers/app_widget_fixture.dart';
+
 /// วางหน้า Time เดี่ยว ๆ นอก shell เพื่อฉีด [TimePage.todayProvider] เข้าไปได้
 /// — router สร้างหน้านี้เป็น `const TimePage()` จึงส่งค่าผ่าน app_test ไม่ได้
 Future<void> pumpTimePage(
@@ -51,7 +53,8 @@ void main() {
     configureDependencies(database: AppDatabase(NativeDatabase.memory()));
   });
 
-  testWidgets('แอปกลับมา foreground ข้ามคืน แล้ว "วันนี้" ขยับตาม', (
+
+  appTestWidgets('แอปกลับมา foreground ข้ามคืน แล้ว "วันนี้" ขยับตาม', (
     tester,
   ) async {
     // ผู้ใช้เปิดแอปค้างไว้ตั้งแต่คืนวันที่ 24 พอเช้าวันที่ 25 หยิบเครื่องขึ้นมา
@@ -83,7 +86,7 @@ void main() {
     expect(find.text('กลับมาวันนี้'), findsOneWidget);
   });
 
-  testWidgets('สถานะ lifecycle อื่นไม่ทำให้จอวาดใหม่', (tester) async {
+  appTestWidgets('สถานะ lifecycle อื่นไม่ทำให้จอวาดใหม่', (tester) async {
     var now = DateTime(2026, 8, 24);
     // ตรึง cubit ไว้ที่วันเดียวกับ todayProvider ไม่งั้น cubit จะตั้งต้นที่วัน
     // ตามนาฬิกาจริง แล้วหัวจอจะไม่ขึ้น "วันนี้" ตั้งแต่แรก — เทสต์จะแดงเองเมื่อ

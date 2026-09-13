@@ -1,19 +1,23 @@
 import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/features/space/data/repositories/project_repository_impl.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late AppDatabase db;
+  late ActiveOwner owner;
   late ProjectRepositoryImpl repository;
 
   setUp(() {
     // ฐานข้อมูลจริงในหน่วยความจำ — ได้ทดสอบ SQL จริงโดยไม่ต้อง mock DAO
     db = AppDatabase(NativeDatabase.memory());
-    repository = ProjectRepositoryImpl(db);
+    owner = ActiveOwner();
+    repository = ProjectRepositoryImpl(db, activeOwner: owner);
   });
 
   tearDown(() async {
+    await owner.close();
     await db.close();
   });
 

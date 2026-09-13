@@ -15,6 +15,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../helpers/app_widget_fixture.dart';
+
 final _utc = DateTime.utc(2026, 8, 23);
 
 /// "วันนี้" ที่ตรึงไว้ให้เทสต์การ์ด — ไม่อ่านนาฬิกาจริง เทสต์จะได้ไม่เปลี่ยนผล
@@ -63,7 +65,7 @@ void main() {
   });
 
   group('SubscriptionFormSheet', () {
-    testWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
+    appTestWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
       var saved = 0;
       await pumpInApp(
         tester,
@@ -76,7 +78,7 @@ void main() {
       expect(saved, 0);
     });
 
-    testWidgets('พิมพ์ชื่อแล้วบันทึกได้ และค่าตั้งต้นครบตามต้นแบบ', (
+    appTestWidgets('พิมพ์ชื่อแล้วบันทึกได้ และค่าตั้งต้นครบตามต้นแบบ', (
       tester,
     ) async {
       SubscriptionDraft? draft;
@@ -103,7 +105,9 @@ void main() {
       expect(draft?.status, SubscriptionStatus.active);
     });
 
-    testWidgets('เลือกหมวดหมู่อื่นแล้วค่าที่บันทึกเปลี่ยนตาม', (tester) async {
+    appTestWidgets('เลือกหมวดหมู่อื่นแล้วค่าที่บันทึกเปลี่ยนตาม', (
+      tester,
+    ) async {
       SubscriptionDraft? draft;
       await pumpInApp(
         tester,
@@ -120,7 +124,7 @@ void main() {
       expect(draft?.category, SubCategory.music);
     });
 
-    testWidgets('เลือกรอบบิลอื่นแล้วค่าที่บันทึกเปลี่ยนตาม', (tester) async {
+    appTestWidgets('เลือกรอบบิลอื่นแล้วค่าที่บันทึกเปลี่ยนตาม', (tester) async {
       SubscriptionDraft? draft;
       await pumpInApp(
         tester,
@@ -138,7 +142,7 @@ void main() {
       expect(draft?.billingCycle, BillingCycle.daily);
     });
 
-    testWidgets('พิมพ์ราคาแล้วค่าที่บันทึกเปลี่ยนตาม', (tester) async {
+    appTestWidgets('พิมพ์ราคาแล้วค่าที่บันทึกเปลี่ยนตาม', (tester) async {
       SubscriptionDraft? draft;
       await pumpInApp(
         tester,
@@ -154,7 +158,7 @@ void main() {
       expect(draft?.price, 250);
     });
 
-    testWidgets('ราคาติดลบพิมพ์ไม่ได้ แป้นรับแต่ตัวเลข', (tester) async {
+    appTestWidgets('ราคาติดลบพิมพ์ไม่ได้ แป้นรับแต่ตัวเลข', (tester) async {
       SubscriptionDraft? draft;
       await pumpInApp(
         tester,
@@ -171,7 +175,7 @@ void main() {
       expect(draft?.price, 15);
     });
 
-    testWidgets('เปลี่ยนวันตัดเงินรอบถัดไปได้', (tester) async {
+    appTestWidgets('เปลี่ยนวันตัดเงินรอบถัดไปได้', (tester) async {
       SubscriptionDraft? draft;
       await pumpInApp(
         tester,
@@ -200,7 +204,7 @@ void main() {
       expect(draft?.nextBillingDate.day, 1);
     });
 
-    testWidgets('สลับต่ออายุอัตโนมัติได้', (tester) async {
+    appTestWidgets('สลับต่ออายุอัตโนมัติได้', (tester) async {
       SubscriptionDraft? draft;
       await pumpInApp(
         tester,
@@ -219,7 +223,7 @@ void main() {
       expect(draft?.autoRenew, isFalse);
     });
 
-    testWidgets('เปลี่ยนสถานะเป็นยกเลิกแล้วได้', (tester) async {
+    appTestWidgets('เปลี่ยนสถานะเป็นยกเลิกแล้วได้', (tester) async {
       SubscriptionDraft? draft;
       await pumpInApp(
         tester,
@@ -238,7 +242,7 @@ void main() {
       expect(draft?.status, SubscriptionStatus.cancelled);
     });
 
-    testWidgets('ไม่มีตัวเลือกสกุลเงินในฟอร์ม — v1 เก็บบาทอย่างเดียว', (
+    appTestWidgets('ไม่มีตัวเลือกสกุลเงินในฟอร์ม — v1 เก็บบาทอย่างเดียว', (
       tester,
     ) async {
       await pumpInApp(tester, SubscriptionFormSheet(onSave: (_) {}));
@@ -247,7 +251,7 @@ void main() {
       expect(find.byType(DropdownButton<String>), findsNothing);
     });
 
-    testWidgets('ตอนแก้ไขมีปุ่มลบ ตอนสร้างใหม่ไม่มี', (tester) async {
+    appTestWidgets('ตอนแก้ไขมีปุ่มลบ ตอนสร้างใหม่ไม่มี', (tester) async {
       await pumpInApp(
         tester,
         SubscriptionFormSheet(
@@ -269,32 +273,35 @@ void main() {
       expect(find.bySemanticsLabel('ลบ'), findsOneWidget);
     });
 
-    testWidgets('แก้ไข: เติมค่าเดิมของบริการ ไม่ใช่ค่าตั้งต้นของบริการใหม่', (
-      tester,
-    ) async {
-      await pumpInApp(
+    appTestWidgets(
+      'แก้ไข: เติมค่าเดิมของบริการ ไม่ใช่ค่าตั้งต้นของบริการใหม่',
+      (
         tester,
-        SubscriptionFormSheet(
-          subscription: _subscription(
-            name: 'ยิม Fitness',
-            category: SubCategory.fitness,
-            billingCycle: BillingCycle.yearly,
-            price: 7900,
-            nextBillingDate: DateTime(2026, 12, 25),
+      ) async {
+        await pumpInApp(
+          tester,
+          SubscriptionFormSheet(
+            subscription: _subscription(
+              name: 'ยิม Fitness',
+              category: SubCategory.fitness,
+              billingCycle: BillingCycle.yearly,
+              price: 7900,
+              nextBillingDate: DateTime(2026, 12, 25),
+            ),
+            onSave: (_) {},
           ),
-          onSave: (_) {},
-        ),
-      );
+        );
 
-      expect(find.text('แก้ไข Subscription'), findsOneWidget);
-      expect(find.text('ยิม Fitness'), findsOneWidget);
-      expect(find.text('7900'), findsOneWidget);
-      expect(find.text('25 ธ.ค. 2569'), findsOneWidget);
-    });
+        expect(find.text('แก้ไข Subscription'), findsOneWidget);
+        expect(find.text('ยิม Fitness'), findsOneWidget);
+        expect(find.text('7900'), findsOneWidget);
+        expect(find.text('25 ธ.ค. 2569'), findsOneWidget);
+      },
+    );
   });
 
   group('SubscriptionCard', () {
-    testWidgets('แสดงตัวย่อชื่อ ชื่อ หมวดหมู่ · รอบบิล และราคาต่อรอบ', (
+    appTestWidgets('แสดงตัวย่อชื่อ ชื่อ หมวดหมู่ · รอบบิล และราคาต่อรอบ', (
       tester,
     ) async {
       await pumpInApp(
@@ -314,7 +321,7 @@ void main() {
       expect(find.text('/เดือน'), findsOneWidget);
     });
 
-    testWidgets('แตะการ์ดแล้วเรียก onTap', (tester) async {
+    appTestWidgets('แตะการ์ดแล้วเรียก onTap', (tester) async {
       var tapped = 0;
       await pumpInApp(
         tester,
@@ -331,7 +338,9 @@ void main() {
       expect(tapped, 1);
     });
 
-    testWidgets('รายเดือน/รายปีแสดงวันตัดเงินคู่กับชิปนับวัน', (tester) async {
+    appTestWidgets('รายเดือน/รายปีแสดงวันตัดเงินคู่กับชิปนับวัน', (
+      tester,
+    ) async {
       await pumpInApp(
         tester,
         SubscriptionCard(
@@ -350,7 +359,7 @@ void main() {
       expect(find.text('ตัดทุกวัน'), findsNothing);
     });
 
-    testWidgets('บริการรายวันแสดง "ตัดทุกวัน" กับยอดประมาณต่อเดือน', (
+    appTestWidgets('บริการรายวันแสดง "ตัดทุกวัน" กับยอดประมาณต่อเดือน', (
       tester,
     ) async {
       await pumpInApp(
@@ -381,7 +390,7 @@ void main() {
         .style!
         .color!;
 
-    testWidgets('ชิปนับวัน: เลยกำหนด/วันนี้/พรุ่งนี้เป็นสีวิกฤต (≤1 วัน)', (
+    appTestWidgets('ชิปนับวัน: เลยกำหนด/วันนี้/พรุ่งนี้เป็นสีวิกฤต (≤1 วัน)', (
       tester,
     ) async {
       final tokens = buildLightTheme().extension<AppTokens>()!;
@@ -403,7 +412,7 @@ void main() {
       }
     });
 
-    testWidgets('ชิปนับวัน: 2–5 วันเป็นสีเตือน', (tester) async {
+    appTestWidgets('ชิปนับวัน: 2–5 วันเป็นสีเตือน', (tester) async {
       final tokens = buildLightTheme().extension<AppTokens>()!;
 
       for (final offset in [2, 5]) {
@@ -423,7 +432,7 @@ void main() {
       }
     });
 
-    testWidgets('ชิปนับวัน: 6 วันขึ้นไปเป็นสีกลาง', (tester) async {
+    appTestWidgets('ชิปนับวัน: 6 วันขึ้นไปเป็นสีกลาง', (tester) async {
       final tokens = buildLightTheme().extension<AppTokens>()!;
 
       await pumpInApp(
@@ -444,30 +453,33 @@ void main() {
       expect(color, tokens.ink2);
     });
 
-    testWidgets('แตะปุ่มสลับต่ออายุแล้วเรียก onToggleAutoRenew ไม่เปิดฟอร์ม', (
-      tester,
-    ) async {
-      var toggled = 0;
-      var opened = 0;
-      await pumpInApp(
+    appTestWidgets(
+      'แตะปุ่มสลับต่ออายุแล้วเรียก onToggleAutoRenew ไม่เปิดฟอร์ม',
+      (
         tester,
-        SubscriptionCard(
-          subscription: _subscription(),
-          onTap: () => opened++,
-          onToggleAutoRenew: () => toggled++,
-          today: _fixedToday,
-        ),
-      );
+      ) async {
+        var toggled = 0;
+        var opened = 0;
+        await pumpInApp(
+          tester,
+          SubscriptionCard(
+            subscription: _subscription(),
+            onTap: () => opened++,
+            onToggleAutoRenew: () => toggled++,
+            today: _fixedToday,
+          ),
+        );
 
-      expect(find.text('ต่ออัตโนมัติ'), findsOneWidget);
+        expect(find.text('ต่ออัตโนมัติ'), findsOneWidget);
 
-      await tester.tap(find.text('ต่ออัตโนมัติ'));
+        await tester.tap(find.text('ต่ออัตโนมัติ'));
 
-      expect(toggled, 1);
-      expect(opened, 0, reason: 'ปุ่มสลับต้องกินคลิกไว้เอง');
-    });
+        expect(toggled, 1);
+        expect(opened, 0, reason: 'ปุ่มสลับต้องกินคลิกไว้เอง');
+      },
+    );
 
-    testWidgets('ปิดต่ออายุแล้วป้ายเปลี่ยนเป็นปิดต่ออายุ', (tester) async {
+    appTestWidgets('ปิดต่ออายุแล้วป้ายเปลี่ยนเป็นปิดต่ออายุ', (tester) async {
       await pumpInApp(
         tester,
         SubscriptionCard(
@@ -482,31 +494,34 @@ void main() {
       expect(find.text('ต่ออัตโนมัติ'), findsNothing);
     });
 
-    testWidgets('ยกเลิกแล้วขึ้นป้ายและหรี่การ์ด แต่ปุ่มสลับต่ออายุยังกดได้', (
-      tester,
-    ) async {
-      var toggled = 0;
-      await pumpInApp(
+    appTestWidgets(
+      'ยกเลิกแล้วขึ้นป้ายและหรี่การ์ด แต่ปุ่มสลับต่ออายุยังกดได้',
+      (
         tester,
-        SubscriptionCard(
-          subscription: _subscription().copyWith(
-            status: SubscriptionStatus.cancelled,
+      ) async {
+        var toggled = 0;
+        await pumpInApp(
+          tester,
+          SubscriptionCard(
+            subscription: _subscription().copyWith(
+              status: SubscriptionStatus.cancelled,
+            ),
+            onTap: () {},
+            onToggleAutoRenew: () => toggled++,
+            today: _fixedToday,
           ),
-          onTap: () {},
-          onToggleAutoRenew: () => toggled++,
-          today: _fixedToday,
-        ),
-      );
+        );
 
-      expect(find.text('ยกเลิกแล้ว'), findsOneWidget);
-      expect(find.byType(BillingCountdownChip), findsNothing);
+        expect(find.text('ยกเลิกแล้ว'), findsOneWidget);
+        expect(find.byType(BillingCountdownChip), findsNothing);
 
-      final opacity = tester.widget<Opacity>(find.byType(Opacity));
-      expect(opacity.opacity, 0.66);
+        final opacity = tester.widget<Opacity>(find.byType(Opacity));
+        expect(opacity.opacity, 0.66);
 
-      await tester.tap(find.text('ต่ออัตโนมัติ'));
-      expect(toggled, 1);
-    });
+        await tester.tap(find.text('ต่ออัตโนมัติ'));
+        expect(toggled, 1);
+      },
+    );
   });
 
   group('โฟลว์จริงทั้งเส้น', () {
@@ -523,13 +538,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('ยังไม่มีบริการเลย ขึ้น empty state', (tester) async {
+    appTestWidgets('ยังไม่มีบริการเลย ขึ้น empty state', (tester) async {
       await pumpToSub(tester);
 
       expect(find.text('ยังไม่มี Subscription'), findsOneWidget);
     });
 
-    testWidgets('เพิ่มบริการจากปุ่ม + แล้วโผล่เป็นการ์ดทันที', (tester) async {
+    appTestWidgets('เพิ่มบริการจากปุ่ม + แล้วโผล่เป็นการ์ดทันที', (
+      tester,
+    ) async {
       await pumpToSub(tester);
 
       await tester.tap(find.byIcon(Icons.add_rounded));
@@ -550,7 +567,7 @@ void main() {
       expect(find.text('บันเทิง · รายเดือน'), findsOneWidget);
     });
 
-    testWidgets('แตะการ์ดแล้วแก้ชื่อ รายการเปลี่ยนตามทันที', (tester) async {
+    appTestWidgets('แตะการ์ดแล้วแก้ชื่อ รายการเปลี่ยนตามทันที', (tester) async {
       await pumpToSub(tester);
       await tester.tap(find.byIcon(Icons.add_rounded));
       await tester.pumpAndSettle();
@@ -587,7 +604,7 @@ void main() {
       );
     });
 
-    testWidgets('แตะการ์ดแล้วลบ กลับไป empty state', (tester) async {
+    appTestWidgets('แตะการ์ดแล้วลบ กลับไป empty state', (tester) async {
       await pumpToSub(tester);
       await tester.tap(find.byIcon(Icons.add_rounded));
       await tester.pumpAndSettle();
@@ -609,7 +626,7 @@ void main() {
       expect(find.text('ยังไม่มี Subscription'), findsOneWidget);
     });
 
-    testWidgets('แยกเป็นสองกลุ่มพร้อมตัวนับ กลุ่มยกเลิกแล้วหรี่และมีป้าย', (
+    appTestWidgets('แยกเป็นสองกลุ่มพร้อมตัวนับ กลุ่มยกเลิกแล้วหรี่และมีป้าย', (
       tester,
     ) async {
       await pumpToSub(tester);
@@ -649,7 +666,7 @@ void main() {
       expect(cancelledCard.opacity, 0.66);
     });
 
-    testWidgets('กดปุ่มสลับต่ออายุจากการ์ดได้เลยโดยไม่ต้องเปิดฟอร์ม', (
+    appTestWidgets('กดปุ่มสลับต่ออายุจากการ์ดได้เลยโดยไม่ต้องเปิดฟอร์ม', (
       tester,
     ) async {
       await pumpToSub(tester);

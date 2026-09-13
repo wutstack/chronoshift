@@ -173,14 +173,38 @@ void main() {
         () => repository.watchByDate(_june10),
       ).thenAnswer((_) => const Stream.empty());
 
-      final cubit = buildCubit()
-        ..start()
-        ..selectDate(_june10);
+      final cubit = buildCubit()..start();
+      expect(slow.hasListener, isTrue, reason: 'start() ต้อง subscribe ทันที');
+      cubit.selectDate(_june10);
       slow.add([_event()]);
       await Future<void>.delayed(Duration.zero);
 
       expect(cubit.state, DayState(date: _june10));
       await slow.close();
+      await cubit.close();
+    });
+
+    test('เปิดวันใหม่ได้ทันทีแม้ stream วันเก่ายัง cancel ไม่เสร็จ', () async {
+      final cancelOld = Completer<void>();
+      final oldStream = StreamController<List<Event>>(
+        onCancel: () => cancelOld.future,
+      );
+      when(
+        () => repository.watchByDate(_june9),
+      ).thenAnswer((_) => oldStream.stream);
+      when(
+        () => repository.watchByDate(_june10),
+      ).thenAnswer((_) => const Stream.empty());
+
+      final cubit = buildCubit()..start();
+      expect(oldStream.hasListener, isTrue);
+
+      cubit.selectDate(_june10);
+      verify(() => repository.watchByDate(_june10)).called(1);
+      expect(cubit.state.date, _june10);
+
+      cancelOld.complete();
+      await oldStream.close();
       await cubit.close();
     });
   });

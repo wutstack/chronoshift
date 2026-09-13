@@ -1,4 +1,6 @@
 import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/database/owner_scope.dart';
+import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
@@ -8,23 +10,29 @@ import 'package:uuid/uuid.dart';
 
 /// อ่าน/เขียนนัดหมายผ่าน drift และแปลงแถวเป็น entity ของโดเมน
 class EventRepositoryImpl implements EventRepository {
-  EventRepositoryImpl(this._db, {Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+  EventRepositoryImpl(
+    this._db, {
+    required this._activeOwner,
+    Uuid? uuid,
+  }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
+  final ActiveOwner _activeOwner;
   final Uuid _uuid;
 
   @override
-  Stream<List<Event>> watchByDate(DateTime date) {
-    // เรียงในฐานข้อมูล ไม่ใช่ในโดเมน — `HH:mm` เติมศูนย์หน้าเสมอ ลำดับตัวอักษร
-    // จึงเท่ากับลำดับเวลา และเป็นการเรียงที่ไม่มีกติกาอะไรให้ตัดสินใจ
+  Stream<List<Event>> watchByDate(DateTime date) => _activeOwner.bind((userId) {
     final query = _db.select(_db.events)
-      ..where((e) => e.eventDate.equalsValue(dateOnly(date)))
+      ..where(
+        (e) =>
+            e.eventDate.equalsValue(dateOnly(date)) & ownedBy(e.userId, userId),
+      )
       ..orderBy([
         (e) => OrderingTerm.asc(e.startTime),
         (e) => OrderingTerm.asc(e.createdAt),
       ]);
     return query.watch().map((rows) => rows.map(_toEntity).toList());
-  }
+  });
 
   @override
   Future<Event> create({
@@ -37,6 +45,8 @@ class EventRepositoryImpl implements EventRepository {
     String meetingLink = '',
     int travelMinutes = defaultTravelMinutes,
   }) async {
+    final userId = _activeOwner.userId;
+    await ensureProjectOwned(_db, projectId: projectId, userId: userId);
     final now = DateTime.now().toUtc();
     final event = Event(
       id: _uuid.v4(),
@@ -52,20 +62,34 @@ class EventRepositoryImpl implements EventRepository {
       updatedAt: now,
     );
 
-    await _db.into(_db.events).insert(_toRow(event));
+    await _db.into(_db.events).insert(_toRow(event, userId: userId));
     return event;
   }
 
   @override
   Future<void> update(Event event) async {
-    await _db
-        .update(_db.events)
-        .replace(_toRow(event.copyWith(updatedAt: DateTime.now().toUtc())));
+    final userId = _activeOwner.userId;
+    await ensureProjectOwned(_db, projectId: event.projectId, userId: userId);
+    final changed =
+        await (_db.update(_db.events)
+              ..where((e) => e.id.equals(event.id) & ownedBy(e.userId, userId)))
+            .write(
+              _toRow(
+                event.copyWith(updatedAt: DateTime.now().toUtc()),
+                userId: userId,
+              ).toCompanion(false),
+            );
+    if (changed == 0) {
+      throw StateError('Event does not belong to the active owner.');
+    }
   }
 
   @override
   Future<void> delete(String id) async {
-    await (_db.delete(_db.events)..where((e) => e.id.equals(id))).go();
+    final userId = _activeOwner.userId;
+    await (_db.delete(
+      _db.events,
+    )..where((e) => e.id.equals(id) & ownedBy(e.userId, userId))).go();
   }
 
   Event _toEntity(EventRow row) => Event(
@@ -82,8 +106,9 @@ class EventRepositoryImpl implements EventRepository {
     updatedAt: row.updatedAt.toUtc(),
   );
 
-  EventRow _toRow(Event event) => EventRow(
+  EventRow _toRow(Event event, {required String? userId}) => EventRow(
     id: event.id,
+    userId: userId,
     title: event.title,
     eventDate: dateOnly(event.date),
     startTime: event.start,

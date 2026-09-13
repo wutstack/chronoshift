@@ -15,6 +15,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../helpers/app_widget_fixture.dart';
+
 final _createdAt = DateTime.utc(2026);
 
 Subscription _subscription({
@@ -54,7 +56,7 @@ void main() {
   });
 
   group('SubscriptionSummaryCard', () {
-    testWidgets('แสดงยอดจริง จำนวนรายการ ค่าเฉลี่ย และบริการถัดไป', (
+    appTestWidgets('แสดงยอดจริง จำนวนรายการ ค่าเฉลี่ย และบริการถัดไป', (
       tester,
     ) async {
       final today = DateTime(2026, 9, 12);
@@ -81,28 +83,31 @@ void main() {
       expect(find.text('· พรุ่งนี้'), findsOneWidget);
     });
 
-    testWidgets('ไม่มี upcoming ก็ยังแสดงยอดและค่าเฉลี่ยโดยไม่แสดงแถวถัดไป', (
-      tester,
-    ) async {
-      const summary = SubscriptionSummary(
-        chargedThisMonth: 0,
-        chargedItemCount: 0,
-        averageMonthly: 100,
-        upcoming: null,
-      );
-
-      await _pumpCard(
+    appTestWidgets(
+      'ไม่มี upcoming ก็ยังแสดงยอดและค่าเฉลี่ยโดยไม่แสดงแถวถัดไป',
+      (
         tester,
-        summary: summary,
-        today: DateTime(2026, 9, 12),
-      );
+      ) async {
+        const summary = SubscriptionSummary(
+          chargedThisMonth: 0,
+          chargedItemCount: 0,
+          averageMonthly: 100,
+          upcoming: null,
+        );
 
-      expect(find.text('฿0'), findsOneWidget);
-      expect(find.text('0 รายการเดือนนี้'), findsOneWidget);
-      expect(find.text('ตัดเงินถัดไป'), findsNothing);
-    });
+        await _pumpCard(
+          tester,
+          summary: summary,
+          today: DateTime(2026, 9, 12),
+        );
 
-    testWidgets('ธีมมืดใช้สีข้อความม่วงอ่อนตามดีไซน์', (tester) async {
+        expect(find.text('฿0'), findsOneWidget);
+        expect(find.text('0 รายการเดือนนี้'), findsOneWidget);
+        expect(find.text('ตัดเงินถัดไป'), findsNothing);
+      },
+    );
+
+    appTestWidgets('ธีมมืดใช้สีข้อความม่วงอ่อนตามดีไซน์', (tester) async {
       const summary = SubscriptionSummary(
         chargedThisMonth: 100,
         chargedItemCount: 1,
@@ -136,23 +141,26 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('เพิ่ม active subscription แล้วมี summary card เหนือรายการ', (
-      tester,
-    ) async {
-      await pumpToSub(tester);
+    appTestWidgets(
+      'เพิ่ม active subscription แล้วมี summary card เหนือรายการ',
+      (
+        tester,
+      ) async {
+        await pumpToSub(tester);
 
-      await tester.tap(find.byIcon(Icons.add_rounded));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, 'บริการใช้งาน');
-      await tester.pump();
-      await tester.tap(find.text('บันทึก'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'บริการใช้งาน');
+        await tester.pump();
+        await tester.tap(find.text('บันทึก'));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(SubscriptionSummaryCard), findsOneWidget);
-      expect(find.text('เฉลี่ยต่อเดือน (รวมรายปี)'), findsOneWidget);
-    });
+        expect(find.byType(SubscriptionSummaryCard), findsOneWidget);
+        expect(find.text('เฉลี่ยต่อเดือน (รวมรายปี)'), findsOneWidget);
+      },
+    );
 
-    testWidgets('มีแต่บริการยกเลิกแล้ว summary card ต้องไม่แสดง', (
+    appTestWidgets('มีแต่บริการยกเลิกแล้ว summary card ต้องไม่แสดง', (
       tester,
     ) async {
       await pumpToSub(tester);
@@ -172,7 +180,7 @@ void main() {
       expect(find.text('บริการยกเลิก'), findsOneWidget);
     });
 
-    testWidgets('กลับมา foreground ข้ามเดือนแล้ว summary ใช้วันนี้ใหม่', (
+    appTestWidgets('กลับมา foreground ข้ามเดือนแล้ว summary ใช้วันนี้ใหม่', (
       tester,
     ) async {
       var now = DateTime(2026, 9, 30);

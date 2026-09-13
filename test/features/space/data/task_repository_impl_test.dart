@@ -1,4 +1,5 @@
 import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/features/space/data/repositories/project_repository_impl.dart';
 import 'package:chronoshifts/features/space/data/repositories/task_repository_impl.dart';
 import 'package:drift/native.dart';
@@ -6,16 +7,19 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late AppDatabase db;
+  late ActiveOwner owner;
   late TaskRepositoryImpl tasks;
   late ProjectRepositoryImpl projects;
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
-    tasks = TaskRepositoryImpl(db);
-    projects = ProjectRepositoryImpl(db);
+    owner = ActiveOwner();
+    tasks = TaskRepositoryImpl(db, activeOwner: owner);
+    projects = ProjectRepositoryImpl(db, activeOwner: owner);
   });
 
   tearDown(() async {
+    await owner.close();
     await db.close();
   });
 

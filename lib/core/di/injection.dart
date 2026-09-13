@@ -1,4 +1,5 @@
 import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/router/app_router.dart';
 import 'package:chronoshifts/features/settings/data/settings_repository_impl.dart';
 import 'package:chronoshifts/features/settings/domain/repositories/settings_repository.dart';
@@ -39,22 +40,34 @@ final GetIt getIt = GetIt.instance;
 /// [database] มีไว้ให้เทสต์ใส่ฐานข้อมูลในหน่วยความจำแทนไฟล์จริง
 void configureDependencies({AppDatabase? database}) {
   getIt
-    ..registerLazySingleton<GoRouter>(createAppRouter)
+    ..registerLazySingleton<GoRouter>(
+      createAppRouter,
+      dispose: (router) => router.dispose(),
+    )
     ..registerLazySingleton<SettingsRepository>(
       SettingsRepositoryImpl.new,
     )
     ..registerLazySingleton<ThemeCubit>(
       () => ThemeCubit(getIt<SettingsRepository>()),
+      dispose: (cubit) => cubit.close(),
     )
     ..registerLazySingleton<SubVisibilityCubit>(
       () => SubVisibilityCubit(getIt<SettingsRepository>()),
+      dispose: (cubit) => cubit.close(),
     )
     ..registerLazySingleton<AppDatabase>(
       () => database ?? AppDatabase(),
       dispose: (db) => db.close(),
     )
+    ..registerLazySingleton<ActiveOwner>(
+      ActiveOwner.new,
+      dispose: (owner) => owner.close(),
+    )
     ..registerLazySingleton<ProjectRepository>(
-      () => ProjectRepositoryImpl(getIt<AppDatabase>()),
+      () => ProjectRepositoryImpl(
+        getIt<AppDatabase>(),
+        activeOwner: getIt<ActiveOwner>(),
+      ),
     )
     ..registerLazySingleton<WatchProjects>(
       () => WatchProjects(getIt<ProjectRepository>()),
@@ -77,9 +90,13 @@ void configureDependencies({AppDatabase? database}) {
         updateProject: getIt<UpdateProject>(),
         deleteProject: getIt<DeleteProject>(),
       ),
+      dispose: (cubit) => cubit.close(),
     )
     ..registerLazySingleton<TaskRepository>(
-      () => TaskRepositoryImpl(getIt<AppDatabase>()),
+      () => TaskRepositoryImpl(
+        getIt<AppDatabase>(),
+        activeOwner: getIt<ActiveOwner>(),
+      ),
     )
     ..registerLazySingleton<WatchTasks>(
       () => WatchTasks(getIt<TaskRepository>()),
@@ -104,9 +121,13 @@ void configureDependencies({AppDatabase? database}) {
         deleteTask: getIt<DeleteTask>(),
         toggleTaskDone: getIt<ToggleTaskDone>(),
       ),
+      dispose: (cubit) => cubit.close(),
     )
     ..registerLazySingleton<EventRepository>(
-      () => EventRepositoryImpl(getIt<AppDatabase>()),
+      () => EventRepositoryImpl(
+        getIt<AppDatabase>(),
+        activeOwner: getIt<ActiveOwner>(),
+      ),
     )
     ..registerLazySingleton<WatchEventsByDate>(
       () => WatchEventsByDate(getIt<EventRepository>()),
@@ -134,11 +155,21 @@ void configureDependencies({AppDatabase? database}) {
         deleteEvent: getIt<DeleteEvent>(),
         findEventConflict: getIt<FindEventConflict>(),
       ),
+      dispose: (cubit) => cubit.close(),
     )
-    ..registerLazySingleton<ProjectFilterCubit>(ProjectFilterCubit.new)
-    ..registerLazySingleton<TimeViewCubit>(TimeViewCubit.new)
+    ..registerLazySingleton<ProjectFilterCubit>(
+      ProjectFilterCubit.new,
+      dispose: (cubit) => cubit.close(),
+    )
+    ..registerLazySingleton<TimeViewCubit>(
+      TimeViewCubit.new,
+      dispose: (cubit) => cubit.close(),
+    )
     ..registerLazySingleton<SubscriptionRepository>(
-      () => SubscriptionRepositoryImpl(getIt<AppDatabase>()),
+      () => SubscriptionRepositoryImpl(
+        getIt<AppDatabase>(),
+        activeOwner: getIt<ActiveOwner>(),
+      ),
     )
     ..registerLazySingleton<WatchSubscriptions>(
       () => WatchSubscriptions(getIt<SubscriptionRepository>()),
@@ -165,5 +196,15 @@ void configureDependencies({AppDatabase? database}) {
         deleteSubscription: getIt<DeleteSubscription>(),
         toggleSubscriptionAutoRenew: getIt<ToggleSubscriptionAutoRenew>(),
       ),
+      dispose: (cubit) => cubit.close(),
     );
+
+  // เทสต์ส่ง AppDatabase ที่สร้างไว้แล้วเข้ามา แต่ registration ด้านบนเป็น
+  // lazy singleton ถ้าเทสต์นั้นไม่เคยอ่านฐานข้อมูล GetIt จะยังไม่ถือว่า
+  // singleton ถูกสร้าง และ reset() จะไม่เรียก disposer ให้ instance ที่ถูก
+  // สร้างไว้ก่อนเรียก configureDependencies(). Resolve หนึ่งครั้งเพื่อโอน
+  // lifecycle ของ injected database ให้ GetIt ดูแลและปิดด้วย db.close().
+  if (database != null) {
+    getIt<AppDatabase>();
+  }
 }

@@ -9,12 +9,14 @@ import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
-import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
+import 'helpers/app_widget_fixture.dart';
 
 /// เปิดแอปแล้วรอจน splash พาเข้า Space
 Future<void> pumpToSpace(WidgetTester tester) async {
@@ -44,8 +46,9 @@ void main() {
     configureDependencies(database: AppDatabase(NativeDatabase.memory()));
   });
 
+
   group('การเปิดแอป', () {
-    testWidgets('เริ่มที่ splash แล้วเข้า Space เองเมื่อครบเวลา', (
+    appTestWidgets('เริ่มที่ splash แล้วเข้า Space เองเมื่อครบเวลา', (
       tester,
     ) async {
       await tester.pumpWidget(const ChronoShiftApp());
@@ -61,7 +64,7 @@ void main() {
       expect(find.text(Lens.space.title), findsOneWidget);
     });
 
-    testWidgets('ปิดอนิเมชันไว้ ก็ยังเข้า Space ได้', (tester) async {
+    appTestWidgets('ปิดอนิเมชันไว้ ก็ยังเข้า Space ได้', (tester) async {
       tester.view.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
       addTearDown(
@@ -79,7 +82,7 @@ void main() {
   });
 
   group('การสลับ Lens', () {
-    testWidgets('แตะแถบล่างแล้วหัวข้อกับคำบรรยายเปลี่ยนตาม', (tester) async {
+    appTestWidgets('แตะแถบล่างแล้วหัวข้อกับคำบรรยายเปลี่ยนตาม', (tester) async {
       await pumpToSpace(tester);
 
       expect(find.text(Lens.space.subtitle), findsOneWidget);
@@ -88,8 +91,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(Lens.time.title), findsOneWidget);
-      // Time เปิดมาที่นัดหมายรายวันเป็นค่าเริ่มต้น คำบรรยายจึงตาม view นี้
-      expect(find.text(TimeView.agenda.subtitle), findsNWidgets(2));
+      // Time เปิดมาที่มุมมองนัดหมายเป็นค่าเริ่มต้น — เจาะที่ toggle โดยตรง
+      // เพื่อไม่ผูก regression test กับข้อความ subtitle ของ header
+      expect(
+        find.descendant(
+          of: find.byType(TimeViewToggle),
+          matching: find.text('นัดหมาย'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text(Lens.space.title), findsNothing);
 
       await tester.tap(find.text(Lens.sub.label));
@@ -98,7 +108,7 @@ void main() {
       expect(find.text(Lens.sub.title), findsOneWidget);
     });
 
-    testWidgets('Lens ที่ไม่ได้เปิดอยู่ยังอยู่ในต้นไม้ (จำ state ไว้)', (
+    appTestWidgets('Lens ที่ไม่ได้เปิดอยู่ยังอยู่ในต้นไม้ (จำ state ไว้)', (
       tester,
     ) async {
       await pumpToSpace(tester);
@@ -117,7 +127,7 @@ void main() {
       expect(find.byType(SubPage, skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('ปุ่ม + เปลี่ยนสีตาม Lens', (tester) async {
+    appTestWidgets('ปุ่ม + เปลี่ยนสีตาม Lens', (tester) async {
       await pumpToSpace(tester);
       // ในหน้า Space มีปุ่มบวกสองอัน (แถบล่างกับ "+ โปรเจกต์") จึงต้องเจาะจง
       final add = find.descendant(
@@ -136,46 +146,49 @@ void main() {
       expect(decorationColorOf(tester, add), subAccent.hex);
     });
 
-    testWidgets('ปุ่ม + เปิดฟอร์มของ Lens ที่อยู่ ไม่ใช่ฟอร์มเดียวใช้ทุกที่', (
-      tester,
-    ) async {
-      await pumpToSpace(tester);
+    appTestWidgets(
+      'ปุ่ม + เปิดฟอร์มของ Lens ที่อยู่ ไม่ใช่ฟอร์มเดียวใช้ทุกที่',
+      (
+        tester,
+      ) async {
+        await pumpToSpace(tester);
 
-      final add = find.descendant(
-        of: find.byType(LensNavBar),
-        matching: find.byIcon(Icons.add_rounded),
-      );
+        final add = find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.byIcon(Icons.add_rounded),
+        );
 
-      await tester.tap(add);
-      await tester.pumpAndSettle();
-      expect(find.text('งานใหม่'), findsOneWidget, reason: 'ticket 04');
-      Navigator.of(tester.element(find.text('งานใหม่'))).pop();
-      await tester.pumpAndSettle();
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(find.text('งานใหม่'), findsOneWidget, reason: 'ticket 04');
+        Navigator.of(tester.element(find.text('งานใหม่'))).pop();
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text(Lens.time.label));
-      await tester.pumpAndSettle();
-      await tester.tap(add);
-      await tester.pumpAndSettle();
-      expect(find.text('นัดหมายใหม่'), findsOneWidget, reason: 'ticket 08');
-      Navigator.of(tester.element(find.text('นัดหมายใหม่'))).pop();
-      await tester.pumpAndSettle();
+        await tester.tap(find.text(Lens.time.label));
+        await tester.pumpAndSettle();
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(find.text('นัดหมายใหม่'), findsOneWidget, reason: 'ticket 08');
+        Navigator.of(tester.element(find.text('นัดหมายใหม่'))).pop();
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text(Lens.sub.label));
-      await tester.pumpAndSettle();
-      await tester.tap(add);
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Subscription ใหม่'),
-        findsOneWidget,
-        reason: 'ticket 10',
-      );
-      Navigator.of(tester.element(find.text('Subscription ใหม่'))).pop();
-      await tester.pumpAndSettle();
-    });
+        await tester.tap(find.text(Lens.sub.label));
+        await tester.pumpAndSettle();
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Subscription ใหม่'),
+          findsOneWidget,
+          reason: 'ticket 10',
+        );
+        Navigator.of(tester.element(find.text('Subscription ใหม่'))).pop();
+        await tester.pumpAndSettle();
+      },
+    );
   });
 
   group('system inset', () {
-    testWidgets('แถบล่างเผื่อทั้ง navigation bar และ gesture inset', (
+    appTestWidgets('แถบล่างเผื่อทั้ง navigation bar และ gesture inset', (
       tester,
     ) async {
       Future<double> pumpNav({
@@ -219,32 +232,35 @@ void main() {
   });
 
   group('ตั้งค่า', () {
-    testWidgets('ปุ่ม user มุมซ้ายบนเปิด settings sheet และมี breathing room', (
-      tester,
-    ) async {
-      await pumpToSpace(tester);
+    appTestWidgets(
+      'ปุ่ม user มุมซ้ายบนเปิด settings sheet และมี breathing room',
+      (
+        tester,
+      ) async {
+        await pumpToSpace(tester);
 
-      expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+        expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.settings_outlined), findsNothing);
 
-      final settingsTarget = find.byIcon(Icons.person_outline_rounded);
-      expect(tester.getTopLeft(settingsTarget).dy, greaterThanOrEqualTo(12));
+        final settingsTarget = find.byIcon(Icons.person_outline_rounded);
+        expect(tester.getTopLeft(settingsTarget).dy, greaterThanOrEqualTo(12));
 
-      await tester.tap(settingsTarget);
-      await tester.pumpAndSettle();
+        await tester.tap(settingsTarget);
+        await tester.pumpAndSettle();
 
-      expect(find.text('ตั้งค่า'), findsOneWidget);
-      expect(find.text('ตามระบบ'), findsOneWidget);
-      expect(find.text('สว่าง'), findsOneWidget);
-      expect(find.text('มืด'), findsOneWidget);
-      expect(find.text('ซ่อนแท็บ Subscription'), findsOneWidget);
-      expect(find.text('เวอร์ชันแอป'), findsOneWidget);
-      expect(find.text('1.0.0'), findsOneWidget);
-      expect(find.text('ออกจากระบบ'), findsNothing);
-      expect(find.textContaining('@'), findsNothing);
-    });
+        expect(find.text('ตั้งค่า'), findsOneWidget);
+        expect(find.text('ตามระบบ'), findsOneWidget);
+        expect(find.text('สว่าง'), findsOneWidget);
+        expect(find.text('มืด'), findsOneWidget);
+        expect(find.text('ซ่อนแท็บ Subscription'), findsOneWidget);
+        expect(find.text('เวอร์ชันแอป'), findsOneWidget);
+        expect(find.text('1.0.0'), findsOneWidget);
+        expect(find.text('ออกจากระบบ'), findsNothing);
+        expect(find.textContaining('@'), findsNothing);
+      },
+    );
 
-    testWidgets(
+    appTestWidgets(
       'อยู่ที่ Sub แล้วซ่อนแท็บ ต้องกลับ Space และแถบล่างเหลือสอง Lens',
       (
         tester,
@@ -271,7 +287,7 @@ void main() {
       },
     );
 
-    testWidgets('เลือกธีมมืดแล้วทั้งแอปเปลี่ยนทันที', (tester) async {
+    appTestWidgets('เลือกธีมมืดแล้วทั้งแอปเปลี่ยนทันที', (tester) async {
       await pumpToSpace(tester);
 
       await tester.tap(find.byIcon(Icons.person_outline_rounded));
@@ -286,7 +302,7 @@ void main() {
   });
 
   group('ธีม', () {
-    testWidgets('ธีมสว่างใช้ token ชุดสว่าง', (tester) async {
+    appTestWidgets('ธีมสว่างใช้ token ชุดสว่าง', (tester) async {
       await pumpToSpace(tester);
 
       final t = tokensOf(tester, find.byType(SpacePage));
@@ -294,7 +310,7 @@ void main() {
       expect(t.bg, const Color(0xFFF5F4F0));
     });
 
-    testWidgets('ระบบตั้งเป็นมืด แอปใช้ token ชุดมืด', (tester) async {
+    appTestWidgets('ระบบตั้งเป็นมืด แอปใช้ token ชุดมืด', (tester) async {
       tester.view.platformDispatcher.platformBrightnessTestValue =
           Brightness.dark;
       addTearDown(
@@ -334,7 +350,7 @@ void main() {
   });
 
   group('แถบล่าง', () {
-    testWidgets('ปิดอนิเมชันไว้ ตัวชี้ไม่ต้องเลื่อน', (tester) async {
+    appTestWidgets('ปิดอนิเมชันไว้ ตัวชี้ไม่ต้องเลื่อน', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildLightTheme(),
@@ -358,7 +374,7 @@ void main() {
       expect(indicator.duration, Duration.zero);
     });
 
-    testWidgets('ซ่อน Lens ได้ ตัวชี้ยังอยู่ถูกช่อง', (tester) async {
+    appTestWidgets('ซ่อน Lens ได้ ตัวชี้ยังอยู่ถูกช่อง', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildLightTheme(),
