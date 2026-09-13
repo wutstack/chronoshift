@@ -50,3 +50,6 @@ app.*.map.json
 *.drift.dart
 
 **/graphify-out
+
+# FVM Version Cache
+.fvm/
