@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "108483561059",
+    "project_id": "superapp-f4e8a",
+    "storage_bucket": "superapp-f4e8a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:108483561059:android:c65d078402ea79d7fbda56",
+        "android_client_info": {
+          "package_name": "com.chronoshift.chronoshifts"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCqBkVn7e1vv6PhBXOSOWFsCYuskcHZBOY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
