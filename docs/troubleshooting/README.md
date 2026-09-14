@@ -5,6 +5,7 @@
 | อาการ / คำค้น | เคส | สถานะ |
 | --- | --- | --- |
 | widget test ค้างหลัง assertion ผ่าน, `DayCubit.close`, `getIt.reset`, `ActiveOwner.bind`, Drift, fake async, `sqlite3.dll`, `PathAccessException` | [Widget test ค้างตอน teardown](flutter-widget-test-teardown-hang.md) | แก้และตรวจผ่าน 2026-09-14 |
+| เลือก Google account แล้ว login ล้มเหลว, Supabase session, `authorizationForScopes`, missing access token, `serverClientId` | [Google → Supabase token exchange](google-sign-in-token-exchange.md) | ผู้ใช้ยืนยัน Android login ผ่าน 2026-09-15 |
 
 ## วิธีใช้และบันทึกเคสใหม่
 
