@@ -37,9 +37,13 @@ jobs:
       - name: Generate code
         run: dart run build_runner build --delete-conflicting-outputs
 
-      # 4. Build release APK ผ่าน Flutter CLI
+      # Auth config มาจาก GitHub Variables/Secrets เท่านั้น ไม่ hardcode ลง source
       - name: Build APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }} \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }} \
+            --dart-define=GOOGLE_WEB_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
 
       # 5. อัปโหลดขึ้น Firebase App Distribution (ใช้ Service Account แทน Token แบบเก่า)
       - name: Upload to Firebase App Distribution
@@ -49,4 +53,4 @@ jobs:
           serviceCredentialsFileContent: ${{ secrets.CREDENTIAL_FILE_CONTENT }}
           file: build/app/outputs/flutter-apk/app-release.apk
           groups: testers # ต้องตรงกับชื่อกลุ่มที่คุณสร้างใน Firebase (ขั้นตอนที่ 3)
-          releaseNotes: "มีอัปเดตเวอร์ชันใหม่จาก GitHub Actions" # ใส่ข้อความที่ต้องการแจ้งเตือนผู้ทดสอบ
+          releaseNotes: "มีอัปเดตเวอร์ชันใหม่จาก GitHub Actions"

@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
@@ -22,6 +23,7 @@ class ChronoShiftApp extends StatelessWidget {
     // ต้องอ่าน cubit ตัวเดียวกัน
     return MultiBlocProvider(
       providers: [
+        BlocProvider.value(value: getIt<AuthCubit>()),
         BlocProvider.value(value: getIt<ThemeCubit>()),
         BlocProvider.value(value: getIt<SubVisibilityCubit>()),
         BlocProvider.value(value: getIt<ProjectsCubit>()..start()),

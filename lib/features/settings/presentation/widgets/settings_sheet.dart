@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/features/auth/presentation/widgets/auth_settings_section.dart';
 import 'package:chronoshifts/features/settings/domain/theme_preference.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
@@ -30,6 +31,9 @@ class SettingsSheet extends StatelessWidget {
       accent: spaceAccent,
       bottomBar: const _DoneBar(),
       children: [
+        const AuthSettingsSection(),
+        Divider(height: 1, color: t.lineSoft),
+        const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
           child: Text(

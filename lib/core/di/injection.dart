@@ -1,6 +1,10 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/router/app_router.dart';
+import 'package:chronoshifts/features/auth/data/auth_config.dart';
+import 'package:chronoshifts/features/auth/data/supabase_auth_repository.dart';
+import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
+import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/settings/data/settings_repository_impl.dart';
 import 'package:chronoshifts/features/settings/domain/repositories/settings_repository.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
@@ -38,7 +42,10 @@ final GetIt getIt = GetIt.instance;
 ///   ตอนผู้ใช้แตะชื่อโปรเจกต์บนไทม์ไลน์ ถ้าเป็น factory จะคนละตัวกัน
 ///
 /// [database] มีไว้ให้เทสต์ใส่ฐานข้อมูลในหน่วยความจำแทนไฟล์จริง
-void configureDependencies({AppDatabase? database}) {
+void configureDependencies({
+  AppDatabase? database,
+  AuthRepository? authRepository,
+}) {
   getIt
     ..registerLazySingleton<GoRouter>(
       createAppRouter,
@@ -62,6 +69,17 @@ void configureDependencies({AppDatabase? database}) {
     ..registerLazySingleton<ActiveOwner>(
       ActiveOwner.new,
       dispose: (owner) => owner.close(),
+    )
+    ..registerLazySingleton<AuthRepository>(
+      () =>
+          authRepository ??
+          (AuthConfig.isSupabaseConfigured
+              ? SupabaseAuthRepository()
+              : const GuestOnlyAuthRepository()),
+    )
+    ..registerLazySingleton<AuthCubit>(
+      () => AuthCubit(getIt<AuthRepository>(), getIt<ActiveOwner>()),
+      dispose: (cubit) => cubit.close(),
     )
     ..registerLazySingleton<ProjectRepository>(
       () => ProjectRepositoryImpl(
