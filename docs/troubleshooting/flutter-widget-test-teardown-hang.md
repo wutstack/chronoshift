@@ -1,0 +1,83 @@
+# Flutter widget test ค้างตอน teardown
+
+วันที่ตรวจ: 2026-09-14 · สถานะ: แก้และตรวจผ่านใน working tree ของรอบนั้น
+
+## อาการและวิธีทำซ้ำ
+
+Flutter 3.44.0 บน Windows, Drift 2.34.0, Bloc 9.2.1 หลังเพิ่ม local ownership ใน Auth Ticket 01
+
+```powershell
+fvm flutter test test/features/time/presentation/time_widgets_test.dart `
+  --plain-name "ตัวสลับมุมมอง กดวันนี้ซ้ำพากลับมาวันปัจจุบัน"
+```
+
+Flow: เข้า Lens Time → เปิดวันนี้ → เลื่อนไปวันถัดไป → กดวันนี้ซ้ำ → assert `DayCubit.state.date` กลับเป็นวันนี้ ตัว test ทำงานและ assertion ผ่าน แต่ process ไม่จบ
+
+ถ้า shell ไม่มี `fvm` ให้ใช้ Flutter SDK รุ่นที่โปรเจกต์กำหนดโดยตรง รอบนี้ตรวจรุ่นจาก `.dart_tool/package_config.json` แล้วใช้ SDK ที่ติดตั้งอยู่ ไม่ต้องเปลี่ยน dependency เพื่อรัน test
+
+## หลักฐานและสาเหตุที่ยืนยัน
+
+รายงานเริ่มต้นระบุว่าค้างใน `DayCubit.close()` และสงสัยการ cancel Drift stream ผ่าน `ActiveOwner.bind()` แต่ diagnostic เพิ่มเติมแยกได้ว่า:
+
+- `await subscription.cancel()` ใน DayCubit จบแล้ว แต่รอบแรกค้างต่อใน `super.close()` ของ Bloc
+- เมื่อ cleanup ยังสามารถ pump microtask ได้ `super.close()` และ `ActiveOwner.close()` จบ แต่ยังค้างที่การปิดฐานข้อมูล
+- Drift `StreamQueryStore.markAsClosed` ใช้ `Timer.run` เก็บ query cache ชั่วคราว และ `StreamQueryStore.close` รอ timer เหล่านี้
+- `tester.pump()` ที่ไม่ได้ส่ง duration ระบาย microtask แต่ไม่เลื่อน fake timer การใช้ `tester.pump(Duration.zero)` ระหว่าง cleanup ทำให้ test เดิมจบและ process ออกได้
+
+สาเหตุของอาการที่ทดสอบรอบนี้คือการรอ cleanup ใน `tearDown` หลังโซนเวลาปลอมของ widget test หยุดทำงาน ทั้ง Bloc completion และ Drift timer ยังต้องได้รับการระบาย การเห็น log หยุดที่ `DayCubit.close()` เพียงอย่างเดียวจึงยังระบุไม่ได้ว่าค้างที่ repository cancellation
+
+## วิธีแก้ที่ใช้
+
+ใช้ [appTestWidgets](../../test/helpers/app_widget_fixture.dart) สำหรับ widget tests ที่ใช้ GetIt ของแอป โดย wrapper ลงทะเบียน `addTearDown` ภายใน callback ของ `testWidgets` เพื่อให้ cleanup เกิดก่อน binding ถูกปิด:
+
+1. Unmount widget ด้วย `SizedBox.shrink()` เพื่อตัด listener ของ UI
+2. เริ่มและเก็บ Future ของ `getIt.reset()`
+3. ระหว่างรอ ให้ `tester.pump(Duration.zero)` ระบาย microtask และ fake timer พร้อม `tester.runAsync` เปิดโอกาสให้ async งานจริงเดินต่อ
+4. รอ reset จบจริง และมีขอบเขตเวลาจริง 10 วินาทีเพื่อให้ cleanup ที่เสีย fail แทนการค้างไม่มีกำหนด
+
+แก้ lifecycle ของ [ActiveOwner](../../lib/core/ownership/active_owner.dart) ประกอบด้วย:
+
+- `onCancel` รอ source cleanup ได้ แต่ไม่รอ `controller.close()` ของตัวเอง เพื่อเลี่ยงวงจรรอ
+- การสลับ owner เปิด stream ใหม่ทันที ใช้ generation/disposed guard กัน event ของ owner เก่า
+- เก็บ Future การ cancel ไว้รอใน cleanup แทนการปล่อย resource cleanup ทิ้งไป
+- ลงทะเบียน disposer เมื่อมี listener จริง เพื่อให้ binding ที่ยังไม่มี listener ไม่ขวาง owner shutdown
+
+## แนวทางที่ลองแล้วและข้อจำกัดของหลักฐาน
+
+- ปล่อย inner cancellation ด้วย `unawaited` อย่างเดียวไม่แก้การค้างใน Bloc/Drift teardown และไม่รับประกันว่า resource cleanup จบ
+- Serialize การเปลี่ยนวันที่โดยรอ cancellation ก่อนเปิด stream ใหม่เคยทำให้ DayCubit test เรื่อง event เก่ามาช้าค้าง จึงใช้การสลับทันทีพร้อม generation guard
+- สร้าง DayCubit ล่วงหน้าใน `setUp` ไม่ทำให้ test เดิมจบ
+- Pump ใน `tearDown` ชั้นนอกเจอ assertion `inTest` เป็น false ต้องลงทะเบียน cleanup ภายใน widget-test callback
+- Pump เฉพาะ microtask ยังเหลือ Drift timer ค้าง ต้องส่ง `Duration.zero` อย่างชัดเจน
+- การ bypass `ActiveOwner.bind()` เป็นข้อเสนอสำหรับแยกสาเหตุจากรายงานเริ่มต้น ไม่ได้ใช้เป็นหลักฐานยืนยันหรือเป็นวิธีแก้สุดท้ายของรอบนี้
+
+## Windows: sqlite3.dll ถูกล็อก
+
+อาจเจอ `PathAccessException: Deletion failed, build/native_assets/windows/sqlite3.dll (Access is denied, errno = 5)` เมื่อ `flutter_tester.exe` ยังโหลด DLL อยู่ ให้ตรวจ process และ command line ว่าเป็น test ที่ค้างของโปรเจกต์นี้ แล้วหยุดเฉพาะ process นั้นก่อนรันใหม่
+
+DLL lock อาจเป็นผลตามมาจาก test ไม่จบ อย่าใช้การลบ build ซ้ำเป็นหลักฐานว่าแก้ lifecycle แล้ว อาการ lock ที่ยังอยู่หลัง test จบต้องตรวจแยกตาม process ที่ถือไฟล์จริง
+
+## ไฟล์สำหรับตรวจต่อ
+
+- [Fixture cleanup](../../test/helpers/app_widget_fixture.dart)
+- [ActiveOwner.bind / close](../../lib/core/ownership/active_owner.dart)
+- [DayCubit](../../lib/features/time/presentation/cubit/day_cubit.dart)
+- [EventRepositoryImpl](../../lib/features/time/data/repositories/event_repository_impl.dart)
+- [GetIt registrations และ disposers](../../lib/core/di/injection.dart)
+- [Time widget tests](../../test/features/time/presentation/time_widgets_test.dart)
+- [DayCubit tests](../../test/features/time/presentation/day_cubit_test.dart)
+- [Ownership regression tests](../../test/core/ownership/local_ownership_test.dart)
+
+## การตรวจยืนยัน
+
+รัน test เดิมด้านบนก่อน แล้วตรวจทั้งชุดด้วย SDK รุ่นของโปรเจกต์:
+
+```powershell
+fvm flutter test --coverage
+fvm dart run tool/check_coverage.dart
+fvm flutter analyze
+```
+
+ผลรอบที่แก้: **458 tests ผ่าน**, **coverage 97.5%** ผ่านเกณฑ์ 80%, **analyze ไม่มี issue** และ process ของ test จบ ผลนี้เป็นผลของ working tree ณ รอบนั้น ไม่ใช่การรับรองโค้ดในอนาคต และไม่มี commit hash อ้างอิงจากรอบแก้
+
+Regression ครอบคลุมการ cancel stream, cleanup ที่ยังไม่เสร็จ, binding ที่ยังไม่มี listener, การสลับ owner ก่อน cleanup เก่าจบ และการกัน event ของ owner เก่าที่อยู่ในคิว
