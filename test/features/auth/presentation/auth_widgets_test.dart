@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
+import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/account_sheet.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/auth_settings_section.dart';
@@ -16,7 +17,7 @@ class _FakeAuthRepository implements AuthRepository {
   AuthSignInOutcome signInOutcome = AuthSignInOutcome.success;
   Exception? signOutError;
   int signOutCalls = 0;
-  final _changes = StreamController<AppAuthUser?>.broadcast();
+  final _changes = StreamController<AppAuthUser?>.broadcast(sync: true);
 
   @override
   AppAuthUser? get currentUser => user;
@@ -41,6 +42,21 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   Future<void> close() => _changes.close();
+}
+
+class _FakeGuestDataClaims implements GuestDataClaimRepository {
+  GuestDataSummary summary = const GuestDataSummary(
+    projects: 0,
+    tasks: 0,
+    events: 0,
+    subscriptions: 0,
+  );
+
+  @override
+  Future<GuestDataSummary> inspectGuestData() async => summary;
+
+  @override
+  Future<void> claimAll(String userId) async {}
 }
 
 const _signedInUser = AppAuthUser(
@@ -72,11 +88,13 @@ void main() {
   late ActiveOwner owner;
   late _FakeAuthRepository repository;
   late AuthCubit cubit;
+  late _FakeGuestDataClaims claims;
 
   setUp(() async {
     owner = ActiveOwner();
     repository = _FakeAuthRepository();
-    cubit = AuthCubit(repository, owner);
+    claims = _FakeGuestDataClaims();
+    cubit = AuthCubit(repository, owner, claims);
     await cubit.initialize();
   });
 
@@ -108,6 +126,73 @@ void main() {
     expect(owner.isGuest, isTrue);
     expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
   });
+
+  testWidgets('claim prompt names the target User and keeps Guest active', (
+    tester,
+  ) async {
+    claims.summary = const GuestDataSummary(
+      projects: 1,
+      tasks: 1,
+      events: 0,
+      subscriptions: 0,
+    );
+    await cubit.signInWithGoogle();
+    await tester.runAsync(() async {
+      repository.emitUser(_signedInUser);
+      await Future<void>.delayed(Duration.zero);
+    });
+    expect(cubit.state.status, AuthActionStatus.claimPending);
+    expect(cubit.state.hasPendingGuestData, isTrue);
+    await tester.pumpWidget(_host(cubit, const AccountSheet()));
+
+    expect(find.text('เชื่อมข้อมูล Guest กับบัญชีนี้ไหม?'), findsOneWidget);
+    expect(find.textContaining('ผู้ใช้ทดสอบ'), findsWidgets);
+    expect(find.textContaining('user@example.com'), findsWidgets);
+    expect(find.text('เชื่อมข้อมูล Guest'), findsOneWidget);
+    expect(find.text('ใช้บัญชีโดยไม่เชื่อมข้อมูล'), findsOneWidget);
+    expect(owner.isGuest, isTrue);
+
+    await tester.tap(find.text('ใช้บัญชีโดยไม่เชื่อมข้อมูล'));
+    await tester.pump();
+    expect(owner.userId, 'user-a');
+    expect(find.text('เชื่อมข้อมูล Guest กับบัญชีนี้ไหม?'), findsNothing);
+  });
+
+  testWidgets(
+    'pending claim can be reopened from Settings after sheet closes',
+    (
+      tester,
+    ) async {
+      claims.summary = const GuestDataSummary(
+        projects: 1,
+        tasks: 0,
+        events: 0,
+        subscriptions: 0,
+      );
+      await cubit.signInWithGoogle();
+      await tester.runAsync(() async {
+        repository.emitUser(_signedInUser);
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+
+      expect(find.text('เชื่อมข้อมูล Guest'), findsOneWidget);
+      expect(owner.isGuest, isTrue);
+
+      await tester.tap(find.text('เชื่อมข้อมูล Guest'));
+      await tester.pumpAndSettle();
+      expect(find.text('เชื่อมข้อมูล Guest กับบัญชีนี้ไหม?'), findsOneWidget);
+
+      await tester.tap(find.text('กลับ'));
+      await tester.pumpAndSettle();
+      expect(find.text('เชื่อมข้อมูล Guest'), findsOneWidget);
+      expect(owner.isGuest, isTrue);
+
+      await tester.tap(find.text('เชื่อมข้อมูล Guest'));
+      await tester.pumpAndSettle();
+      expect(find.text('เชื่อมข้อมูล Guest กับบัญชีนี้ไหม?'), findsOneWidget);
+    },
+  );
 
   testWidgets('signed-in Account UI renders read-only profile fallback', (
     tester,

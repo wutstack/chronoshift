@@ -27,6 +27,16 @@ class AuthSettingsSection extends StatelessWidget {
           );
         }
 
+        if (state.needsGuestDecision) {
+          return _ActionRow(
+            icon: Icons.link_rounded,
+            label: 'เชื่อมข้อมูล Guest',
+            subtitle: 'ตัดสินใจก่อนว่าจะเชื่อมข้อมูล Guest กับบัญชีนี้หรือไม่',
+            onTap: () => unawaited(openAccountSheet(context)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+          );
+        }
+
         final isSigningOut = state.status == AuthActionStatus.signingOut;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

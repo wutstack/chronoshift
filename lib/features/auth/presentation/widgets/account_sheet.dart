@@ -66,16 +66,104 @@ class AccountSheet extends StatelessWidget {
                 avatarUrl: user.avatarUrl,
               ),
               const SizedBox(height: 18),
-              Text(
-                'ข้อมูลบัญชีเป็นแบบอ่านอย่างเดียวในเวอร์ชันนี้',
-                style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                  color: context.tokens.ink2,
+              if (state.needsGuestDecision)
+                _GuestClaimDecision(state: state)
+              else
+                Text(
+                  'ข้อมูลบัญชีเป็นแบบอ่านอย่างเดียวในเวอร์ชันนี้',
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                    color: context.tokens.ink2,
+                  ),
                 ),
-              ),
             ],
           ],
         );
       },
+    );
+  }
+}
+
+class _GuestClaimDecision extends StatelessWidget {
+  const _GuestClaimDecision({required this.state});
+
+  final AuthState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = state.user!;
+    final summary = state.guestData;
+    final isChecking = state.status == AuthActionStatus.checkingGuestData;
+    final isClaiming = state.status == AuthActionStatus.claiming;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.tokens.surfaceOf(spaceAccent),
+        borderRadius: BorderRadius.circular(radiusButton),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'เชื่อมข้อมูล Guest กับบัญชีนี้ไหม?',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          if (isChecking)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (summary != null)
+            Text(
+              'พบข้อมูล Guest ${summary.total} รายการบนเครื่อง '
+              'หากเชื่อม ข้อมูลทั้งหมดจะเป็นของ ${user.displayLabel} '
+              '(${user.email}).',
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                color: context.tokens.ink2,
+              ),
+            )
+          else
+            Text(
+              'ยังตรวจสอบข้อมูล Guest ไม่สำเร็จ ข้อมูล Guest '
+              'ยังเป็นชุดที่ใช้งานอยู่จนกว่าคุณจะลองใหม่หรือข้ามการเชื่อม',
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                color: context.tokens.ink2,
+              ),
+            ),
+          const SizedBox(height: 12),
+          if (summary != null)
+            FilledButton(
+              onPressed: isClaiming
+                  ? null
+                  : () => unawaited(
+                      context.read<AuthCubit>().claimGuestData(),
+                    ),
+              child: Text(
+                isClaiming ? 'กำลังเชื่อมข้อมูล…' : 'เชื่อมข้อมูล Guest',
+              ),
+            )
+          else if (!isChecking)
+            FilledButton(
+              onPressed: () => unawaited(
+                context.read<AuthCubit>().retryGuestDataInspection(),
+              ),
+              child: const Text('ลองตรวจสอบอีกครั้ง'),
+            ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: isClaiming || isChecking
+                ? null
+                : context.read<AuthCubit>().declineGuestData,
+            child: const Text('ใช้บัญชีโดยไม่เชื่อมข้อมูล'),
+          ),
+          if (state.message != null) ...[
+            const SizedBox(height: 10),
+            _Feedback(message: state.message!),
+          ],
+        ],
+      ),
     );
   }
 }
