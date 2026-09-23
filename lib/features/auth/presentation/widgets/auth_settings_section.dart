@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/features/auth/domain/auth_session.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/account_sheet.dart';
 import 'package:flutter/material.dart';
@@ -18,10 +19,14 @@ class AuthSettingsSection extends StatelessWidget {
       builder: (context, state) {
         final user = state.user;
         if (user == null) {
+          final needsSignInAgain =
+              state.sessionStatus == AppAuthSessionStatus.revoked;
           return _ActionRow(
             icon: Icons.account_circle_outlined,
             label: 'บัญชี',
-            subtitle: 'Guest · เข้าสู่ระบบด้วย Google ได้ตามต้องการ',
+            subtitle: needsSignInAgain
+                ? 'ต้องเข้าสู่ระบบอีกครั้งเพื่อเข้าถึงข้อมูลของบัญชีเดิม'
+                : 'Guest · เข้าสู่ระบบด้วย Google ได้ตามต้องการ',
             onTap: () => unawaited(openAccountSheet(context)),
             trailing: const Icon(Icons.chevron_right_rounded),
           );

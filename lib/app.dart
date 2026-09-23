@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
@@ -14,8 +16,36 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
-class ChronoShiftApp extends StatelessWidget {
+class ChronoShiftApp extends StatefulWidget {
   const ChronoShiftApp({super.key});
+
+  @override
+  State<ChronoShiftApp> createState() => _ChronoShiftAppState();
+}
+
+class _ChronoShiftAppState extends State<ChronoShiftApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && getIt.isRegistered<AuthCubit>()) {
+      // Retry session verification opportunistically when connectivity may have
+      // returned. AuthCubit keeps the current local User active on transient
+      // failures, so this never gates or interrupts local usage.
+      unawaited(getIt<AuthCubit>().refreshSession());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

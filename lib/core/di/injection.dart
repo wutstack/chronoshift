@@ -3,8 +3,10 @@ import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/router/app_router.dart';
 import 'package:chronoshifts/features/auth/data/auth_config.dart';
 import 'package:chronoshifts/features/auth/data/drift_guest_data_claim_repository.dart';
+import 'package:chronoshifts/features/auth/data/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/data/supabase_auth_repository.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
+import 'package:chronoshifts/features/auth/domain/repositories/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/settings/data/settings_repository_impl.dart';
@@ -82,11 +84,15 @@ void configureDependencies({
     ..registerLazySingleton<GuestDataClaimRepository>(
       () => DriftGuestDataClaimRepository(getIt<AppDatabase>()),
     )
+    ..registerLazySingleton<GuestClaimDecisionStore>(
+      SharedPreferencesGuestClaimDecisionStore.new,
+    )
     ..registerLazySingleton<AuthCubit>(
       () => AuthCubit(
         getIt<AuthRepository>(),
         getIt<ActiveOwner>(),
         getIt<GuestDataClaimRepository>(),
+        getIt<GuestClaimDecisionStore>(),
       ),
       dispose: (cubit) => cubit.close(),
     )

@@ -1,4 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:chronoshifts/features/auth/data/auth_identity_cache.dart';
 import 'package:chronoshifts/features/auth/data/supabase_auth_repository.dart';
+import 'package:chronoshifts/features/auth/domain/auth_session.dart';
+import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,12 +22,55 @@ class _Client extends Mock implements SupabaseClient {}
 
 class _Auth extends Mock implements GoTrueClient {}
 
+class _IdentityCache implements AuthIdentityCache {
+  AppAuthUser? value;
+  int writes = 0;
+  int clears = 0;
+
+  @override
+  Future<AppAuthUser?> read() async => value;
+
+  @override
+  Future<void> write(AppAuthUser user) async {
+    value = user;
+    writes++;
+  }
+
+  @override
+  Future<void> clear() async {
+    value = null;
+    clears++;
+  }
+}
+
+const _appUser = AppAuthUser(
+  id: 'user-a',
+  email: 'a@example.com',
+  displayName: 'A',
+);
+
+const _supabaseUser = User(
+  id: 'user-a',
+  appMetadata: {},
+  userMetadata: {'full_name': 'A'},
+  aud: 'authenticated',
+  email: 'a@example.com',
+  createdAt: '2026-09-15T00:00:00Z',
+);
+
+Session _session() => Session(
+  accessToken: 'session-token',
+  tokenType: 'bearer',
+  user: _supabaseUser,
+);
+
 void main() {
   late _Google google;
   late _Account account;
   late _Authorization authorization;
   late _Client client;
   late _Auth auth;
+  late _IdentityCache identityCache;
   late SupabaseAuthRepository repository;
   late List<String> logs;
   late DebugPrintCallback originalDebugPrint;
@@ -37,7 +86,10 @@ void main() {
     authorization = _Authorization();
     client = _Client();
     auth = _Auth();
+    identityCache = _IdentityCache();
     when(() => client.auth).thenReturn(auth);
+    when(() => auth.currentSession).thenReturn(null);
+    when(() => auth.currentUser).thenReturn(null);
     when(
       () => google.initialize(serverClientId: 'test-web-client'),
     ).thenAnswer((_) async {});
@@ -72,6 +124,7 @@ void main() {
     repository = SupabaseAuthRepository(
       client: client,
       googleSignIn: google,
+      identityCache: identityCache,
       googleWebClientId: 'test-web-client',
     );
   });
@@ -206,6 +259,7 @@ void main() {
     repository = SupabaseAuthRepository(
       client: client,
       googleSignIn: google,
+      identityCache: identityCache,
       // Keep the test independent of any developer's dart-defines.
       // ignore: avoid_redundant_argument_values
       googleWebClientId: '',
@@ -221,5 +275,146 @@ void main() {
       ),
     );
     verifyZeroInteractions(google);
+  });
+
+  test(
+    'restore uses cached identity when Supabase session is unavailable',
+    () async {
+      identityCache.value = _appUser;
+
+      final session = await repository.restoreSession();
+
+      expect(session.status, AppAuthSessionStatus.offline);
+      expect(session.user?.id, 'user-a');
+      expect(identityCache.clears, 0);
+    },
+  );
+
+  test(
+    'successful refresh verifies session and refreshes cached identity',
+    () async {
+      identityCache.value = _appUser;
+      when(() => auth.currentSession).thenReturn(_session());
+      when(
+        () => auth.refreshSession(),
+      ).thenAnswer((_) async => AuthResponse(session: _session()));
+      await repository.restoreSession();
+
+      final session = await repository.refreshSession();
+
+      expect(session.status, AppAuthSessionStatus.authenticated);
+      expect(session.user?.id, 'user-a');
+      expect(identityCache.value?.id, 'user-a');
+      expect(identityCache.clears, 0);
+    },
+  );
+
+  test('socket failure during refresh keeps cached User offline', () async {
+    identityCache.value = _appUser;
+    when(() => auth.currentSession).thenReturn(_session());
+    when(
+      () => auth.refreshSession(),
+    ).thenThrow(const SocketException('offline'));
+    await repository.restoreSession();
+
+    final session = await repository.refreshSession();
+
+    expect(session.status, AppAuthSessionStatus.offline);
+    expect(session.user?.id, 'user-a');
+    expect(identityCache.clears, 0);
+  });
+
+  test('timeout during refresh keeps cached User offline', () async {
+    identityCache.value = _appUser;
+    when(() => auth.currentSession).thenReturn(_session());
+    when(
+      () => auth.refreshSession(),
+    ).thenThrow(TimeoutException('temporary timeout'));
+    await repository.restoreSession();
+
+    final session = await repository.refreshSession();
+
+    expect(session.status, AppAuthSessionStatus.offline);
+    expect(session.user?.id, 'user-a');
+    expect(identityCache.clears, 0);
+  });
+
+  test('transient Supabase 503 does not revoke the cached User', () async {
+    identityCache.value = _appUser;
+    when(() => auth.currentSession).thenReturn(_session());
+    when(() => auth.refreshSession()).thenThrow(
+      const AuthApiException(
+        'service unavailable',
+        statusCode: '503',
+        code: 'unexpected_failure',
+      ),
+    );
+    await repository.restoreSession();
+
+    final session = await repository.refreshSession();
+
+    expect(session.status, AppAuthSessionStatus.offline);
+    expect(session.user?.id, 'user-a');
+    expect(identityCache.value?.id, 'user-a');
+    expect(identityCache.clears, 0);
+    verifyNever(() => auth.signOut());
+  });
+
+  test(
+    'confirmed Auth rejection revokes local access and clears identity cache',
+    () async {
+      identityCache.value = _appUser;
+      when(() => auth.currentSession).thenReturn(_session());
+      when(
+        () => auth.refreshSession(),
+      ).thenThrow(
+        const AuthException(
+          'Invalid refresh token',
+          code: 'refresh_token_not_found',
+        ),
+      );
+      when(() => auth.signOut()).thenAnswer((_) async {});
+      await repository.restoreSession();
+
+      final session = await repository.refreshSession();
+
+      expect(session.status, AppAuthSessionStatus.revoked);
+      expect(session.user, isNull);
+      expect(identityCache.value, isNull);
+      verify(() => auth.signOut()).called(1);
+    },
+  );
+
+  for (final code in ['session_expired', 'user_banned']) {
+    test('confirmed $code refresh rejection revokes local access', () async {
+      identityCache.value = _appUser;
+      when(() => auth.currentSession).thenReturn(_session());
+      when(
+        () => auth.refreshSession(),
+      ).thenThrow(AuthException('refresh rejected', code: code));
+      when(() => auth.signOut()).thenAnswer((_) async {});
+      await repository.restoreSession();
+
+      final session = await repository.refreshSession();
+
+      expect(session.status, AppAuthSessionStatus.revoked);
+      expect(session.user, isNull);
+      expect(identityCache.value, isNull);
+      verify(() => auth.signOut()).called(1);
+    });
+  }
+
+  test('Supabase signedOut event is exposed as confirmed revoke', () async {
+    identityCache.value = _appUser;
+    final changes = StreamController<AuthState>();
+    addTearDown(changes.close);
+    when(() => auth.onAuthStateChange).thenAnswer((_) => changes.stream);
+    final first = repository.watchSession().first;
+
+    changes.add(const AuthState(AuthChangeEvent.signedOut, null));
+
+    final session = await first;
+    expect(session.status, AppAuthSessionStatus.revoked);
+    expect(identityCache.value, isNull);
   });
 }

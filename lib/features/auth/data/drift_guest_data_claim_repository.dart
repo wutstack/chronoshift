@@ -9,23 +9,40 @@ class DriftGuestDataClaimRepository implements GuestDataClaimRepository {
 
   @override
   Future<GuestDataSummary> inspectGuestData() async {
-    Future<int> countGuests(TableInfo<Table, Object?> table) async {
+    Future<List<String>> guestIds(
+      TableInfo<Table, Object?> table,
+      String prefix,
+    ) async {
       final query = _db.customSelect(
-        'SELECT COUNT(*) AS count FROM ${table.actualTableName} '
-        'WHERE user_id IS NULL',
+        'SELECT id FROM ${table.actualTableName} '
+        'WHERE user_id IS NULL ORDER BY id',
         readsFrom: {table},
       );
-      final row = await query.getSingle();
-      return row.read<int>('count');
+      final rows = await query.get();
+      return rows.map((row) => '$prefix:${row.read<String>('id')}').toList();
     }
 
+    final projectIds = await guestIds(_db.projects, 'project');
+    final taskIds = await guestIds(_db.tasks, 'task');
+    final eventIds = await guestIds(_db.events, 'event');
+    final subscriptionIds = await guestIds(_db.subscriptions, 'subscription');
+    final identities = [
+      ...projectIds,
+      ...taskIds,
+      ...eventIds,
+      ...subscriptionIds,
+    ];
+
     return GuestDataSummary(
-      projects: await countGuests(_db.projects),
-      tasks: await countGuests(_db.tasks),
-      events: await countGuests(_db.events),
-      subscriptions: await countGuests(_db.subscriptions),
+      projects: projectIds.length,
+      tasks: taskIds.length,
+      events: eventIds.length,
+      subscriptions: subscriptionIds.length,
+      fingerprint: _fingerprint(identities),
     );
   }
+
+  String _fingerprint(List<String> identities) => identities.join('\n');
 
   @override
   Future<void> claimAll(String userId) async {

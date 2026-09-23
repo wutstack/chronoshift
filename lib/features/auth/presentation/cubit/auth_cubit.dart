@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:chronoshifts/core/ownership/active_owner.dart';
+import 'package:chronoshifts/features/auth/domain/auth_session.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
+import 'package:chronoshifts/features/auth/domain/repositories/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,6 +24,7 @@ class AuthState {
   const AuthState({
     this.user,
     this.status = AuthActionStatus.idle,
+    this.sessionStatus = AppAuthSessionStatus.signedOut,
     this.message,
     this.guestData,
     this.guestDecisionPending = false,
@@ -29,11 +32,14 @@ class AuthState {
 
   final AppAuthUser? user;
   final AuthActionStatus status;
+  final AppAuthSessionStatus sessionStatus;
   final String? message;
   final GuestDataSummary? guestData;
   final bool guestDecisionPending;
 
   bool get isSignedIn => user != null;
+  bool get isOffline =>
+      user != null && sessionStatus == AppAuthSessionStatus.offline;
   bool get hasPendingGuestData => guestData?.hasData ?? false;
   bool get needsGuestDecision => user != null && guestDecisionPending;
 
@@ -41,6 +47,7 @@ class AuthState {
     AppAuthUser? user,
     bool clearUser = false,
     AuthActionStatus? status,
+    AppAuthSessionStatus? sessionStatus,
     String? message,
     bool clearMessage = false,
     GuestDataSummary? guestData,
@@ -50,6 +57,7 @@ class AuthState {
     return AuthState(
       user: clearUser ? null : user ?? this.user,
       status: status ?? this.status,
+      sessionStatus: sessionStatus ?? this.sessionStatus,
       message: clearMessage ? null : message ?? this.message,
       guestData: clearGuestData ? null : guestData ?? this.guestData,
       guestDecisionPending: guestDecisionPending ?? this.guestDecisionPending,
@@ -62,27 +70,74 @@ class AuthCubit extends Cubit<AuthState> {
     this._repository,
     this._activeOwner,
     this._guestDataClaims,
+    this._guestClaimDecisions,
   ) : super(const AuthState());
 
   final AuthRepository _repository;
   final ActiveOwner _activeOwner;
   final GuestDataClaimRepository _guestDataClaims;
-  StreamSubscription<AppAuthUser?>? _subscription;
+  final GuestClaimDecisionStore _guestClaimDecisions;
+  StreamSubscription<AppAuthSession>? _subscription;
   bool _awaitingInteractiveSignIn = false;
+  bool _explicitSignOutInProgress = false;
   String? _pendingResolutionUserId;
   int _identityRevision = 0;
 
   Future<void> initialize() async {
     await _subscription?.cancel();
-    final initial = _repository.currentUser;
-    if (initial == null) {
-      _setSignedOut();
-    } else {
-      await _beginGuestDecision(initial);
+    final initial = await _repository.restoreSession();
+    switch (initial.status) {
+      case AppAuthSessionStatus.authenticated:
+        final user = initial.user;
+        if (user == null) {
+          _setSignedOut();
+        } else {
+          await _beginGuestDecision(
+            user,
+            sessionStatus: AppAuthSessionStatus.authenticated,
+          );
+        }
+      case AppAuthSessionStatus.offline:
+        final user = initial.user;
+        if (user == null) {
+          _setSignedOut();
+        } else {
+          await _beginGuestDecision(
+            user,
+            sessionStatus: AppAuthSessionStatus.offline,
+          );
+        }
+      case AppAuthSessionStatus.revoked:
+        _setRevoked();
+      case AppAuthSessionStatus.signedOut:
+        _setSignedOut();
     }
-    _subscription = _repository.watchUser().listen(
-      (user) => unawaited(_handleAuthUser(user)),
+    _subscription = _repository.watchSession().listen(
+      (session) => unawaited(_handleSession(session)),
     );
+  }
+
+  Future<void> refreshSession() async {
+    if (state.status == AuthActionStatus.signingIn ||
+        state.status == AuthActionStatus.signingOut ||
+        state.status == AuthActionStatus.claiming ||
+        state.needsGuestDecision) {
+      return;
+    }
+    try {
+      await _handleSession(await _repository.refreshSession());
+    } on Object catch (error) {
+      final user = state.user;
+      if (user != null) {
+        if (kDebugMode) {
+          debugPrint(
+            '[auth] action=refresh type=${error.runtimeType} '
+            'message=Refresh unavailable; local User remains active.',
+          );
+        }
+        _activateEstablishedUser(user, AppAuthSessionStatus.offline);
+      }
+    }
   }
 
   Future<void> signInWithGoogle() async {
@@ -111,9 +166,9 @@ class AuthCubit extends Cubit<AuthState> {
           ),
         );
       } else {
-        final currentUser = _repository.currentUser;
-        if (state.user == null && currentUser != null) {
-          await _handleAuthUser(currentUser);
+        final currentSession = _repository.currentSession;
+        if (state.user == null && currentSession.user != null) {
+          await _handleSession(currentSession);
         } else if (state.user != null &&
             state.status == AuthActionStatus.signingIn) {
           emit(
@@ -193,27 +248,52 @@ class AuthCubit extends Cubit<AuthState> {
         state.status == AuthActionStatus.checkingGuestData) {
       return;
     }
-    await _beginGuestDecision(user);
+    await _beginGuestDecision(user, sessionStatus: state.sessionStatus);
   }
 
-  void declineGuestData() {
+  Future<void> declineGuestData() async {
     final user = state.user;
-    if (user == null || !state.needsGuestDecision) return;
+    final guestData = state.guestData;
+    if (user == null || !state.needsGuestDecision || guestData == null) return;
     if (state.status == AuthActionStatus.claiming ||
         state.status == AuthActionStatus.checkingGuestData) {
       return;
     }
-    _pendingResolutionUserId = null;
-    _identityRevision++;
-    _activeOwner.setUserId(user.id);
-    emit(
-      state.copyWith(
-        status: AuthActionStatus.idle,
-        clearMessage: true,
-        clearGuestData: true,
-        guestDecisionPending: false,
-      ),
-    );
+    final revision = _identityRevision;
+    try {
+      await _guestClaimDecisions.saveDeclinedFingerprint(
+        user.id,
+        guestData.fingerprint,
+      );
+      if (revision != _identityRevision || state.user?.id != user.id) return;
+      _pendingResolutionUserId = null;
+      _identityRevision++;
+      _activeOwner.setUserId(user.id);
+      emit(
+        state.copyWith(
+          status: AuthActionStatus.idle,
+          clearMessage: true,
+          clearGuestData: true,
+          guestDecisionPending: false,
+        ),
+      );
+    } on Object catch (error) {
+      if (revision != _identityRevision || state.user?.id != user.id) return;
+      if (kDebugMode) {
+        debugPrint(
+          '[auth] action=declineGuestData type=${error.runtimeType} '
+          'message=Decision persistence failed; Guest remains active.',
+        );
+      }
+      _activeOwner.setUserId(null);
+      emit(
+        state.copyWith(
+          status: AuthActionStatus.error,
+          message: 'บันทึกการตัดสินใจไม่สำเร็จ กรุณาลองใหม่',
+          guestDecisionPending: true,
+        ),
+      );
+    }
   }
 
   Future<void> signOut() async {
@@ -222,6 +302,7 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
     _identityRevision++;
+    _explicitSignOutInProgress = true;
     emit(
       state.copyWith(
         status: AuthActionStatus.signingOut,
@@ -240,6 +321,8 @@ class AuthCubit extends Cubit<AuthState> {
           message: 'ออกจากระบบไม่สำเร็จ กรุณาลองใหม่',
         ),
       );
+    } finally {
+      _explicitSignOutInProgress = false;
     }
   }
 
@@ -254,29 +337,44 @@ class AuthCubit extends Cubit<AuthState> {
     );
   }
 
-  Future<void> _handleAuthUser(AppAuthUser? user) async {
-    if (user == null) {
-      _awaitingInteractiveSignIn = false;
-      _setSignedOut();
-      return;
+  Future<void> _handleSession(AppAuthSession session) async {
+    switch (session.status) {
+      case AppAuthSessionStatus.signedOut:
+        _awaitingInteractiveSignIn = false;
+        _setSignedOut();
+      case AppAuthSessionStatus.revoked:
+        _awaitingInteractiveSignIn = false;
+        if (_explicitSignOutInProgress) {
+          _setSignedOut();
+        } else {
+          _setRevoked();
+        }
+      case AppAuthSessionStatus.offline:
+        final user = session.user ?? state.user;
+        if (user != null) {
+          _awaitingInteractiveSignIn = false;
+          _activateEstablishedUser(user, AppAuthSessionStatus.offline);
+        }
+      case AppAuthSessionStatus.authenticated:
+        final user = session.user;
+        if (user == null) return;
+        if (_pendingResolutionUserId == user.id) return;
+        if (!_awaitingInteractiveSignIn) {
+          _activateEstablishedUser(user, AppAuthSessionStatus.authenticated);
+          return;
+        }
+        _awaitingInteractiveSignIn = false;
+        await _beginGuestDecision(
+          user,
+          sessionStatus: AppAuthSessionStatus.authenticated,
+        );
     }
-
-    if (_pendingResolutionUserId == user.id) {
-      return;
-    }
-
-    if (!_awaitingInteractiveSignIn) {
-      _identityRevision++;
-      _activeOwner.setUserId(user.id);
-      emit(AuthState(user: user));
-      return;
-    }
-
-    _awaitingInteractiveSignIn = false;
-    await _beginGuestDecision(user);
   }
 
-  Future<void> _beginGuestDecision(AppAuthUser user) async {
+  Future<void> _beginGuestDecision(
+    AppAuthUser user, {
+    required AppAuthSessionStatus sessionStatus,
+  }) async {
     final revision = ++_identityRevision;
     _pendingResolutionUserId = user.id;
     _activeOwner.setUserId(null);
@@ -284,6 +382,7 @@ class AuthCubit extends Cubit<AuthState> {
       AuthState(
         user: user,
         status: AuthActionStatus.checkingGuestData,
+        sessionStatus: sessionStatus,
         guestDecisionPending: true,
       ),
     );
@@ -294,10 +393,22 @@ class AuthCubit extends Cubit<AuthState> {
         return;
       }
       if (guestData.hasData) {
+        final declinedFingerprint = await _guestClaimDecisions
+            .readDeclinedFingerprint(user.id);
+        if (revision != _identityRevision ||
+            _pendingResolutionUserId != user.id) {
+          return;
+        }
+        if (guestData.fingerprint.isNotEmpty &&
+            declinedFingerprint == guestData.fingerprint) {
+          _activateEstablishedUser(user, sessionStatus);
+          return;
+        }
         emit(
           AuthState(
             user: user,
             status: AuthActionStatus.claimPending,
+            sessionStatus: sessionStatus,
             guestData: guestData,
             guestDecisionPending: true,
           ),
@@ -305,10 +416,7 @@ class AuthCubit extends Cubit<AuthState> {
         return;
       }
 
-      _pendingResolutionUserId = null;
-      _identityRevision++;
-      _activeOwner.setUserId(user.id);
-      emit(AuthState(user: user));
+      _activateEstablishedUser(user, sessionStatus);
     } on Object catch (error) {
       if (revision != _identityRevision ||
           _pendingResolutionUserId != user.id) {
@@ -325,11 +433,43 @@ class AuthCubit extends Cubit<AuthState> {
         AuthState(
           user: user,
           status: AuthActionStatus.error,
+          sessionStatus: sessionStatus,
           message: 'ตรวจสอบข้อมูล Guest ไม่สำเร็จ กรุณาลองใหม่',
           guestDecisionPending: true,
         ),
       );
     }
+  }
+
+  void _activateEstablishedUser(
+    AppAuthUser user,
+    AppAuthSessionStatus sessionStatus,
+  ) {
+    _identityRevision++;
+    _pendingResolutionUserId = null;
+    _activeOwner.setUserId(user.id);
+    emit(
+      AuthState(
+        user: user,
+        sessionStatus: sessionStatus,
+        message: sessionStatus == AppAuthSessionStatus.offline
+            ? 'ออฟไลน์อยู่ ข้อมูลในเครื่องของบัญชีนี้ยังใช้งานได้'
+            : null,
+      ),
+    );
+  }
+
+  void _setRevoked() {
+    _identityRevision++;
+    _pendingResolutionUserId = null;
+    _activeOwner.setUserId(null);
+    emit(
+      const AuthState(
+        sessionStatus: AppAuthSessionStatus.revoked,
+        message: 'เซสชันของบัญชีนี้สิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง '
+            'เพื่อเข้าถึงข้อมูลของบัญชีนี้',
+      ),
+    );
   }
 
   void _setSignedOut() {

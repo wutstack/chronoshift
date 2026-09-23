@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:chronoshifts/features/auth/data/auth_config.dart';
 import 'package:chronoshifts/features/auth/data/auth_diagnostics.dart';
+import 'package:chronoshifts/features/auth/data/auth_identity_cache.dart';
+import 'package:chronoshifts/features/auth/domain/auth_session.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter/foundation.dart';
@@ -10,24 +15,109 @@ class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository({
     SupabaseClient? client,
     GoogleSignIn? googleSignIn,
+    AuthIdentityCache? identityCache,
     this.googleWebClientId = AuthConfig.googleWebClientId,
   }) : _client = client ?? Supabase.instance.client,
-       _googleSignIn = googleSignIn ?? GoogleSignIn.instance;
+       _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
+       _identityCache = identityCache ?? SharedPreferencesAuthIdentityCache();
 
   final SupabaseClient _client;
   final GoogleSignIn _googleSignIn;
+  final AuthIdentityCache _identityCache;
   final String googleWebClientId;
   bool _googleInitialized = false;
+  AppAuthUser? _lastKnownUser;
 
   @override
-  AppAuthUser? get currentUser => _mapUser(_client.auth.currentUser);
-
-  @override
-  Stream<AppAuthUser?> watchUser() async* {
-    yield currentUser;
-    yield* _client.auth.onAuthStateChange.map(
-      (event) => _mapUser(event.session?.user),
+  AppAuthSession get currentSession {
+    final sdkUser = _mapUser(
+      _client.auth.currentSession?.user ?? _client.auth.currentUser,
     );
+    if (sdkUser != null) return AppAuthSession.authenticated(sdkUser);
+    final cached = _lastKnownUser;
+    return cached == null
+        ? const AppAuthSession.signedOut()
+        : AppAuthSession.offline(cached);
+  }
+
+  @override
+  Future<AppAuthSession> restoreSession() async {
+    _lastKnownUser = await _identityCache.read();
+    final sdkUser = _mapUser(
+      _client.auth.currentSession?.user ?? _client.auth.currentUser,
+    );
+    if (sdkUser != null) {
+      await _remember(sdkUser);
+      return AppAuthSession.authenticated(sdkUser);
+    }
+    final cached = _lastKnownUser;
+    return cached == null
+        ? const AppAuthSession.signedOut()
+        : AppAuthSession.offline(cached);
+  }
+
+  @override
+  Stream<AppAuthSession> watchSession() async* {
+    await for (final state in _client.auth.onAuthStateChange) {
+      if (state.event == AuthChangeEvent.signedOut) {
+        await _forgetUser();
+        yield const AppAuthSession.revoked();
+        continue;
+      }
+
+      final user = _mapUser(state.session?.user);
+      if (user != null) {
+        await _remember(user);
+        yield AppAuthSession.authenticated(user);
+      }
+    }
+  }
+
+  @override
+  Future<AppAuthSession> refreshSession() async {
+    final fallback = _lastKnownUser ?? currentSession.user;
+    if (_client.auth.currentSession == null) {
+      return fallback == null
+          ? const AppAuthSession.signedOut()
+          : AppAuthSession.offline(fallback);
+    }
+
+    try {
+      final response = await _client.auth.refreshSession();
+      final user = _mapUser(response.session?.user);
+      if (user == null) {
+        await _forgetUser();
+        await _clearLocalSession();
+        return const AppAuthSession.revoked();
+      }
+      await _remember(user);
+      return AppAuthSession.authenticated(user);
+    } on AuthRetryableFetchException {
+      return fallback == null
+          ? const AppAuthSession.signedOut()
+          : AppAuthSession.offline(fallback);
+    } on SocketException {
+      return fallback == null
+          ? const AppAuthSession.signedOut()
+          : AppAuthSession.offline(fallback);
+    } on TimeoutException {
+      return fallback == null
+          ? const AppAuthSession.signedOut()
+          : AppAuthSession.offline(fallback);
+    } on AuthException catch (error) {
+      if (!_isConfirmedSessionRejection(error)) {
+        return fallback == null
+            ? const AppAuthSession.signedOut()
+            : AppAuthSession.offline(fallback);
+      }
+      await _forgetUser();
+      await _clearLocalSession();
+      return const AppAuthSession.revoked();
+    } on Object {
+      return fallback == null
+          ? const AppAuthSession.signedOut()
+          : AppAuthSession.offline(fallback);
+    }
   }
 
   @override
@@ -70,12 +160,14 @@ class SupabaseAuthRepository implements AuthRepository {
         provider: OAuthProvider.google,
         idToken: idToken,
       );
-      if (response.session == null || response.user == null) {
+      final user = _mapUser(response.session?.user ?? response.user);
+      if (response.session == null || user == null) {
         throw const AuthException(
           'Supabase returned no session.',
           code: 'missing_session',
         );
       }
+      await _remember(user);
       if (kDebugMode) {
         debugPrint('[auth] stage=supabaseExchange session=established');
       }
@@ -102,6 +194,38 @@ class SupabaseAuthRepository implements AuthRepository {
       await _googleSignIn.signOut();
     }
     await _client.auth.signOut();
+    await _forgetUser();
+  }
+
+  Future<void> _remember(AppAuthUser user) async {
+    _lastKnownUser = user;
+    await _identityCache.write(user);
+  }
+
+  Future<void> _forgetUser() async {
+    _lastKnownUser = null;
+    await _identityCache.clear();
+  }
+
+  bool _isConfirmedSessionRejection(AuthException error) {
+    return switch (error.code) {
+      'refresh_token_not_found' ||
+      'refresh_token_already_used' ||
+      'session_not_found' ||
+      'session_expired' ||
+      'user_not_found' ||
+      'user_banned' => true,
+      _ => false,
+    };
+  }
+
+  Future<void> _clearLocalSession() async {
+    try {
+      await _client.auth.signOut();
+    } on Object {
+      // The app-level identity has already been invalidated. A failed cleanup
+      // must not restore access to that User's local dataset.
+    }
   }
 
   AppAuthUser? _mapUser(User? user) {
@@ -122,10 +246,19 @@ class GuestOnlyAuthRepository implements AuthRepository {
   const GuestOnlyAuthRepository();
 
   @override
-  AppAuthUser? get currentUser => null;
+  AppAuthSession get currentSession => const AppAuthSession.signedOut();
 
   @override
-  Stream<AppAuthUser?> watchUser() => Stream<AppAuthUser?>.value(null);
+  Future<AppAuthSession> restoreSession() async =>
+      const AppAuthSession.signedOut();
+
+  @override
+  Stream<AppAuthSession> watchSession() =>
+      Stream<AppAuthSession>.value(const AppAuthSession.signedOut());
+
+  @override
+  Future<AppAuthSession> refreshSession() async =>
+      const AppAuthSession.signedOut();
 
   @override
   Future<AuthSignInOutcome> signInWithGoogle() =>

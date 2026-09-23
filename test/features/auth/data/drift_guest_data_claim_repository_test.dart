@@ -70,6 +70,15 @@ void main() {
     expect(summary.subscriptions, 1);
     expect(summary.total, 4);
     expect(summary.hasData, isTrue);
+    expect(summary.fingerprint, isNotEmpty);
+
+    final sameSnapshot = await claims.inspectGuestData();
+    expect(sameSnapshot.fingerprint, summary.fingerprint);
+
+    owner.setUserId(null);
+    await projects.create(name: 'Another Guest project', color: 'red');
+    final changedSnapshot = await claims.inspectGuestData();
+    expect(changedSnapshot.fingerprint, isNot(summary.fingerprint));
   });
 
   test(

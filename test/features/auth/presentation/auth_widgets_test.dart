@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/features/auth/domain/auth_session.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
+import 'package:chronoshifts/features/auth/domain/repositories/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/account_sheet.dart';
@@ -13,21 +15,40 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeAuthRepository implements AuthRepository {
-  AppAuthUser? user;
+  AppAuthSession session = const AppAuthSession.signedOut();
+  AppAuthSession? refreshResult;
   AuthSignInOutcome signInOutcome = AuthSignInOutcome.success;
   Exception? signOutError;
   int signOutCalls = 0;
-  final _changes = StreamController<AppAuthUser?>.broadcast(sync: true);
+  final _changes = StreamController<AppAuthSession>.broadcast(sync: true);
 
   @override
-  AppAuthUser? get currentUser => user;
+  AppAuthSession get currentSession => session;
 
   @override
-  Stream<AppAuthUser?> watchUser() => _changes.stream;
+  Future<AppAuthSession> restoreSession() async => session;
+
+  @override
+  Stream<AppAuthSession> watchSession() => _changes.stream;
+
+  void emitSession(AppAuthSession value) {
+    session = value;
+    _changes.add(value);
+  }
 
   void emitUser(AppAuthUser? value) {
-    user = value;
-    _changes.add(value);
+    emitSession(
+      value == null
+          ? const AppAuthSession.revoked()
+          : AppAuthSession.authenticated(value),
+    );
+  }
+
+  @override
+  Future<AppAuthSession> refreshSession() async {
+    final result = refreshResult ?? session;
+    session = result;
+    return result;
   }
 
   @override
@@ -38,10 +59,26 @@ class _FakeAuthRepository implements AuthRepository {
     signOutCalls++;
     final error = signOutError;
     if (error != null) throw error;
-    emitUser(null);
+    emitSession(const AppAuthSession.signedOut());
   }
 
   Future<void> close() => _changes.close();
+}
+
+class _FakeGuestClaimDecisions implements GuestClaimDecisionStore {
+  final declinedByUser = <String, String>{};
+
+  @override
+  Future<String?> readDeclinedFingerprint(String userId) async =>
+      declinedByUser[userId];
+
+  @override
+  Future<void> saveDeclinedFingerprint(
+    String userId,
+    String fingerprint,
+  ) async {
+    declinedByUser[userId] = fingerprint;
+  }
 }
 
 class _FakeGuestDataClaims implements GuestDataClaimRepository {
@@ -53,7 +90,16 @@ class _FakeGuestDataClaims implements GuestDataClaimRepository {
   );
 
   @override
-  Future<GuestDataSummary> inspectGuestData() async => summary;
+  Future<GuestDataSummary> inspectGuestData() async {
+    if (!summary.hasData || summary.fingerprint.isNotEmpty) return summary;
+    return GuestDataSummary(
+      projects: summary.projects,
+      tasks: summary.tasks,
+      events: summary.events,
+      subscriptions: summary.subscriptions,
+      fingerprint: 'fake-guest-fingerprint',
+    );
+  }
 
   @override
   Future<void> claimAll(String userId) async {}
@@ -89,12 +135,14 @@ void main() {
   late _FakeAuthRepository repository;
   late AuthCubit cubit;
   late _FakeGuestDataClaims claims;
+  late _FakeGuestClaimDecisions decisions;
 
   setUp(() async {
     owner = ActiveOwner();
     repository = _FakeAuthRepository();
     claims = _FakeGuestDataClaims();
-    cubit = AuthCubit(repository, owner, claims);
+    decisions = _FakeGuestClaimDecisions();
+    cubit = AuthCubit(repository, owner, claims, decisions);
     await cubit.initialize();
   });
 
@@ -269,5 +317,40 @@ void main() {
     expect(owner.userId, 'user-a');
     expect(find.text('ผู้ใช้ทดสอบ'), findsOneWidget);
     expect(find.text('ออกจากระบบไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
+  });
+
+  testWidgets('offline session keeps profile and local-usage guidance', (
+    tester,
+  ) async {
+    repository.emitSession(const AppAuthSession.offline(_signedInUser));
+    await tester.pump();
+    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+
+    expect(owner.userId, 'user-a');
+    expect(find.text('ผู้ใช้ทดสอบ'), findsOneWidget);
+    expect(
+      find.text('ออฟไลน์อยู่ ข้อมูลในเครื่องของบัญชีนี้ยังใช้งานได้'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('revoked session asks for sign-in again without SDK error text', (
+    tester,
+  ) async {
+    repository.emitSession(const AppAuthSession.revoked());
+    await tester.pump();
+    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+
+    expect(owner.isGuest, isTrue);
+    expect(
+      find.text('ต้องเข้าสู่ระบบอีกครั้งเพื่อเข้าถึงข้อมูลของบัญชีเดิม'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('บัญชี'));
+    await tester.pumpAndSettle();
+    expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
+    expect(find.textContaining('เซสชันของบัญชีนี้สิ้นสุดแล้ว'), findsOneWidget);
+    expect(find.textContaining('AuthException'), findsNothing);
   });
 }
