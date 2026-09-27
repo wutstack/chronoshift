@@ -18,6 +18,7 @@ class _FakeAuthRepository implements AuthRepository {
   AppAuthSession session = const AppAuthSession.signedOut();
   AppAuthSession? refreshResult;
   AuthSignInOutcome signInOutcome = AuthSignInOutcome.success;
+  Exception? signInError;
   Exception? signOutError;
   int signOutCalls = 0;
   final _changes = StreamController<AppAuthSession>.broadcast(sync: true);
@@ -52,7 +53,11 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSignInOutcome> signInWithGoogle() async => signInOutcome;
+  Future<AuthSignInOutcome> signInWithGoogle() async {
+    final error = signInError;
+    if (error != null) throw error;
+    return signInOutcome;
+  }
 
   @override
   Future<void> signOut() async {
@@ -82,6 +87,7 @@ class _FakeGuestClaimDecisions implements GuestClaimDecisionStore {
 }
 
 class _FakeGuestDataClaims implements GuestDataClaimRepository {
+  Exception? inspectError;
   GuestDataSummary summary = const GuestDataSummary(
     projects: 0,
     tasks: 0,
@@ -91,6 +97,8 @@ class _FakeGuestDataClaims implements GuestDataClaimRepository {
 
   @override
   Future<GuestDataSummary> inspectGuestData() async {
+    final error = inspectError;
+    if (error != null) throw error;
     if (!summary.hasData || summary.fingerprint.isNotEmpty) return summary;
     return GuestDataSummary(
       projects: summary.projects,
@@ -111,7 +119,11 @@ const _signedInUser = AppAuthUser(
   displayName: 'ผู้ใช้ทดสอบ',
 );
 
-Widget _host(AuthCubit cubit, Widget child) {
+Widget _host(
+  AuthCubit cubit,
+  Widget child, {
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
   return BlocProvider.value(
     value: cubit,
     child: MaterialApp(
@@ -119,15 +131,43 @@ Widget _host(AuthCubit cubit, Widget child) {
       home: Scaffold(
         body: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(disableAnimations: true),
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: true,
+              textScaler: textScaler,
+            ),
             child: child,
           ),
         ),
       ),
     ),
   );
+}
+
+void _expectAtLeast48(WidgetTester tester, Finder finder) {
+  final size = tester.getSize(finder);
+  expect(size.width, greaterThanOrEqualTo(48));
+  expect(size.height, greaterThanOrEqualTo(48));
+}
+
+Future<void> _pumpAuthAtScale(
+  WidgetTester tester,
+  AuthCubit cubit,
+  Widget child, {
+  double scale = 1.3,
+}) async {
+  tester.view.physicalSize = const Size(372, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    _host(
+      cubit,
+      child,
+      textScaler: TextScaler.linear(scale),
+    ),
+  );
+  await tester.pump();
+  expect(tester.takeException(), isNull);
 }
 
 void main() {
@@ -161,6 +201,38 @@ void main() {
     expect(find.textContaining('user@example.com'), findsNothing);
   });
 
+  testWidgets('Auth controls remain readable and accessible at 1.3x text', (
+    tester,
+  ) async {
+    await _pumpAuthAtScale(tester, cubit, const AccountSheet());
+
+    _expectAtLeast48(
+      tester,
+      find.bySemanticsLabel('เข้าสู่ระบบด้วย Google'),
+    );
+    _expectAtLeast48(tester, find.bySemanticsLabel('กลับ'));
+
+    claims.summary = const GuestDataSummary(
+      projects: 1,
+      tasks: 0,
+      events: 0,
+      subscriptions: 0,
+    );
+    await cubit.signInWithGoogle();
+    await tester.runAsync(() async {
+      repository.emitUser(_signedInUser);
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    _expectAtLeast48(tester, find.bySemanticsLabel('เชื่อมข้อมูล Guest'));
+    _expectAtLeast48(
+      tester,
+      find.bySemanticsLabel('ใช้บัญชีโดยไม่เชื่อมข้อมูล'),
+    );
+  });
+
   testWidgets('cancelled Google flow shows feedback and stays Guest', (
     tester,
   ) async {
@@ -171,8 +243,51 @@ void main() {
     await tester.pump();
 
     expect(find.text('ยกเลิกการเข้าสู่ระบบแล้ว'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.liveRegion == true &&
+            widget.child is Text &&
+            (widget.child! as Text).data == 'ยกเลิกการเข้าสู่ระบบแล้ว',
+      ),
+      findsOneWidget,
+    );
     expect(owner.isGuest, isTrue);
     expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
+  });
+
+  testWidgets('sign-in network error is announced and remains retryable', (
+    tester,
+  ) async {
+    repository.signInError = Exception('offline');
+    await tester.pumpWidget(_host(cubit, const AccountSheet()));
+
+    await tester.tap(find.text('เข้าสู่ระบบด้วย Google'));
+    await tester.pump();
+
+    expect(
+      find.text('เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.liveRegion == true &&
+            widget.child is Text &&
+            (widget.child! as Text).data ==
+                'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+      ),
+      findsOneWidget,
+    );
+    expect(owner.isGuest, isTrue);
+    expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
+
+    repository.signInError = null;
+    await tester.tap(find.text('เข้าสู่ระบบด้วย Google'));
+    await tester.pump();
+    expect(cubit.state.status, AuthActionStatus.signingIn);
   });
 
   testWidgets('claim prompt names the target User and keeps Guest active', (
@@ -242,6 +357,26 @@ void main() {
     },
   );
 
+  testWidgets('claim inspection error exposes accessible retry control', (
+    tester,
+  ) async {
+    claims.inspectError = Exception('offline');
+    await cubit.signInWithGoogle();
+    await tester.runAsync(() async {
+      repository.emitUser(_signedInUser);
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pumpWidget(_host(cubit, const AccountSheet()));
+    await tester.pump();
+
+    expect(find.text('ลองตรวจสอบอีกครั้ง'), findsOneWidget);
+    _expectAtLeast48(
+      tester,
+      find.bySemanticsLabel('ลองตรวจสอบอีกครั้ง'),
+    );
+    expect(owner.isGuest, isTrue);
+  });
+
   testWidgets('signed-in Account UI renders read-only profile fallback', (
     tester,
   ) async {
@@ -253,10 +388,35 @@ void main() {
     expect(find.text('user@example.com'), findsOneWidget);
     expect(find.text('ผู้'), findsOneWidget);
     expect(
+      find.bySemanticsLabel('รูปบัญชีของ ผู้ใช้ทดสอบ'),
+      findsOneWidget,
+    );
+    expect(
       find.text('ข้อมูลบัญชีเป็นแบบอ่านอย่างเดียวในเวอร์ชันนี้'),
       findsOneWidget,
     );
     expect(find.text('เข้าสู่ระบบด้วย Google'), findsNothing);
+  });
+
+  testWidgets('signed-in settings and logout dialog do not overflow at 1.3x', (
+    tester,
+  ) async {
+    repository.emitUser(_signedInUser);
+    await tester.pump();
+    await _pumpAuthAtScale(tester, cubit, const AuthSettingsSection());
+
+    expect(tester.takeException(), isNull);
+    _expectAtLeast48(tester, find.bySemanticsLabel('ออกจากระบบ'));
+
+    await tester.tap(find.text('ออกจากระบบ'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    _expectAtLeast48(tester, find.widgetWithText(TextButton, 'ยกเลิก'));
+    _expectAtLeast48(
+      tester,
+      find.widgetWithText(FilledButton, 'ออกจากระบบ'),
+    );
   });
 
   testWidgets('Settings requires confirmation before sign out', (tester) async {
@@ -280,6 +440,37 @@ void main() {
     expect(repository.signOutCalls, 0);
     expect(owner.userId, 'user-a');
     expect(find.text('ผู้ใช้ทดสอบ'), findsOneWidget);
+  });
+
+  testWidgets('sign-out and confirmation controls expose 48px tap targets', (
+    tester,
+  ) async {
+    repository.emitUser(_signedInUser);
+    await tester.pump();
+    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+
+    _expectAtLeast48(tester, find.bySemanticsLabel('ออกจากระบบ'));
+    await tester.tap(find.text('ออกจากระบบ'));
+    await tester.pump();
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == 'ยกเลิก',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics && widget.properties.label == 'ออกจากระบบ',
+      ),
+      findsWidgets,
+    );
+    _expectAtLeast48(tester, find.widgetWithText(TextButton, 'ยกเลิก'));
+    _expectAtLeast48(
+      tester,
+      find.widgetWithText(FilledButton, 'ออกจากระบบ'),
+    );
   });
 
   testWidgets('confirmed sign out switches back to Guest', (tester) async {

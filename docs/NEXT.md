@@ -57,7 +57,13 @@ flutter build apk --release
 `onUpgrade` เป็น explicit mapping (`if (from < N)`) ไม่ใช่ loop `allTables` แล้ว
 จึงรองรับ `addColumn` / `createIndex` ได้ ไม่ใช่แค่เพิ่มตารางใหม่
 
-## phase 2 — ยังไม่มีเอกสาร
+## Auth / Account phase
+
+Auth/Account มี spec และ tickets แล้วที่ `docs/spec-auth.md` และ `docs/auth-tickets/` โดย Ticket 01-05 ทำ ownership, Google sign-in, Guest claim, offline session และ multi-user isolation แล้ว Ticket 06 ปิดงาน accessibility + release verification
+
+ขอบเขต Auth รอบนี้ยัง **ไม่รวม** remote application-data Sync/RLS rollout, Delete Account, Google Auth สำหรับ iOS/Web/macOS/Windows และ Terms/Privacy destinations จริง ดู Android verification runbook ที่ `docs/auth-tickets/06-auth-accessibility-release-verification-android-smoke.md`
+
+## phase 2 เดิม — งานอื่นที่ยังไม่มี spec รวม
 
 ไม่มี `spec-v2.md` มีแต่ "รายการที่เลื่อนไป" กระจายอยู่:
 

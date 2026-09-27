@@ -272,19 +272,21 @@ class _Avatar extends StatelessWidget {
       foregroundColor: context.tokens.inkOf(spaceAccent),
       child: Text(name.trim().isEmpty ? 'บ' : name.trim().characters.first),
     );
-    if (url == null || url.isEmpty) return fallback;
     return Semantics(
       image: true,
       label: 'รูปบัญชีของ $name',
-      child: ClipOval(
-        child: Image.network(
-          url,
-          width: 52,
-          height: 52,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => fallback,
-        ),
-      ),
+      excludeSemantics: true,
+      child: url == null || url.isEmpty
+          ? fallback
+          : ClipOval(
+              child: Image.network(
+                url,
+                width: 52,
+                height: 52,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => fallback,
+              ),
+            ),
     );
   }
 }

@@ -122,13 +122,23 @@ class AuthSettingsSection extends StatelessWidget {
           'แต่ข้อมูลในเครื่องของบัญชีนี้จะยังอยู่ครบ',
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('ยกเลิก'),
+          Semantics(
+            button: true,
+            label: 'ยกเลิก',
+            excludeSemantics: true,
+            child: TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('ยกเลิก'),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('ออกจากระบบ'),
+          Semantics(
+            button: true,
+            label: 'ออกจากระบบ',
+            excludeSemantics: true,
+            child: FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('ออกจากระบบ'),
+            ),
           ),
         ],
       ),
@@ -163,6 +173,8 @@ class _ActionRow extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -228,19 +240,21 @@ class _Avatar extends StatelessWidget {
       child: Text(name.trim().isEmpty ? 'บ' : name.trim().characters.first),
     );
     final url = avatarUrl;
-    if (url == null || url.isEmpty) return fallback;
     return Semantics(
       image: true,
       label: 'รูปบัญชีของ $name',
-      child: ClipOval(
-        child: Image.network(
-          url,
-          width: 52,
-          height: 52,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => fallback,
-        ),
-      ),
+      excludeSemantics: true,
+      child: url == null || url.isEmpty
+          ? fallback
+          : ClipOval(
+              child: Image.network(
+                url,
+                width: 52,
+                height: 52,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => fallback,
+              ),
+            ),
     );
   }
 }
