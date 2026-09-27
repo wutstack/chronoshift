@@ -51,6 +51,14 @@ Flow: เข้า Lens Time → เปิดวันนี้ → เลื่
 - Pump เฉพาะ microtask ยังเหลือ Drift timer ค้าง ต้องส่ง `Duration.zero` อย่างชัดเจน
 - การ bypass `ActiveOwner.bind()` เป็นข้อเสนอสำหรับแยกสาเหตุจากรายงานเริ่มต้น ไม่ได้ใช้เป็นหลักฐานยืนยันหรือเป็นวิธีแก้สุดท้ายของรอบนี้
 
+## Widget test รอ Drift `watch().first` ก่อน pump
+
+อีกอาการหนึ่งที่อยู่ในกลุ่มเดียวกันคือ test เริ่มทำงานแล้วค้างที่ `await repository.watch...().first` ก่อนจะ pump widget/fake clock แม้ query และ owner scope จะถูกต้อง ตัว initial emission ของ Drift stream อาจต้องพึ่งงานที่ถูก schedule ไว้ จึงไม่ควรให้ presentation test รอ stream ตรง ๆ โดยไม่ขยับ binding
+
+ถ้า assertion นั้นซ้ำกับ data/repository tests และ UI ถัดไปยืนยันข้อมูลชุดเดียวกันอยู่แล้ว ให้ตัด assertion stream ที่ซ้ำออกจาก widget test เพื่อให้ test รับผิดชอบเฉพาะ presentation behavior หากจำเป็นต้องรอ stream จริงใน widget test ให้เริ่ม Future ก่อน แล้ว pump/run async ตาม pattern ของ fixture แทนการ `await ...first` ตรง ๆ
+
+เคสนี้พบซ้ำใน `offline_session_app_test.dart` ระหว่าง Auth Ticket 05: test พิสูจน์ offline UI อยู่แล้ว แต่มี repository `watchAll().first` ก่อน pump ซึ่งทำให้ full suite ค้างโดยไม่มี assertion fail
+
 ## Windows: sqlite3.dll ถูกล็อก
 
 อาจเจอ `PathAccessException: Deletion failed, build/native_assets/windows/sqlite3.dll (Access is denied, errno = 5)` เมื่อ `flutter_tester.exe` ยังโหลด DLL อยู่ ให้ตรวจ process และ command line ว่าเป็น test ที่ค้างของโปรเจกต์นี้ แล้วหยุดเฉพาะ process นั้นก่อนรันใหม่

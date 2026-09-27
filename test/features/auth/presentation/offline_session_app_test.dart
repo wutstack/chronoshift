@@ -87,7 +87,7 @@ void main() {
 
       final owner = getIt<ActiveOwner>();
       final projects = getIt<ProjectRepository>();
-      final guestProject = await projects.create(
+      await projects.create(
         name: 'T4 GUEST ONLY',
         color: 'red',
       );
@@ -100,7 +100,7 @@ void main() {
       );
 
       owner.setUserId(_user.id);
-      final userProject = await projects.create(
+      await projects.create(
         name: 'T4 USER A ONLY',
         color: 'green',
       );
@@ -113,16 +113,6 @@ void main() {
         getIt<AuthCubit>().state.sessionStatus,
         AppAuthSessionStatus.offline,
       );
-      final visibleProjects = await projects.watchAll().first;
-      expect(
-        visibleProjects.map((project) => project.id),
-        contains(userProject.id),
-      );
-      expect(
-        visibleProjects.map((project) => project.id),
-        isNot(contains(guestProject.id)),
-      );
-
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 500));

@@ -62,11 +62,23 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final projectsState = context.watch<ProjectsCubit>().state;
     final tasksState = context.watch<TasksCubit>().state;
-    final filterId = context.watch<ProjectFilterCubit>().state;
+    final selectedFilterId = context.watch<ProjectFilterCubit>().state;
 
     if (projectsState is! ProjectsLoaded || tasksState is! TasksLoaded) {
       return const SizedBox.shrink();
     }
+
+    // Project filters are local UI state and may outlive an auth owner switch.
+    // A project id from User A must not hide Guest/User B's whole dataset.
+    // Keep the selection so it can become active again when A returns, but
+    // treat it as "ทั้งหมด" whenever that project is not in this dataset.
+    final filterId =
+        selectedFilterId != null &&
+            projectsState.projects.any(
+              (project) => project.id == selectedFilterId,
+            )
+        ? selectedFilterId
+        : null;
 
     final groups = groupTasks(
       projects: projectsState.projects,
