@@ -63,6 +63,12 @@ Auth/Account มี spec และ tickets แล้วที่ `docs/spec-auth
 
 ขอบเขต Auth รอบนี้ยัง **ไม่รวม** remote application-data Sync/RLS rollout, Delete Account, Google Auth สำหรับ iOS/Web/macOS/Windows และ Terms/Privacy destinations จริง ดู Android verification runbook ที่ `docs/auth-tickets/06-auth-accessibility-release-verification-android-smoke.md`
 
+## Phase 2 foundation — Sync/RLS → Export/Import → Delete Account
+
+มี spec และ ticket แล้ว (2026-09-28) ที่ [`docs/syncrls-tickets/`](syncrls-tickets/spec.md) ยังไม่เริ่มโค้ด
+ticket ที่เริ่มได้ทันที: **01** (soft delete + migration v7) และ **02** (Supabase schema + RLS + pgTAP) ทำคู่ขนานกันได้
+เหตุผลเรื่องกลไก sync อยู่ที่ `docs/adr/0005-sync-soft-delete-lww-server-cursor.md`
+
 ## phase 2 เดิม — งานอื่นที่ยังไม่มี spec รวม
 
 ไม่มี `spec-v2.md` มีแต่ "รายการที่เลื่อนไป" กระจายอยู่:
