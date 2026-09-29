@@ -76,7 +76,7 @@ ticket ที่เริ่มได้ทันที: **01** (soft delete + m
 - `docs/spec-v1.md` หัวข้อ **Out of Scope** — sync, auth, แจ้งเตือน, iOS, หลายสกุลเงิน,
   ลาก Gantt, export/backup, voice input, หลายภาษา
 - `docs/adr/0001` sync กลับมาพร้อมกันใน phase 2 · `0002` auth · `0003` แจ้งเตือน
-- `spec/supabase_schema.sql` — schema ฝั่ง Postgres ร่างไว้แล้ว ใช้เป็นตัวอ้างอิงตอนทำ drift
+- `supabase/migrations/` — schema ฝั่ง Postgres ที่ version และ deploy ด้วย Supabase CLI; Drift v7 เป็น canonical model
 
 ถ้าจะทำต่อ ของที่ขาดคือ `docs/spec-v2.md` รูปแบบเดียวกับ v1 (Problem Statement,
 User Stories, Implementation Decisions, Definition of Done) แล้วแตกเป็น ticket ที่มี

@@ -118,7 +118,7 @@ Build the v1 scope the design specifies; don't pre-build the above.
 - **Data model:** single-user / **per-user** data. Core entities: **Project, Task,
   Event, Subscription** (Inbox = a task with no project). Every table carries a
   `user_id` referencing `auth.uid()`. The full schema, constraints, and RLS live in
-  **`supabase_schema.sql`** (ship it alongside this README) — treat it as the
+  **`supabase/migrations/`** (ship it alongside this README) — treat it as the
   data-model source of truth and mirror it in the drift tables and domain entities.
 - **Row Level Security (RLS) is mandatory.** The anon key ships inside the app, so
   RLS policies are what actually protect data. Enable RLS on every table and add
@@ -329,7 +329,7 @@ Then implement screen by screen.
    `dart run build_runner build --delete-conflicting-outputs`
 4. Per-platform config (see the sections above): OAuth deep-link schemes, notification
    receivers/permissions, drift web `sqlite3.wasm` + worker, secure-storage entitlements.
-5. Run `supabase_schema.sql` in Supabase; enable the Google provider + add redirect URLs.
+5. Apply `supabase/migrations/` with the Supabase CLI; enable the Google provider + add redirect URLs.
 6. Create `config/dev.json` (`SUPABASE_URL` + `SUPABASE_ANON_KEY`); run with
    `flutter run --dart-define-from-file=config/dev.json`.
 
@@ -347,8 +347,10 @@ Then implement screen by screen.
   `include: package:very_good_analysis/analysis_options.yaml`. Keep the build
   lint-clean.
 
-## Appendix — Keep-alive cron (do this LAST, after deploy)
-Set this up only once the app is built and the Supabase project is in real use.
+## Appendix — Keep-alive cron (historical proposal; superseded)
+This appendix is retained only as design-handoff history. The current Phase 2 spec explicitly keeps a `keep_alive` table and keep-alive workflow out of scope; do not implement this section unless a later ticket/spec reintroduces it.
+
+The original proposal was to set this up only once the app is built and the Supabase project is in real use.
 Supabase pauses a free project after ~7 days with **no database activity**.
 Dashboard logins and cached responses do **not** count — only a real query does.
 Run an **external** scheduler that fires a trivial query well within that window.
@@ -376,9 +378,7 @@ jobs:
 Setup:
 - Add repo secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the anon key is safe to
   expose — it already ships inside the app).
-- The `keep_alive` table (with its anon-read policy) is already defined in
-  `supabase_schema.sql`, so the ping is permitted and actually hits the DB.
-  Returning zero rows still counts as activity.
+- Historical assumption only: the design handoff expected a `keep_alive` table with an anon-read policy. The current `supabase/migrations/` intentionally does not define it because the Phase 2 spec excludes keep-alive from this scope.
 - Keep the schedule at ~3 days, not 7, for margin.
 
 Caveats:

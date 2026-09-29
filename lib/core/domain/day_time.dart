@@ -41,7 +41,7 @@ class InvalidTimeRangeException implements Exception {
 
 /// เวลาจบต้องไม่มาก่อนเวลาเริ่ม (เท่ากันได้ = นัดที่ยาวศูนย์นาที)
 ///
-/// คู่กับ `assertValidDateRange` ของช่วงวันที่ — `supabase_schema.sql` มี CHECK
+/// คู่กับ `assertValidDateRange` ของช่วงวันที่ — `supabase/migrations/` มี CHECK
 /// ทั้งสองข้อ ถ้าปล่อยให้บันทึกค่าที่ผิดได้ ข้อมูลชุดนั้นจะ sync ขึ้นไปไม่ได้
 void assertValidTimeRange(Duration start, Duration end) {
   if (end < start) throw const InvalidTimeRangeException();

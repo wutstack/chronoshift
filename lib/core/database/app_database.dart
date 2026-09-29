@@ -209,7 +209,7 @@ class Subscriptions extends Table {
   TextColumn get category => textEnum<SubCategory>()();
 
   /// เก็บชื่อค่าของ [BillingCycle] ตรง ๆ — รวม `daily` ที่
-  /// `supabase_schema.sql` เดิมไม่มี ตาม ticket 10
+  /// `supabase/migrations/` เดิมไม่มี ตาม ticket 10
   TextColumn get billingCycle => textEnum<BillingCycle>()();
 
   RealColumn get price => real()();

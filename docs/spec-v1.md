@@ -100,13 +100,13 @@ v1 ทำงานบนเครื่องล้วน (ADR-0001) เปิ�
 
 ### ข้อมูล
 
-- drift เป็นที่เก็บเดียว ตาราง projects, tasks, events, subscriptions mirror `supabase_schema.sql` โดยเติมฟิลด์ที่ดีไซน์ต้องการแต่ schema ยังไม่มี: tasks.detail, tasks.note, subscriptions.category/payment/account/auto_renew/note, billing_cycle เพิ่มค่า daily, projects.color รับได้ทั้ง id สีที่ตั้งไว้และ hex ที่ผู้ใช้เลือกเอง
+- drift เป็นที่เก็บเดียว ตาราง projects, tasks, events, subscriptions mirror `supabase/migrations/` โดยเติมฟิลด์ที่ดีไซน์ต้องการแต่ schema ยังไม่มี: tasks.detail, tasks.note, subscriptions.category/payment/account/auto_renew/note, billing_cycle เพิ่มค่า daily, projects.color รับได้ทั้ง id สีที่ตั้งไว้และ hex ที่ผู้ใช้เลือกเอง
 - primary key เป็น uuid v4 ที่ client สร้าง และทุกตารางถือ created_at/updated_at เป็น UTC ตั้งแต่ v1 (ADR-0001) — ไม่มีคอลัมน์ user_id ใน v1 (ADR-0002)
 - Inbox ไม่ใช่แถวใน projects แต่คือ `tasks.project_id IS NULL` — ทุก query และ UI ต้องมองมันแบบนี้ ไม่มีการสร้างโปรเจกต์ชื่อ "กล่องเข้า" ในฐานข้อมูล
 - ลบโปรเจกต์ = ON DELETE SET NULL กับ tasks.project_id และ events.project_id (งานตกกลับ Inbox ตาม story 8)
 - วันที่เก็บเป็น date ค.ศ. ไม่มี timezone; เวลาของ Event เก็บเป็น HH:mm local ไม่มี timezone — v1 ไม่มีฟีเจอร์ข้ามโซนเวลา
 - การแปลงเป็น พ.ศ. และชื่อเดือน/วันภาษาไทยทำที่ **ตัวช่วยฟอร์แมตวันที่ตัวเดียว** ใน core เท่านั้น (intl locale th + บวก 543 ที่ปี) ห้าม widget ไหนบวก 543 เอง — ต้องเรียก `initializeDateFormatting('th')` ก่อน runApp ไม่งั้น DateFormat locale th จะพัง
-- **ข้อบังคับของข้อมูลอยู่ที่ชั้น domain ไม่ใช่แค่ UI**: วันจบ ≥ วันเริ่ม (projects, tasks) และเวลาจบ ≥ เวลาเริ่ม (events) — `supabase_schema.sql` มี CHECK constraint ทั้งสองข้อ ถ้า v1 ปล่อยให้บันทึกค่าที่ผิดได้ ข้อมูลชุดนั้นจะ sync ขึ้น Supabase ไม่ได้ใน phase 2
+- **ข้อบังคับของข้อมูลอยู่ที่ชั้น domain ไม่ใช่แค่ UI**: วันจบ ≥ วันเริ่ม (projects, tasks) และเวลาจบ ≥ เวลาเริ่ม (events) — `supabase/migrations/` มี CHECK constraint ทั้งสองข้อ ถ้า v1 ปล่อยให้บันทึกค่าที่ผิดได้ ข้อมูลชุดนั้นจะ sync ขึ้น Supabase ไม่ได้ใน phase 2
 - **`events.end_time` บังคับมีค่าใน v1** ถึงแม้ schema ฝั่ง Supabase จะให้เป็น null ได้ เพราะการตรวจ Conflict ต้องใช้เวลาจบ — ต้องไล่แก้ schema ให้ตรงกันตอน phase 2
 - **v1 รองรับสกุลเงินเดียวคือบาท**: คอลัมน์ currency ยังมีอยู่ (เก็บ THB) แต่ฟอร์มไม่มีตัวเลือกสกุลเงิน ต้นแบบให้เลือกสามสกุลแล้วเอามาบวกรวมกันในการ์ดสรุปซึ่งเป็นการบวกเลขผิด การรองรับหลายสกุลจริงต้องแยกยอดรวมรายสกุล เก็บไว้ phase 2
 - **นโยบาย migration ของ drift**: ตารางถูกเพิ่มทีละใบข้าม ticket (projects → tasks → events → subscriptions) ให้เขียน migration ที่เพิ่มตารางใหม่ได้จริง **ห้าม destructiveFallback** เพราะจะล้างข้อมูลของคนที่ใช้แอปอยู่ระหว่างพัฒนา
@@ -203,4 +203,4 @@ v1 ทำงานบนเครื่องล้วน (ADR-0001) เปิ�
 
 - `spec/CONTEXT.md` เป็นเอกสารส่งมอบจาก Claude Design เขียนไว้สำหรับ scope เต็ม (5 แพลตฟอร์ม + Supabase + notification) เอกสารนี้ **แทนที่** มันสำหรับ v1 ส่วนที่ไม่ได้พูดถึงในเอกสารนี้ให้ถือว่าเลื่อนไป phase 2
 - ต้นแบบใน `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — `data.jsx` มีทั้ง token สี ตัวช่วยวันที่ และกติกา Conflict/ยอดตัดเงินที่พอร์ตมาเป็น Dart ได้ตรง ๆ
-- `supabase_schema.sql` ยังไม่ครบเทียบกับดีไซน์ ต้องไล่แก้ให้ตรงกับ drift schema ตอนเริ่ม phase 2 ไม่ใช่ตอน v1
+- Phase 2 version remote schema ที่ `supabase/migrations/` โดยยึด Drift เป็น canonical model; starter schema เดิมถูกยกเลิกแล้ว

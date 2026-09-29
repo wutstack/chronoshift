@@ -6,7 +6,7 @@
 
 **Status:** done
 
-- [x] ตาราง events ใน drift (id uuid, project_id nullable, title, event_date, start_time, **end_time บังคับมีค่า**, kind online/onsite, meeting_link, travel_minutes, created_at, updated_at) เวลาเก็บเป็น HH:mm local — `supabase_schema.sql` ให้ end_time เป็น null ได้ แต่ v1 บังคับมีค่าเพราะการตรวจนัดชนใน ticket 09 ต้องใช้ ต้องไล่แก้ schema ฝั่ง Supabase ตอน phase 2
+- [x] ตาราง events ใน drift (id uuid, project_id nullable, title, event_date, start_time, **end_time บังคับมีค่า**, kind online/onsite, meeting_link, travel_minutes, created_at, updated_at) เวลาเก็บเป็น HH:mm local — starter schema เดิมเคยให้ end_time เป็น null ได้; Phase 2 migration ปัจจุบันบังคับมีค่าให้ตรงกับ Drift
 - [x] บังคับ เวลาจบ ≥ เวลาเริ่ม (schema มี CHECK ข้อนี้) และ `events.project_id` เป็น ON DELETE SET NULL เหมือน tasks — ลบโปรเจกต์แล้วนัดต้องไม่หายไปด้วย
 - [x] domain + repository + use case ของ Event ครบ list-by-date / create / update / delete
 - [x] กติกา "งานที่กำลังทำในวันนี้": งานที่ยังไม่เสร็จและช่วงวันที่คร่อมวันที่ที่เลือกอยู่ โดยวันจบ = วันที่เลือก ถือเป็น "ครบกำหนด" — อยู่ใน domain พร้อมเทสต์; UI นี้อยู่ในมุมมอง `วันนี้` และไม่แสดงรายการนัดหมายปน

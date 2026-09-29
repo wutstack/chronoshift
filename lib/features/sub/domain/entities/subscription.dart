@@ -22,7 +22,7 @@ enum SubCategory {
 }
 
 /// รอบบิลของบริการ — ต้องมี `daily` ด้วยตามที่ ticket 10 ระบุไว้ ต่างจาก
-/// `supabase_schema.sql` เดิมที่มีแค่ monthly/yearly
+/// `supabase/migrations/` เดิมที่มีแค่ monthly/yearly
 enum BillingCycle {
   daily('รายวัน', '/วัน'),
   monthly('รายเดือน', '/เดือน'),

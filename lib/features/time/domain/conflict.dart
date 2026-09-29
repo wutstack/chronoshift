@@ -30,7 +30,7 @@ class InvalidTravelMinutesException implements Exception {
 
 /// เวลาเดินทางต้องไม่ติดลบ (ศูนย์ได้ = ไม่ต้องเผื่อเวลาเดินทาง)
 ///
-/// `supabase_schema.sql` มี CHECK ข้อนี้ และค่าติดลบทำให้ [busySpan] คืนช่วงที่
+/// `supabase/migrations/` มี CHECK ข้อนี้ และค่าติดลบทำให้ [busySpan] คืนช่วงที่
 /// เริ่ม *หลัง* เวลานัด ซึ่งไม่มีความหมายและทำให้การตรวจชนเพี้ยนเงียบ ๆ
 void assertValidTravelMinutes(int minutes) {
   if (minutes < 0) throw InvalidTravelMinutesException(minutes);

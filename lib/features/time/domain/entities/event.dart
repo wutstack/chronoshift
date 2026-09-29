@@ -6,7 +6,7 @@ part 'event.freezed.dart';
 /// ประเภทของนัดหมาย
 ///
 /// ชื่อค่าถูกเก็บลงฐานข้อมูลตรง ๆ (`online` / `onsite`) ให้ตรงกับ CHECK ของ
-/// `supabase_schema.sql` — เปลี่ยนชื่อค่าคือการ migrate ข้อมูล ไม่ใช่ rename
+/// `supabase/migrations/` — เปลี่ยนชื่อค่าคือการ migrate ข้อมูล ไม่ใช่ rename
 enum EventKind {
   online('ออนไลน์'),
   onsite('ออนไซต์');
