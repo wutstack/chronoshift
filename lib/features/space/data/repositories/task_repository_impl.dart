@@ -20,10 +20,29 @@ class TaskRepositoryImpl implements TaskRepository {
 
   @override
   Stream<List<Task>> watchAll() => _activeOwner.bind((userId) {
-    final query = _db.select(_db.tasks)
-      ..where((t) => ownedBy(t.userId, userId))
-      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
-    return query.watch().map((rows) => rows.map(_toEntity).toList());
+    final query =
+        _db.select(_db.tasks).join([
+            leftOuterJoin(
+              _db.projects,
+              _db.projects.id.equalsExp(_db.tasks.projectId) &
+                  ownedBy(_db.projects.userId, userId) &
+                  _db.projects.deletedAt.isNull(),
+            ),
+          ])
+          ..where(
+            ownedBy(_db.tasks.userId, userId) & _db.tasks.deletedAt.isNull(),
+          )
+          ..orderBy([OrderingTerm.asc(_db.tasks.createdAt)]);
+    return query.watch().map(
+      (rows) => rows
+          .map(
+            (result) => _toEntity(
+              result.readTable(_db.tasks),
+              visibleProjectId: result.readTableOrNull(_db.projects)?.id,
+            ),
+          )
+          .toList(),
+    );
   });
 
   @override
@@ -60,8 +79,12 @@ class TaskRepositoryImpl implements TaskRepository {
     final userId = _activeOwner.userId;
     await ensureProjectOwned(_db, projectId: task.projectId, userId: userId);
     final changed =
-        await (_db.update(_db.tasks)
-              ..where((t) => t.id.equals(task.id) & ownedBy(t.userId, userId)))
+        await (_db.update(_db.tasks)..where(
+              (t) =>
+                  t.id.equals(task.id) &
+                  ownedBy(t.userId, userId) &
+                  t.deletedAt.isNull(),
+            ))
             .write(
               _toRow(
                 task.copyWith(updatedAt: DateTime.now().toUtc()),
@@ -76,16 +99,27 @@ class TaskRepositoryImpl implements TaskRepository {
   @override
   Future<void> delete(String id) async {
     final userId = _activeOwner.userId;
-    await (_db.delete(
-      _db.tasks,
-    )..where((t) => t.id.equals(id) & ownedBy(t.userId, userId))).go();
+    final now = DateTime.now().toUtc();
+    await (_db.update(_db.tasks)..where(
+          (t) =>
+              t.id.equals(id) &
+              ownedBy(t.userId, userId) &
+              t.deletedAt.isNull(),
+        ))
+        .write(
+          TasksCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            syncPending: const Value(true),
+          ),
+        );
   }
 
-  Task _toEntity(TaskRow row) => Task(
+  Task _toEntity(TaskRow row, {String? visibleProjectId}) => Task(
     id: row.id,
     title: row.title,
     done: row.done,
-    projectId: row.projectId,
+    projectId: visibleProjectId,
     startDate: row.startDate,
     endDate: row.endDate,
     detail: row.detail,
@@ -106,5 +140,6 @@ class TaskRepositoryImpl implements TaskRepository {
     note: task.note,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
+    syncPending: true,
   );
 }

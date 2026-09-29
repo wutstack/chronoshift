@@ -22,16 +22,34 @@ class EventRepositoryImpl implements EventRepository {
 
   @override
   Stream<List<Event>> watchByDate(DateTime date) => _activeOwner.bind((userId) {
-    final query = _db.select(_db.events)
-      ..where(
-        (e) =>
-            e.eventDate.equalsValue(dateOnly(date)) & ownedBy(e.userId, userId),
-      )
-      ..orderBy([
-        (e) => OrderingTerm.asc(e.startTime),
-        (e) => OrderingTerm.asc(e.createdAt),
-      ]);
-    return query.watch().map((rows) => rows.map(_toEntity).toList());
+    final query =
+        _db.select(_db.events).join([
+            leftOuterJoin(
+              _db.projects,
+              _db.projects.id.equalsExp(_db.events.projectId) &
+                  ownedBy(_db.projects.userId, userId) &
+                  _db.projects.deletedAt.isNull(),
+            ),
+          ])
+          ..where(
+            _db.events.eventDate.equalsValue(dateOnly(date)) &
+                ownedBy(_db.events.userId, userId) &
+                _db.events.deletedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm.asc(_db.events.startTime),
+            OrderingTerm.asc(_db.events.createdAt),
+          ]);
+    return query.watch().map(
+      (rows) => rows
+          .map(
+            (result) => _toEntity(
+              result.readTable(_db.events),
+              visibleProjectId: result.readTableOrNull(_db.projects)?.id,
+            ),
+          )
+          .toList(),
+    );
   });
 
   @override
@@ -71,8 +89,12 @@ class EventRepositoryImpl implements EventRepository {
     final userId = _activeOwner.userId;
     await ensureProjectOwned(_db, projectId: event.projectId, userId: userId);
     final changed =
-        await (_db.update(_db.events)
-              ..where((e) => e.id.equals(event.id) & ownedBy(e.userId, userId)))
+        await (_db.update(_db.events)..where(
+              (e) =>
+                  e.id.equals(event.id) &
+                  ownedBy(e.userId, userId) &
+                  e.deletedAt.isNull(),
+            ))
             .write(
               _toRow(
                 event.copyWith(updatedAt: DateTime.now().toUtc()),
@@ -87,19 +109,30 @@ class EventRepositoryImpl implements EventRepository {
   @override
   Future<void> delete(String id) async {
     final userId = _activeOwner.userId;
-    await (_db.delete(
-      _db.events,
-    )..where((e) => e.id.equals(id) & ownedBy(e.userId, userId))).go();
+    final now = DateTime.now().toUtc();
+    await (_db.update(_db.events)..where(
+          (e) =>
+              e.id.equals(id) &
+              ownedBy(e.userId, userId) &
+              e.deletedAt.isNull(),
+        ))
+        .write(
+          EventsCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            syncPending: const Value(true),
+          ),
+        );
   }
 
-  Event _toEntity(EventRow row) => Event(
+  Event _toEntity(EventRow row, {String? visibleProjectId}) => Event(
     id: row.id,
     title: row.title,
     date: row.eventDate,
     start: row.startTime,
     end: row.endTime,
     kind: row.kind,
-    projectId: row.projectId,
+    projectId: visibleProjectId,
     meetingLink: row.meetingLink,
     travelMinutes: row.travelMinutes,
     createdAt: row.createdAt.toUtc(),
@@ -119,5 +152,6 @@ class EventRepositoryImpl implements EventRepository {
     travelMinutes: event.travelMinutes,
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
+    syncPending: true,
   );
 }

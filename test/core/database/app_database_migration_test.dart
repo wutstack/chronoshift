@@ -23,7 +23,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      6,
+      7,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -65,7 +65,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      6,
+      7,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -109,7 +109,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      6,
+      7,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -171,7 +171,7 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         db,
-        6,
+        7,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -248,7 +248,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      6,
+      7,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -259,4 +259,91 @@ void main() {
 
     await db.close();
   });
+  test(
+    'migrates v6 rows to v7 with tombstones, pending ownership, and cursors',
+    () async {
+      final schema = await verifier.schemaAt(6);
+      addTearDown(schema.close);
+
+      schema.rawDatabase.execute('''
+      INSERT INTO projects (
+        id, user_id, name, color, start_date, end_date, created_at, updated_at
+      ) VALUES
+        ('guest-project', NULL, 'Guest', '#111111', NULL, NULL,
+         '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z'),
+        ('user-project', 'user-a', 'User', '#222222', NULL, NULL,
+         '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z')
+    ''');
+      schema.rawDatabase.execute('''
+      INSERT INTO tasks (
+        id, user_id, project_id, title, done, start_date, end_date, detail, note,
+        created_at, updated_at
+      ) VALUES
+        ('guest-task', NULL, 'guest-project', 'Guest task', 0, NULL, NULL, '', '',
+         '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z'),
+        ('user-task', 'user-a', 'user-project', 'User task', 0, NULL, NULL, '', '',
+         '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z')
+    ''');
+      schema.rawDatabase.execute('''
+      INSERT INTO events (
+        id, user_id, project_id, title, event_date, start_time, end_time, kind,
+        meeting_link, travel_minutes, created_at, updated_at
+      ) VALUES
+        ('guest-event', NULL, 'guest-project', 'Guest event', '2026-06-02',
+         '09:00', '10:00', 'online', '', 30,
+         '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z'),
+        ('user-event', 'user-a', 'user-project', 'User event', '2026-06-02',
+         '10:00', '11:00', 'online', '', 30,
+         '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z')
+    ''');
+      schema.rawDatabase.execute('''
+      INSERT INTO subscriptions (
+        id, user_id, name, category, billing_cycle, price, currency,
+        next_billing_date, payment, account, auto_renew, note, status,
+        created_at, updated_at
+      ) VALUES
+        ('guest-sub', NULL, 'Guest sub', 'other', 'monthly', 99, 'THB',
+         '2026-06-03', '', '', 1, '', 'active',
+         '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z'),
+        ('user-sub', 'user-a', 'User sub', 'other', 'monthly', 199, 'THB',
+         '2026-06-03', '', '', 1, '', 'active',
+         '2026-06-01T00:00:00.000Z', '2026-06-01T00:00:00.000Z')
+    ''');
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(
+        db,
+        7,
+        options: const ValidationOptions(validateDropped: true),
+      );
+
+      for (final table in ['projects', 'tasks', 'events', 'subscriptions']) {
+        final rows = schema.rawDatabase.select(
+          'SELECT user_id, deleted_at, sync_pending FROM $table ORDER BY id',
+        );
+        expect(rows, hasLength(2));
+        for (final row in rows) {
+          expect(row['deleted_at'], isNull);
+          expect(row['sync_pending'], row['user_id'] == null ? 0 : 1);
+        }
+      }
+
+      expect(await db.select(db.syncPullCursors).get(), isEmpty);
+      await db
+          .into(db.syncPullCursors)
+          .insert(
+            SyncPullCursorsCompanion.insert(
+              userId: 'user-a',
+              syncTable: 'projects',
+              cursor: DateTime.utc(2026, 6, 4),
+            ),
+          );
+      expect(
+        (await db.select(db.syncPullCursors).getSingle()).userId,
+        'user-a',
+      );
+
+      await db.close();
+    },
+  );
 }

@@ -18,7 +18,9 @@ Future<void> ensureProjectOwned(
   final query = db.select(db.projects)
     ..where(
       (project) =>
-          project.id.equals(projectId) & ownedBy(project.userId, userId),
+          project.id.equals(projectId) &
+          ownedBy(project.userId, userId) &
+          project.deletedAt.isNull(),
     );
   if (await query.getSingleOrNull() == null) {
     throw StateError('Project does not belong to the active owner.');

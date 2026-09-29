@@ -21,7 +21,7 @@ class ProjectRepositoryImpl implements ProjectRepository {
   @override
   Stream<List<Project>> watchAll() => _activeOwner.bind((userId) {
     final query = _db.select(_db.projects)
-      ..where((p) => ownedBy(p.userId, userId))
+      ..where((p) => ownedBy(p.userId, userId) & p.deletedAt.isNull())
       ..orderBy([(p) => OrderingTerm.asc(p.createdAt)]);
     return query.watch().map((rows) => rows.map(_toEntity).toList());
   });
@@ -57,7 +57,10 @@ class ProjectRepositoryImpl implements ProjectRepository {
     final userId = _activeOwner.userId;
     final changed =
         await (_db.update(_db.projects)..where(
-              (p) => p.id.equals(project.id) & ownedBy(p.userId, userId),
+              (p) =>
+                  p.id.equals(project.id) &
+                  ownedBy(p.userId, userId) &
+                  p.deletedAt.isNull(),
             ))
             .write(
               _toRow(
@@ -73,9 +76,51 @@ class ProjectRepositoryImpl implements ProjectRepository {
   @override
   Future<void> delete(String id) async {
     final userId = _activeOwner.userId;
-    await (_db.delete(
-      _db.projects,
-    )..where((p) => p.id.equals(id) & ownedBy(p.userId, userId))).go();
+    final now = DateTime.now().toUtc();
+    await _db.transaction(() async {
+      final changed =
+          await (_db.update(_db.projects)..where(
+                (p) =>
+                    p.id.equals(id) &
+                    ownedBy(p.userId, userId) &
+                    p.deletedAt.isNull(),
+              ))
+              .write(
+                ProjectsCompanion(
+                  deletedAt: Value(now),
+                  updatedAt: Value(now),
+                  syncPending: const Value(true),
+                ),
+              );
+      if (changed == 0) return;
+
+      await (_db.update(_db.tasks)..where(
+            (t) =>
+                t.projectId.equals(id) &
+                ownedBy(t.userId, userId) &
+                t.deletedAt.isNull(),
+          ))
+          .write(
+            TasksCompanion(
+              projectId: const Value(null),
+              updatedAt: Value(now),
+              syncPending: const Value(true),
+            ),
+          );
+      await (_db.update(_db.events)..where(
+            (e) =>
+                e.projectId.equals(id) &
+                ownedBy(e.userId, userId) &
+                e.deletedAt.isNull(),
+          ))
+          .write(
+            EventsCompanion(
+              projectId: const Value(null),
+              updatedAt: Value(now),
+              syncPending: const Value(true),
+            ),
+          );
+    });
   }
 
   Project _toEntity(ProjectRow row) => Project(
@@ -97,5 +142,6 @@ class ProjectRepositoryImpl implements ProjectRepository {
     endDate: project.endDate,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
+    syncPending: true,
   );
 }

@@ -67,6 +67,10 @@ class Projects extends Table {
 
   DateTimeColumn get updatedAt => dateTime()();
 
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  BoolColumn get syncPending => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -109,6 +113,10 @@ class Tasks extends Table {
   DateTimeColumn get createdAt => dateTime()();
 
   DateTimeColumn get updatedAt => dateTime()();
+
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  BoolColumn get syncPending => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -164,6 +172,10 @@ class Events extends Table {
   DateTimeColumn get createdAt => dateTime()();
 
   DateTimeColumn get updatedAt => dateTime()();
+
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  BoolColumn get syncPending => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -223,6 +235,10 @@ class Subscriptions extends Table {
 
   DateTimeColumn get updatedAt => dateTime()();
 
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  BoolColumn get syncPending => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 
@@ -232,7 +248,19 @@ class Subscriptions extends Table {
   List<String> get customConstraints => const ['CHECK (price >= 0)'];
 }
 
-@DriftDatabase(tables: [Projects, Tasks, Events, Subscriptions])
+@DataClassName('SyncPullCursorRow')
+class SyncPullCursors extends Table {
+  TextColumn get userId => text()();
+  TextColumn get syncTable => text()();
+  DateTimeColumn get cursor => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {userId, syncTable};
+}
+
+@DriftDatabase(
+  tables: [Projects, Tasks, Events, Subscriptions, SyncPullCursors],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'chronoshift'));
@@ -248,7 +276,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// เพิ่มขึ้นทีละหนึ่งเมื่อ schema เปลี่ยนและต้องมี upgrade path ชัดเจน
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -288,6 +316,35 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(tasksUserCreatedIdx);
         await m.createIndex(eventsUserDateStartCreatedIdx);
         await m.createIndex(subscriptionsUserCreatedIdx);
+      }
+      if (from < 7) {
+        await m.addColumn(projects, projects.deletedAt);
+        await m.addColumn(projects, projects.syncPending);
+        if (from >= 2) {
+          await m.addColumn(tasks, tasks.deletedAt);
+          await m.addColumn(tasks, tasks.syncPending);
+        }
+        if (from >= 3) {
+          await m.addColumn(events, events.deletedAt);
+          await m.addColumn(events, events.syncPending);
+        }
+        if (from >= 4) {
+          await m.addColumn(subscriptions, subscriptions.deletedAt);
+          await m.addColumn(subscriptions, subscriptions.syncPending);
+        }
+        await m.createTable(syncPullCursors);
+
+        for (final tableName in [
+          'projects',
+          'tasks',
+          'events',
+          'subscriptions',
+        ]) {
+          await customStatement(
+            'UPDATE $tableName '
+            'SET sync_pending = CASE WHEN user_id IS NULL THEN 0 ELSE 1 END',
+          );
+        }
       }
     },
     beforeOpen: (details) async {

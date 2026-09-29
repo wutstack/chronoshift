@@ -4,18 +4,19 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] ทุกตารางหลักมี `deleted_at` และ `sync_pending`
-- [ ] ลบทุกชนิดเป็น soft delete (ตั้ง `deleted_at`, bump `updated_at`, ตั้ง pending) ทั้ง Guest และ User — ไม่มีเส้นทาง hard delete จาก UI เหลือ
-- [ ] ทุก query อ่านใน Space, Time, Sub กรองแถวที่ถูกลบออก (รวม detail, form และ Project picker)
-- [ ] create / update / soft delete / claim Guest data ตั้ง `sync_pending = true` และ `updated_at` ใหม่
-- [ ] ลบ Project → Task/Event ที่ยังไม่ถูกลบของ Project นั้นย้ายเป็น `project_id = null` ใน transaction เดียว พร้อม bump `updated_at` และ pending
-- [ ] Task/Event ที่อ้าง Project ที่ถูก soft delete แสดงในกล่องเข้า (รองรับกรณีลบจากอีกเครื่อง)
-- [ ] ไม่มีการ purge แถวที่ถูก soft delete ออกจากเครื่อง (Task จากอีกเครื่องอาจยังอ้าง Project ที่ถูกลบ)
-- [ ] การตรวจข้อมูล Guest ก่อน claim (จำนวนและ prompt) ไม่นับแถวที่ถูกลบ — Guest ที่ลบหมดแล้วไม่ถูกถาม
-- [ ] v7 มีตาราง pull cursor แยกต่อ User ต่อตาราง (ยังไม่มีใครใช้จนถึง ticket 03 แต่รวมไว้ใน migration นี้เพื่อไม่ต้อง bump schema อีกรอบ)
-- [ ] migration v6 → v7: ข้อมูลรอดครบ, `deleted_at = null`, แถวของ User เป็น pending, แถวของ Guest ไม่ pending
-- [ ] ทำตามกติกา bump schema ใน `docs/NEXT.md` ครบ 4 ข้อ (snapshot, regenerate migration tests, data-survives test, พิสูจน์ว่าเทสต์กัดจริง)
-- [ ] isolation เดิมของ Auth ticket 05 ยังผ่านทั้งหมด
-- [ ] `flutter analyze` สะอาด · `flutter test --coverage` ผ่าน · coverage ≥ 80%
+- [x] ทุกตารางหลักมี `deleted_at` และ `sync_pending`
+- [x] ลบทุกชนิดเป็น soft delete (ตั้ง `deleted_at`, bump `updated_at`, ตั้ง pending) ทั้ง Guest และ User — ไม่มีเส้นทาง hard delete จาก UI เหลือ
+- [x] ทุก query อ่านใน Space, Time, Sub กรองแถวที่ถูกลบออก (รวม detail, form และ Project picker)
+- [x] create / update / soft delete / claim Guest data ตั้ง `sync_pending = true` และ `updated_at` ใหม่
+- [x] ลบ Project → Task/Event ที่ยังไม่ถูกลบของ Project นั้นย้ายเป็น `project_id = null` ใน transaction เดียว พร้อม bump `updated_at` และ pending
+- [x] Task/Event ที่อ้าง Project ที่ถูก soft delete แสดงในกล่องเข้า (รองรับกรณีลบจากอีกเครื่อง)
+- [x] ไม่มีการ purge แถวที่ถูก soft delete ออกจากเครื่อง (Task จากอีกเครื่องอาจยังอ้าง Project ที่ถูกลบ)
+- [x] การตรวจข้อมูล Guest ก่อน claim (จำนวนและ prompt) ไม่นับแถวที่ถูกลบ — Guest ที่ลบหมดแล้วไม่ถูกถาม
+- [x] v7 มีตาราง pull cursor แยกต่อ User ต่อตาราง (ยังไม่มีใครใช้จนถึง ticket 03 แต่รวมไว้ใน migration นี้เพื่อไม่ต้อง bump schema อีกรอบ)
+- [x] migration v6 → v7: ข้อมูลรอดครบ, `deleted_at = null`, แถวของ User เป็น pending, แถวของ Guest ไม่ pending
+- [x] ทำตามกติกา bump schema ใน `docs/NEXT.md` ครบ 4 ข้อ (snapshot, regenerate migration tests, data-survives test, พิสูจน์ว่าเทสต์กัดจริง)
+- [x] isolation เดิมของ Auth ticket 05 ยังผ่านทั้งหมด
+- [x] `flutter analyze` สะอาด · `flutter test --coverage` ผ่าน · coverage ≥ 80%
+- [x] Manual Android smoke ผ่านตาม `01-soft-delete-sync-pending-android-smoke.md`

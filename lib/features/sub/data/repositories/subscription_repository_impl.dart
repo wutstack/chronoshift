@@ -25,7 +25,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   @override
   Stream<List<Subscription>> watchAll() => _activeOwner.bind((userId) {
     final query = _db.select(_db.subscriptions)
-      ..where((s) => ownedBy(s.userId, userId))
+      ..where((s) => ownedBy(s.userId, userId) & s.deletedAt.isNull())
       ..orderBy([(s) => OrderingTerm.asc(s.createdAt)]);
     return query.watch().map((rows) => rows.map(_toEntity).toList());
   });
@@ -73,7 +73,10 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     final userId = _activeOwner.userId;
     final changed =
         await (_db.update(_db.subscriptions)..where(
-              (s) => s.id.equals(subscription.id) & ownedBy(s.userId, userId),
+              (s) =>
+                  s.id.equals(subscription.id) &
+                  ownedBy(s.userId, userId) &
+                  s.deletedAt.isNull(),
             ))
             .write(
               _toRow(
@@ -92,9 +95,20 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   @override
   Future<void> delete(String id) async {
     final userId = _activeOwner.userId;
-    await (_db.delete(
-      _db.subscriptions,
-    )..where((s) => s.id.equals(id) & ownedBy(s.userId, userId))).go();
+    final now = DateTime.now().toUtc();
+    await (_db.update(_db.subscriptions)..where(
+          (s) =>
+              s.id.equals(id) &
+              ownedBy(s.userId, userId) &
+              s.deletedAt.isNull(),
+        ))
+        .write(
+          SubscriptionsCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            syncPending: const Value(true),
+          ),
+        );
   }
 
   Subscription _toEntity(SubscriptionRow row) => Subscription(
@@ -133,5 +147,6 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     status: subscription.status,
     createdAt: subscription.createdAt,
     updatedAt: subscription.updatedAt,
+    syncPending: true,
   );
 }

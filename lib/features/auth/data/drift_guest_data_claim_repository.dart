@@ -15,7 +15,7 @@ class DriftGuestDataClaimRepository implements GuestDataClaimRepository {
     ) async {
       final query = _db.customSelect(
         'SELECT id FROM ${table.actualTableName} '
-        'WHERE user_id IS NULL ORDER BY id',
+        'WHERE user_id IS NULL AND deleted_at IS NULL ORDER BY id',
         readsFrom: {table},
       );
       final rows = await query.get();
@@ -51,16 +51,43 @@ class DriftGuestDataClaimRepository implements GuestDataClaimRepository {
     }
 
     await _db.transaction(() async {
-      await (_db.update(_db.projects)..where((row) => row.userId.isNull()))
-          .write(ProjectsCompanion(userId: Value(userId)));
-      await (_db.update(_db.tasks)..where((row) => row.userId.isNull())).write(
-        TasksCompanion(userId: Value(userId)),
+      final now = DateTime.now().toUtc();
+      await (_db.update(
+        _db.projects,
+      )..where((row) => row.userId.isNull() & row.deletedAt.isNull())).write(
+        ProjectsCompanion(
+          userId: Value(userId),
+          updatedAt: Value(now),
+          syncPending: const Value(true),
+        ),
       );
-      await (_db.update(_db.events)..where((row) => row.userId.isNull())).write(
-        EventsCompanion(userId: Value(userId)),
+      await (_db.update(
+        _db.tasks,
+      )..where((row) => row.userId.isNull() & row.deletedAt.isNull())).write(
+        TasksCompanion(
+          userId: Value(userId),
+          updatedAt: Value(now),
+          syncPending: const Value(true),
+        ),
       );
-      await (_db.update(_db.subscriptions)..where((row) => row.userId.isNull()))
-          .write(SubscriptionsCompanion(userId: Value(userId)));
+      await (_db.update(
+        _db.events,
+      )..where((row) => row.userId.isNull() & row.deletedAt.isNull())).write(
+        EventsCompanion(
+          userId: Value(userId),
+          updatedAt: Value(now),
+          syncPending: const Value(true),
+        ),
+      );
+      await (_db.update(
+        _db.subscriptions,
+      )..where((row) => row.userId.isNull() & row.deletedAt.isNull())).write(
+        SubscriptionsCompanion(
+          userId: Value(userId),
+          updatedAt: Value(now),
+          syncPending: const Value(true),
+        ),
+      );
     });
   }
 }
