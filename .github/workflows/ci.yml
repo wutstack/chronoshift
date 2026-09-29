@@ -56,3 +56,20 @@ jobs:
 
       - name: Run pgTAP database tests
         run: supabase test db
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.0
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies for SyncRemote contract
+        run: flutter pub get
+
+      - name: Run SyncRemote contract against local Supabase
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          flutter test test/features/sync/supabase_sync_remote_contract_test.dart \
+            --dart-define=SUPABASE_TEST_URL="$API_URL" \
+            --dart-define=SUPABASE_TEST_ANON_KEY="$ANON_KEY"

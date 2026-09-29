@@ -1,0 +1,159 @@
+import 'package:chronoshifts/features/sync/data/supabase_sync_remote.dart';
+import 'package:chronoshifts/features/sync/domain/sync_remote.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+const _url = String.fromEnvironment('SUPABASE_TEST_URL');
+const _anonKey = String.fromEnvironment('SUPABASE_TEST_ANON_KEY');
+
+Future<void> _authenticate(SupabaseClient client, String email) async {
+  const password = 'ChronoShift-contract-123!';
+  try {
+    await client.auth.signUp(email: email, password: password);
+  } on AuthException {
+    await client.auth.signInWithPassword(email: email, password: password);
+  }
+}
+
+SyncProject _project({
+  required String id,
+  required String userId,
+  required String name,
+  required DateTime updatedAt,
+  DateTime? deletedAt,
+}) => SyncProject(
+  id: id,
+  userId: userId,
+  name: name,
+  color: 'green',
+  createdAt: DateTime.utc(2026),
+  updatedAt: updatedAt,
+  deletedAt: deletedAt,
+);
+
+void main() {
+  final skip = _url.isEmpty || _anonKey.isEmpty
+      ? 'Requires local Supabase contract-test dart-defines.'
+      : false;
+
+  test(
+    'SupabaseSyncRemote matches Project sync contract',
+    () async {
+      final clientA = SupabaseClient(_url, _anonKey);
+      final clientB = SupabaseClient(_url, _anonKey);
+      addTearDown(clientA.dispose);
+      addTearDown(clientB.dispose);
+
+      await _authenticate(clientA, 'sync-contract-a@chronoshift.local');
+      await _authenticate(clientB, 'sync-contract-b@chronoshift.local');
+      final userA = clientA.auth.currentUser!.id;
+      final userB = clientB.auth.currentUser!.id;
+      final remoteA = SupabaseSyncRemote(client: clientA, pageSize: 1);
+      final remoteB = SupabaseSyncRemote(client: clientB, pageSize: 1);
+      final newer = DateTime.utc(2026, 9, 29, 8);
+      final older = newer.subtract(const Duration(hours: 1));
+
+      final outcomes = await remoteA.push(SyncTable.projects, [
+        _project(
+          id: '11111111-1111-4111-8111-111111111111',
+          userId: userA,
+          name: 'first',
+          updatedAt: newer,
+        ),
+        _project(
+          id: '22222222-2222-4222-8222-222222222222',
+          userId: userA,
+          name: 'second',
+          updatedAt: newer,
+        ),
+      ]);
+      expect(outcomes.every((outcome) => outcome.isAccepted), isTrue);
+
+      final mixed = await remoteA.push(SyncTable.projects, [
+        _project(
+          id: '44444444-4444-4444-8444-444444444444',
+          userId: userA,
+          name: 'valid after batch failure',
+          updatedAt: newer,
+        ),
+        _project(
+          id: '55555555-5555-4555-8555-555555555555',
+          userId: userB,
+          name: 'wrong owner',
+          updatedAt: newer,
+        ),
+      ]);
+      expect(mixed, hasLength(2));
+      expect(mixed.first.isAccepted, isTrue);
+      expect(mixed.last.isAccepted, isFalse);
+      expect(mixed.last.reason, isNotEmpty);
+
+      final firstPull = await remoteA.pullSince(SyncTable.projects, null);
+      expect(
+        firstPull.projects.map((row) => row.name),
+        containsAll(['first', 'second']),
+      );
+      expect(firstPull.nextCursor, isNotNull);
+
+      final stale = await remoteA.push(SyncTable.projects, [
+        _project(
+          id: '11111111-1111-4111-8111-111111111111',
+          userId: userA,
+          name: 'stale',
+          updatedAt: older,
+          deletedAt: older,
+        ),
+      ]);
+      expect(stale.single.isAccepted, isTrue);
+      final afterStale = await remoteA.pullSince(
+        SyncTable.projects,
+        firstPull.nextCursor,
+      );
+      expect(
+        afterStale.projects
+            .where((row) => row.id == '11111111-1111-4111-8111-111111111111')
+            .every((row) => row.name == 'first' && row.deletedAt == null),
+        isTrue,
+      );
+
+      final tombstoneAt = newer.add(const Duration(hours: 1));
+      await remoteA.push(SyncTable.projects, [
+        _project(
+          id: '11111111-1111-4111-8111-111111111111',
+          userId: userA,
+          name: 'first',
+          updatedAt: tombstoneAt,
+          deletedAt: tombstoneAt,
+        ),
+      ]);
+      final tombstones = await remoteA.pullSince(
+        SyncTable.projects,
+        firstPull.nextCursor,
+      );
+      expect(
+        tombstones.projects.any(
+          (row) =>
+              row.id == '11111111-1111-4111-8111-111111111111' &&
+              row.deletedAt != null,
+        ),
+        isTrue,
+      );
+
+      await remoteB.push(SyncTable.projects, [
+        _project(
+          id: '33333333-3333-4333-8333-333333333333',
+          userId: userB,
+          name: 'other owner',
+          updatedAt: newer,
+        ),
+      ]);
+      final ownerAView = await remoteA.pullSince(SyncTable.projects, null);
+      expect(ownerAView.projects.every((row) => row.userId == userA), isTrue);
+      expect(
+        ownerAView.projects.map((row) => row.name),
+        isNot(contains('other owner')),
+      );
+    },
+    skip: skip,
+  );
+}

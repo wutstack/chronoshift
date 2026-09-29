@@ -26,6 +26,10 @@ import 'package:chronoshifts/features/sub/data/repositories/subscription_reposit
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/sub/domain/usecases/subscription_usecases.dart';
 import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
+import 'package:chronoshifts/features/sync/data/project_sync_service.dart';
+import 'package:chronoshifts/features/sync/data/supabase_sync_remote.dart';
+import 'package:chronoshifts/features/sync/domain/sync_remote.dart';
+import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:chronoshifts/features/time/data/repositories/event_repository_impl.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:chronoshifts/features/time/domain/usecases/event_usecases.dart';
@@ -49,6 +53,7 @@ final GetIt getIt = GetIt.instance;
 void configureDependencies({
   AppDatabase? database,
   AuthRepository? authRepository,
+  SyncRemote? syncRemote,
 }) {
   getIt
     ..registerLazySingleton<GoRouter>(
@@ -94,6 +99,24 @@ void configureDependencies({
         getIt<GuestDataClaimRepository>(),
         getIt<GuestClaimDecisionStore>(),
       ),
+      dispose: (cubit) => cubit.close(),
+    )
+    ..registerLazySingleton<SyncRemote>(
+      () =>
+          syncRemote ??
+          (AuthConfig.isSupabaseConfigured
+              ? SupabaseSyncRemote()
+              : const DisabledSyncRemote()),
+    )
+    ..registerLazySingleton<ProjectSyncService>(
+      () => ProjectSyncService(
+        getIt<AppDatabase>(),
+        getIt<ActiveOwner>(),
+        getIt<SyncRemote>(),
+      ),
+    )
+    ..registerLazySingleton<SyncCubit>(
+      () => SyncCubit(getIt<ProjectSyncService>()),
       dispose: (cubit) => cubit.close(),
     )
     ..registerLazySingleton<ProjectRepository>(

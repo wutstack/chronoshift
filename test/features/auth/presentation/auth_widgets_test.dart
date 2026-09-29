@@ -10,6 +10,8 @@ import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/account_sheet.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/auth_settings_section.dart';
+import 'package:chronoshifts/features/sync/data/project_sync_service.dart';
+import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,9 +125,19 @@ Widget _host(
   AuthCubit cubit,
   Widget child, {
   TextScaler textScaler = TextScaler.noScaling,
+  SyncCubit? syncCubit,
 }) {
-  return BlocProvider.value(
-    value: cubit,
+  return MultiBlocProvider(
+    providers: [
+      BlocProvider.value(value: cubit),
+      BlocProvider(
+        create: (_) =>
+            syncCubit ??
+            SyncCubit.forTest(
+              () async => const ProjectSyncResult(rejected: 0, skippedOwner: 0),
+            ),
+      ),
+    ],
     child: MaterialApp(
       theme: buildLightTheme(),
       home: Scaffold(
@@ -442,6 +454,24 @@ void main() {
     expect(find.text('ผู้ใช้ทดสอบ'), findsOneWidget);
   });
 
+  testWidgets('signed-in Settings can reopen Account and manual sync', (
+    tester,
+  ) async {
+    repository.emitUser(_signedInUser);
+    await tester.pump();
+    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+
+    expect(find.bySemanticsLabel('บัญชี'), findsOneWidget);
+    _expectAtLeast48(tester, find.bySemanticsLabel('บัญชี'));
+
+    await tester.tap(find.bySemanticsLabel('บัญชี'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ซิงก์ล่าสุด ยังไม่เคย'), findsOneWidget);
+    expect(find.text('ซิงก์ตอนนี้'), findsOneWidget);
+    _expectAtLeast48(tester, find.bySemanticsLabel('ซิงก์ตอนนี้'));
+  });
+
   testWidgets('sign-out and confirmation controls expose 48px tap targets', (
     tester,
   ) async {
@@ -543,5 +573,79 @@ void main() {
     expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
     expect(find.textContaining('เซสชันของบัญชีนี้สิ้นสุดแล้ว'), findsOneWidget);
     expect(find.textContaining('AuthException'), findsNothing);
+  });
+
+  testWidgets(
+    'signed-in Account shows sync idle, running, success and failure',
+    (
+      tester,
+    ) async {
+      repository.emitUser(_signedInUser);
+      await tester.pump();
+
+      final pending = Completer<ProjectSyncResult>();
+      final sync = SyncCubit.forTest(() => pending.future);
+      await tester.pumpWidget(
+        _host(cubit, const AccountSheet(), syncCubit: sync),
+      );
+
+      expect(find.text('ซิงก์ล่าสุด ยังไม่เคย'), findsOneWidget);
+      expect(find.text('ซิงก์ตอนนี้'), findsOneWidget);
+      _expectAtLeast48(tester, find.bySemanticsLabel('ซิงก์ตอนนี้'));
+
+      await tester.tap(find.text('ซิงก์ตอนนี้'));
+      await tester.pump();
+      expect(find.text('กำลังซิงก์…'), findsOneWidget);
+
+      pending.complete(
+        const ProjectSyncResult(rejected: 0, skippedOwner: 0),
+      );
+      await tester.pump();
+      expect(find.textContaining('ซิงก์ล่าสุด '), findsOneWidget);
+      expect(find.text('กำลังซิงก์…'), findsNothing);
+
+      final failing = SyncCubit.forTest(() async => throw Exception('offline'));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _host(cubit, const AccountSheet(), syncCubit: failing),
+      );
+      await tester.tap(find.text('ซิงก์ตอนนี้'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('ซิงก์ไม่สำเร็จ · ลองอีกครั้ง'), findsOneWidget);
+      expect(owner.userId, 'user-a');
+    },
+  );
+
+  testWidgets(
+    'sync controls remain usable with large text and reduced motion',
+    (tester) async {
+      repository.emitUser(_signedInUser);
+      await tester.pump();
+      final sync = SyncCubit.forTest(
+        () async => const ProjectSyncResult(rejected: 0, skippedOwner: 0),
+      );
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            textScaler: TextScaler.linear(2),
+            disableAnimations: true,
+          ),
+          child: _host(cubit, const AccountSheet(), syncCubit: sync),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('ซิงก์ตอนนี้'), findsOneWidget);
+      _expectAtLeast48(tester, find.bySemanticsLabel('ซิงก์ตอนนี้'));
+    },
+  );
+
+  testWidgets('Guest Account does not expose sync controls', (tester) async {
+    await tester.pumpWidget(_host(cubit, const AccountSheet()));
+
+    expect(find.text('ซิงก์ตอนนี้'), findsNothing);
   });
 }

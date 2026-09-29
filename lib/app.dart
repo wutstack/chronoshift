@@ -9,6 +9,7 @@ import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cu
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
+import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:flutter/material.dart';
@@ -54,6 +55,7 @@ class _ChronoShiftAppState extends State<ChronoShiftApp>
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: getIt<AuthCubit>()),
+        BlocProvider.value(value: getIt<SyncCubit>()),
         BlocProvider.value(value: getIt<ThemeCubit>()),
         BlocProvider.value(value: getIt<SubVisibilityCubit>()),
         BlocProvider.value(value: getIt<ProjectsCubit>()..start()),

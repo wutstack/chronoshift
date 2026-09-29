@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -66,6 +67,10 @@ class AccountSheet extends StatelessWidget {
                 avatarUrl: user.avatarUrl,
               ),
               const SizedBox(height: 18),
+              if (!state.needsGuestDecision) ...[
+                const _SyncSection(),
+                const SizedBox(height: 18),
+              ],
               if (state.needsGuestDecision)
                 _GuestClaimDecision(state: state)
               else
@@ -77,6 +82,68 @@ class AccountSheet extends StatelessWidget {
                 ),
             ],
           ],
+        );
+      },
+    );
+  }
+}
+
+class _SyncSection extends StatelessWidget {
+  const _SyncSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<SyncCubit, SyncState>(
+      builder: (context, state) {
+        final syncing = state.status == SyncStatus.syncing;
+        final failed = state.status == SyncStatus.failed;
+        final last = state.lastSuccessAt?.toLocal();
+        final lastText = last == null
+            ? 'ซิงก์ล่าสุด ยังไม่เคย'
+            : 'ซิงก์ล่าสุด ${last.day.toString().padLeft(2, '0')}/'
+                  '${last.month.toString().padLeft(2, '0')}/${last.year} '
+                  '${last.hour.toString().padLeft(2, '0')}:'
+                  '${last.minute.toString().padLeft(2, '0')}';
+        return Semantics(
+          container: true,
+          label: 'สถานะซิงก์',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(lastText, style: Theme.of(context).textTheme.bodySmall),
+              if (syncing) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: const Text('กำลังซิงก์…'),
+                ),
+              ],
+              if (failed) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: const Text('ซิงก์ไม่สำเร็จ · ลองอีกครั้ง'),
+                ),
+              ],
+              if (state.rejected > 0) ...[
+                const SizedBox(height: 8),
+                Text('ยังซิงก์ไม่สำเร็จ ${state.rejected} รายการ'),
+              ],
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: syncing
+                    ? null
+                    : () => unawaited(context.read<SyncCubit>().syncNow()),
+                icon: syncing
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync_rounded),
+                label: const Text('ซิงก์ตอนนี้'),
+              ),
+            ],
+          ),
         );
       },
     );
