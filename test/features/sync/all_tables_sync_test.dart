@@ -1,0 +1,555 @@
+import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/ownership/active_owner.dart';
+import 'package:chronoshifts/features/auth/data/drift_guest_data_claim_repository.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sync/data/project_sync_service.dart';
+import 'package:chronoshifts/features/sync/domain/sync_remote.dart';
+import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _RecordingRemote implements SyncRemote {
+  final calls = <SyncTable>[];
+  String? rejectId;
+  void Function(SyncTable table)? onPush;
+  final cloud = <SyncTable, List<SyncProject>>{};
+
+  @override
+  Future<List<SyncPushOutcome>> push(
+    SyncTable table,
+    List<SyncProject> rows,
+  ) async {
+    calls.add(table);
+    onPush?.call(table);
+    return rows.map((row) {
+      if (row.id == rejectId) {
+        return SyncPushOutcome.rejected(row.id, 'rejected');
+      }
+      final rows = cloud.putIfAbsent(table, () => []);
+      final existing = rows.where((r) => r.id == row.id).firstOrNull;
+      if (existing == null || row.updatedAt.isAfter(existing.updatedAt)) {
+        rows
+          ..removeWhere((r) => r.id == row.id)
+          ..add(row);
+      }
+      return SyncPushOutcome.accepted(row.id);
+    }).toList();
+  }
+
+  @override
+  Future<SyncPullPage> pullSince(SyncTable table, DateTime? cursor) async {
+    calls.add(table);
+    return SyncPullPage(
+      projects: cloud[table] ?? const [],
+      hasMore: false,
+    );
+  }
+}
+
+void main() {
+  late AppDatabase db;
+  late ActiveOwner owner;
+  late _RecordingRemote remote;
+  late ProjectSyncService service;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    owner = ActiveOwner('user-a');
+    remote = _RecordingRemote();
+    service = ProjectSyncService(db, owner, remote);
+  });
+
+  tearDown(() async {
+    await owner.close();
+    await db.close();
+  });
+
+  test('syncs all tables with Project push/pull before child tables', () async {
+    final now = DateTime.utc(2026, 9, 30);
+    await db
+        .into(db.projects)
+        .insert(
+          ProjectsCompanion.insert(
+            id: 'p',
+            userId: const Value('user-a'),
+            name: 'P',
+            color: 'green',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 't',
+            userId: const Value('user-a'),
+            projectId: const Value('p'),
+            title: 'T',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(
+            id: 'e',
+            userId: const Value('user-a'),
+            projectId: const Value('p'),
+            title: 'E',
+            eventDate: now,
+            startTime: const Duration(hours: 9),
+            endTime: const Duration(hours: 10),
+            kind: EventKind.online,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.subscriptions)
+        .insert(
+          SubscriptionsCompanion.insert(
+            id: 's',
+            userId: const Value('user-a'),
+            name: 'S',
+            category: SubCategory.other,
+            billingCycle: BillingCycle.monthly,
+            price: 99,
+            nextBillingDate: now,
+            status: SubscriptionStatus.active,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    final result = await service.syncNow();
+
+    expect(result.rejected, 0);
+    expect(remote.cloud[SyncTable.tasks]!.single.id, 't');
+    expect(remote.cloud[SyncTable.events]!.single.id, 'e');
+    expect(remote.cloud[SyncTable.subscriptions]!.single.id, 's');
+    expect(remote.calls.take(2), [SyncTable.projects, SyncTable.projects]);
+    expect((await db.select(db.tasks).getSingle()).syncPending, isFalse);
+    expect((await db.select(db.events).getSingle()).syncPending, isFalse);
+    expect(
+      (await db.select(db.subscriptions).getSingle()).syncPending,
+      isFalse,
+    );
+  });
+
+  test(
+    'deleted Project moves Task and Event to Inbox before child push',
+    () async {
+      final now = DateTime.utc(2026, 9, 30);
+      await db
+          .into(db.projects)
+          .insert(
+            ProjectsCompanion.insert(
+              id: 'p',
+              userId: const Value('user-a'),
+              name: 'P',
+              color: 'green',
+              createdAt: now,
+              updatedAt: now,
+              deletedAt: Value(now),
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 't',
+              userId: const Value('user-a'),
+              projectId: const Value('p'),
+              title: 'T',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: 'e',
+              userId: const Value('user-a'),
+              projectId: const Value('p'),
+              title: 'E',
+              eventDate: now,
+              startTime: const Duration(hours: 9),
+              endTime: const Duration(hours: 10),
+              kind: EventKind.online,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      await service.syncNow();
+
+      expect((await db.select(db.tasks).getSingle()).projectId, isNull);
+      expect((await db.select(db.events).getSingle()).projectId, isNull);
+      expect(remote.cloud[SyncTable.tasks]!.single.projectId, isNull);
+      expect(remote.cloud[SyncTable.events]!.single.projectId, isNull);
+      expect(
+        (await db.select(db.tasks).getSingle()).updatedAt.isAfter(now),
+        isTrue,
+      );
+      expect(
+        (await db.select(db.events).getSingle()).updatedAt.isAfter(now),
+        isTrue,
+      );
+    },
+  );
+
+  test('rejected row stays pending while other rows continue', () async {
+    final now = DateTime.utc(2026, 9, 30);
+    for (final id in ['bad', 'good']) {
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: id,
+              userId: const Value('user-a'),
+              title: id,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    }
+    remote.rejectId = 'bad';
+
+    final result = await service.syncNow();
+
+    final rows = await db.select(db.tasks).get();
+    expect(result.rejected, 1);
+    expect(rows.singleWhere((r) => r.id == 'bad').syncPending, isTrue);
+    expect(rows.singleWhere((r) => r.id == 'good').syncPending, isFalse);
+    expect(remote.cloud[SyncTable.tasks]!.single.id, 'good');
+  });
+  test(
+    'owner change after Project push does not reconcile child rows',
+    () async {
+      final now = DateTime.utc(2026, 9, 30);
+      await db
+          .into(db.projects)
+          .insert(
+            ProjectsCompanion.insert(
+              id: 'p',
+              userId: const Value('user-a'),
+              name: 'P',
+              color: 'green',
+              createdAt: now,
+              updatedAt: now,
+              deletedAt: Value(now),
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 't',
+              userId: const Value('user-a'),
+              projectId: const Value('p'),
+              title: 'T',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      remote.onPush = (table) {
+        if (table == SyncTable.projects) owner.setUserId(null);
+      };
+
+      await service.syncNow();
+
+      final task = await db.select(db.tasks).getSingle();
+      expect(task.projectId, 'p');
+      expect(task.syncPending, isTrue);
+    },
+  );
+
+  test('claimed Guest rows from all four tables upload on next sync', () async {
+    final now = DateTime.utc(2026, 9, 30);
+    await db
+        .into(db.projects)
+        .insert(
+          ProjectsCompanion.insert(
+            id: 'p',
+            name: 'P',
+            color: 'green',
+            createdAt: now,
+            updatedAt: now,
+            syncPending: const Value(false),
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 't',
+            projectId: const Value('p'),
+            title: 'T',
+            createdAt: now,
+            updatedAt: now,
+            syncPending: const Value(false),
+          ),
+        );
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(
+            id: 'e',
+            projectId: const Value('p'),
+            title: 'E',
+            eventDate: now,
+            startTime: const Duration(hours: 9),
+            endTime: const Duration(hours: 10),
+            kind: EventKind.online,
+            createdAt: now,
+            updatedAt: now,
+            syncPending: const Value(false),
+          ),
+        );
+    await db
+        .into(db.subscriptions)
+        .insert(
+          SubscriptionsCompanion.insert(
+            id: 's',
+            name: 'S',
+            category: SubCategory.other,
+            billingCycle: BillingCycle.monthly,
+            price: 99,
+            nextBillingDate: now,
+            status: SubscriptionStatus.active,
+            createdAt: now,
+            updatedAt: now,
+            syncPending: const Value(false),
+          ),
+        );
+    final claims = DriftGuestDataClaimRepository(db);
+    await claims.claimAll('user-a');
+
+    await service.syncNow();
+
+    for (final table in SyncTable.values) {
+      expect(remote.cloud[table], hasLength(1), reason: table.name);
+      expect(remote.cloud[table]!.single.userId, 'user-a');
+    }
+  });
+
+  test(
+    'two devices converge all four tables with LWW edit conflicts',
+    () async {
+      final otherDb = AppDatabase(NativeDatabase.memory());
+      final otherOwner = ActiveOwner('user-a');
+      final otherService = ProjectSyncService(otherDb, otherOwner, remote);
+      addTearDown(() async {
+        await otherOwner.close();
+        await otherDb.close();
+      });
+      final now = DateTime.utc(2026, 9, 30, 8);
+      await db
+          .into(db.projects)
+          .insert(
+            ProjectsCompanion.insert(
+              id: 'p',
+              userId: const Value('user-a'),
+              name: 'P',
+              color: 'green',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 't',
+              userId: const Value('user-a'),
+              projectId: const Value('p'),
+              title: 'old',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: 'e',
+              userId: const Value('user-a'),
+              projectId: const Value('p'),
+              title: 'E',
+              eventDate: now,
+              startTime: const Duration(hours: 9),
+              endTime: const Duration(hours: 10),
+              kind: EventKind.online,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.subscriptions)
+          .insert(
+            SubscriptionsCompanion.insert(
+              id: 's',
+              userId: const Value('user-a'),
+              name: 'S',
+              category: SubCategory.other,
+              billingCycle: BillingCycle.monthly,
+              price: 99,
+              nextBillingDate: now,
+              status: SubscriptionStatus.active,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await service.syncNow();
+      await otherService.syncNow();
+      expect(await otherDb.select(otherDb.projects).get(), hasLength(1));
+      expect(await otherDb.select(otherDb.tasks).get(), hasLength(1));
+      expect(await otherDb.select(otherDb.events).get(), hasLength(1));
+      expect(await otherDb.select(otherDb.subscriptions).get(), hasLength(1));
+
+      final newer = now.add(const Duration(minutes: 2));
+      final older = now.add(const Duration(minutes: 1));
+      await (db.update(db.tasks)..where((t) => t.id.equals('t'))).write(
+        TasksCompanion(
+          title: const Value('newer'),
+          updatedAt: Value(newer),
+          syncPending: const Value(true),
+        ),
+      );
+      await (otherDb.update(
+        otherDb.tasks,
+      )..where((t) => t.id.equals('t'))).write(
+        TasksCompanion(
+          title: const Value('older'),
+          updatedAt: Value(older),
+          syncPending: const Value(true),
+        ),
+      );
+      await otherService.syncNow();
+      await service.syncNow();
+      await otherService.syncNow();
+
+      expect((await otherDb.select(otherDb.tasks).getSingle()).title, 'newer');
+    },
+  );
+
+  test(
+    'offline Project delete plus newer Task becomes Inbox on both devices',
+    () async {
+      final otherDb = AppDatabase(NativeDatabase.memory());
+      final otherOwner = ActiveOwner('user-a');
+      final otherService = ProjectSyncService(otherDb, otherOwner, remote);
+      addTearDown(() async {
+        await otherOwner.close();
+        await otherDb.close();
+      });
+      final now = DateTime.utc(2026, 9, 30, 8);
+      await db
+          .into(db.projects)
+          .insert(
+            ProjectsCompanion.insert(
+              id: 'p',
+              userId: const Value('user-a'),
+              name: 'P',
+              color: 'green',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await service.syncNow();
+      await otherService.syncNow();
+
+      final deletedAt = now.add(const Duration(minutes: 1));
+      await (db.update(db.projects)..where((p) => p.id.equals('p'))).write(
+        ProjectsCompanion(
+          deletedAt: Value(deletedAt),
+          updatedAt: Value(deletedAt),
+          syncPending: const Value(true),
+        ),
+      );
+      final taskAt = now.add(const Duration(minutes: 2));
+      await otherDb
+          .into(otherDb.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 't',
+              userId: const Value('user-a'),
+              projectId: const Value('p'),
+              title: 'late task',
+              createdAt: taskAt,
+              updatedAt: taskAt,
+            ),
+          );
+
+      await otherService.syncNow();
+      await service.syncNow();
+      await otherService.syncNow();
+      await service.syncNow();
+
+      expect((await db.select(db.tasks).getSingle()).projectId, isNull);
+      expect(
+        (await otherDb.select(otherDb.tasks).getSingle()).projectId,
+        isNull,
+      );
+      expect(remote.cloud[SyncTable.tasks]!.single.projectId, isNull);
+    },
+  );
+  test('two-device edit/delete conflict keeps the newer tombstone', () async {
+    final otherDb = AppDatabase(NativeDatabase.memory());
+    final otherOwner = ActiveOwner('user-a');
+    final otherService = ProjectSyncService(otherDb, otherOwner, remote);
+    addTearDown(() async {
+      await otherOwner.close();
+      await otherDb.close();
+    });
+    final now = DateTime.utc(2026, 9, 30, 8);
+    await db
+        .into(db.subscriptions)
+        .insert(
+          SubscriptionsCompanion.insert(
+            id: 's',
+            userId: const Value('user-a'),
+            name: 'S',
+            category: SubCategory.other,
+            billingCycle: BillingCycle.monthly,
+            price: 99,
+            nextBillingDate: now,
+            status: SubscriptionStatus.active,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await service.syncNow();
+    await otherService.syncNow();
+
+    final editAt = now.add(const Duration(minutes: 1));
+    await (db.update(db.subscriptions)..where((s) => s.id.equals('s'))).write(
+      SubscriptionsCompanion(
+        name: const Value('edited'),
+        updatedAt: Value(editAt),
+        syncPending: const Value(true),
+      ),
+    );
+    final deleteAt = now.add(const Duration(minutes: 2));
+    await (otherDb.update(
+      otherDb.subscriptions,
+    )..where((s) => s.id.equals('s'))).write(
+      SubscriptionsCompanion(
+        deletedAt: Value(deleteAt),
+        updatedAt: Value(deleteAt),
+        syncPending: const Value(true),
+      ),
+    );
+
+    await service.syncNow();
+    await otherService.syncNow();
+    await service.syncNow();
+
+    expect((await db.select(db.subscriptions).getSingle()).deletedAt, deleteAt);
+    expect(remote.cloud[SyncTable.subscriptions]!.single.deletedAt, deleteAt);
+  });
+}

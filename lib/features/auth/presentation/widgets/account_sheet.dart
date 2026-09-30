@@ -127,7 +127,7 @@ class _SyncSection extends StatelessWidget {
               ],
               if (state.rejected > 0) ...[
                 const SizedBox(height: 8),
-                Text('ยังซิงก์ไม่สำเร็จ ${state.rejected} รายการ'),
+                Text('ซิงก์ไม่สำเร็จบางรายการ · ${state.rejected} รายการ'),
               ],
               const SizedBox(height: 10),
               FilledButton.icon(

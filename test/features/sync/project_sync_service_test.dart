@@ -23,6 +23,7 @@ class _FakeRemote implements SyncRemote {
     SyncTable table,
     List<SyncProject> rows,
   ) async {
+    if (table != SyncTable.projects) return const [];
     final result = <SyncPushOutcome>[];
     for (final row in rows) {
       await onPush?.call(row);
@@ -42,6 +43,9 @@ class _FakeRemote implements SyncRemote {
 
   @override
   Future<SyncPullPage> pullSince(SyncTable table, DateTime? cursor) async {
+    if (table != SyncTable.projects) {
+      return const SyncPullPage(projects: [], hasMore: false);
+    }
     final overlap = cursor?.subtract(const Duration(seconds: 2));
     final rows =
         server.rows.values

@@ -1,25 +1,65 @@
-enum SyncTable { projects }
+enum SyncTable { projects, tasks, events, subscriptions }
 
 class SyncProject {
   const SyncProject({
     required this.id,
     required this.userId,
-    required this.name,
-    required this.color,
     required this.createdAt,
     required this.updatedAt,
+    this.name,
+    this.color,
+    this.projectId,
+    this.title,
+    this.done,
     this.startDate,
     this.endDate,
+    this.detail,
+    this.note,
+    this.eventDate,
+    this.startTime,
+    this.endTime,
+    this.kind,
+    this.meetingLink,
+    this.travelMinutes,
+    this.category,
+    this.billingCycle,
+    this.price,
+    this.currency,
+    this.nextBillingDate,
+    this.payment,
+    this.account,
+    this.autoRenew,
+    this.status,
     this.deletedAt,
     this.serverUpdatedAt,
   });
 
   final String id;
   final String userId;
-  final String name;
-  final String color;
+  final String? name;
+  final String? color;
+  final String? projectId;
+  final String? title;
+  final bool? done;
   final DateTime? startDate;
   final DateTime? endDate;
+  final String? detail;
+  final String? note;
+  final DateTime? eventDate;
+  final Duration? startTime;
+  final Duration? endTime;
+  final String? kind;
+  final String? meetingLink;
+  final int? travelMinutes;
+  final String? category;
+  final String? billingCycle;
+  final double? price;
+  final String? currency;
+  final DateTime? nextBillingDate;
+  final String? payment;
+  final String? account;
+  final bool? autoRenew;
+  final String? status;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -30,8 +70,28 @@ class SyncProject {
     userId: userId,
     name: name,
     color: color,
+    projectId: projectId,
+    title: title,
+    done: done,
     startDate: startDate,
     endDate: endDate,
+    detail: detail,
+    note: note,
+    eventDate: eventDate,
+    startTime: startTime,
+    endTime: endTime,
+    kind: kind,
+    meetingLink: meetingLink,
+    travelMinutes: travelMinutes,
+    category: category,
+    billingCycle: billingCycle,
+    price: price,
+    currency: currency,
+    nextBillingDate: nextBillingDate,
+    payment: payment,
+    account: account,
+    autoRenew: autoRenew,
+    status: status,
     createdAt: createdAt,
     updatedAt: updatedAt,
     deletedAt: deletedAt,
@@ -42,7 +102,6 @@ class SyncProject {
 class SyncPushOutcome {
   const SyncPushOutcome.accepted(this.id) : reason = null;
   const SyncPushOutcome.rejected(this.id, this.reason);
-
   final String id;
   final String? reason;
   bool get isAccepted => reason == null;
@@ -54,7 +113,6 @@ class SyncPullPage {
     required this.hasMore,
     this.nextCursor,
   });
-
   final List<SyncProject> projects;
   final DateTime? nextCursor;
   final bool hasMore;
@@ -62,19 +120,15 @@ class SyncPullPage {
 
 class DisabledSyncRemote implements SyncRemote {
   const DisabledSyncRemote();
-
   @override
   Future<List<SyncPushOutcome>> push(
     SyncTable table,
     List<SyncProject> rows,
-  ) async {
-    throw StateError('Sync unavailable');
-  }
+  ) async => throw StateError('Sync unavailable');
 
   @override
-  Future<SyncPullPage> pullSince(SyncTable table, DateTime? cursor) async {
-    throw StateError('Sync unavailable');
-  }
+  Future<SyncPullPage> pullSince(SyncTable table, DateTime? cursor) async =>
+      throw StateError('Sync unavailable');
 }
 
 abstract interface class SyncRemote {
@@ -82,9 +136,5 @@ abstract interface class SyncRemote {
     SyncTable table,
     List<SyncProject> rows,
   );
-
-  Future<SyncPullPage> pullSince(
-    SyncTable table,
-    DateTime? cursor,
-  );
+  Future<SyncPullPage> pullSince(SyncTable table, DateTime? cursor);
 }

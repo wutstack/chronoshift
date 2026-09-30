@@ -156,4 +156,77 @@ void main() {
     },
     skip: skip,
   );
+  test(
+    'SupabaseSyncRemote covers Task Event and Subscription tables',
+    () async {
+      final client = SupabaseClient(_url, _anonKey);
+      addTearDown(client.dispose);
+      await _authenticate(client, 'sync-contract-all@chronoshift.local');
+      final userId = client.auth.currentUser!.id;
+      final remote = SupabaseSyncRemote(client: client);
+      final now = DateTime.utc(2026, 9, 30);
+      const projectId = '99999999-9999-4999-8999-999999999999';
+      await remote.push(SyncTable.projects, [
+        SyncProject(
+          id: projectId,
+          userId: userId,
+          name: 'parent',
+          color: 'green',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ]);
+      final rows = <SyncTable, SyncProject>{
+        SyncTable.tasks: SyncProject(
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          userId: userId,
+          projectId: projectId,
+          title: 'task',
+          done: false,
+          detail: '',
+          note: '',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        SyncTable.events: SyncProject(
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          userId: userId,
+          projectId: projectId,
+          title: 'event',
+          eventDate: now,
+          startTime: const Duration(hours: 9),
+          endTime: const Duration(hours: 10),
+          kind: 'online',
+          meetingLink: '',
+          travelMinutes: 30,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        SyncTable.subscriptions: SyncProject(
+          id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+          userId: userId,
+          name: 'sub',
+          category: 'other',
+          billingCycle: 'monthly',
+          price: 99,
+          currency: 'THB',
+          nextBillingDate: now,
+          payment: '',
+          account: '',
+          autoRenew: true,
+          note: '',
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      };
+      for (final entry in rows.entries) {
+        final pushed = await remote.push(entry.key, [entry.value]);
+        expect(pushed.single.isAccepted, isTrue);
+        final pulled = await remote.pullSince(entry.key, null);
+        expect(pulled.projects.any((row) => row.id == entry.value.id), isTrue);
+      }
+    },
+    skip: skip,
+  );
 }

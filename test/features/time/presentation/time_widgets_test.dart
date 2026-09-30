@@ -135,7 +135,6 @@ void main() {
     tasks = getIt<TaskRepository>();
   });
 
-
   group('ตัวสลับมุมมอง', () {
     appTestWidgets('เข้า Time ครั้งแรกเปิดนัดหมายเป็นค่าเริ่มต้น', (
       tester,
@@ -514,6 +513,10 @@ void main() {
         currentDate.month,
         currentDate.day + 1,
       );
+      if (targetDate.month != currentDate.month) {
+        await tester.tap(find.byIcon(Icons.chevron_right).last);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(
         find.text('${targetDate.day}', skipOffstage: false).last,
       );
@@ -546,6 +549,10 @@ void main() {
         currentDate.month,
         currentDate.day + 1,
       );
+      if (targetDate.month != currentDate.month) {
+        await tester.tap(find.byIcon(Icons.chevron_right).last);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(
         find.text('${targetDate.day}', skipOffstage: false).last,
       );

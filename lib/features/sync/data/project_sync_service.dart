@@ -1,18 +1,18 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sync/domain/sync_remote.dart';
+import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:drift/drift.dart';
 
 class ProjectSyncResult {
   const ProjectSyncResult({required this.rejected, required this.skippedOwner});
-
   final int rejected;
   final int skippedOwner;
 }
 
 class ProjectSyncService {
   ProjectSyncService(this._db, this._activeOwner, this._remote);
-
   final AppDatabase _db;
   final ActiveOwner _activeOwner;
   final SyncRemote _remote;
@@ -22,120 +22,410 @@ class ProjectSyncService {
     if (userId == null) {
       return const ProjectSyncResult(rejected: 0, skippedOwner: 0);
     }
+    var rejected = 0;
+    var skipped = 0;
+    for (final table in SyncTable.values) {
+      if (_activeOwner.userId != userId) break;
+      final result = await _syncTable(table, userId);
+      rejected += result.rejected;
+      skipped += result.skippedOwner;
+      if (table == SyncTable.projects && _activeOwner.userId == userId) {
+        await _moveChildrenOfDeletedProjectsToInbox(userId);
+      }
+    }
+    if (_activeOwner.userId == userId) {
+      await _moveChildrenOfDeletedProjectsToInbox(userId);
+    }
+    return ProjectSyncResult(rejected: rejected, skippedOwner: skipped);
+  }
 
-    final pending =
-        await (_db.select(_db.projects)..where(
-              (p) => p.userId.equals(userId) & p.syncPending.equals(true),
-            ))
-            .get();
-    final pushed = pending.map(_toSyncProject).toList();
-    final outcomes = await _remote.push(SyncTable.projects, pushed);
-    if (_activeOwner.userId != userId) return _stopped(outcomes);
+  Future<ProjectSyncResult> _syncTable(SyncTable table, String userId) async {
+    final pending = await _pending(table, userId);
+    final outcomes = await _remote.push(table, pending);
+    if (_activeOwner.userId != userId) {
+      return ProjectSyncResult(
+        rejected: outcomes.where((o) => !o.isAccepted).length,
+        skippedOwner: 0,
+      );
+    }
     final accepted = {
-      for (final outcome in outcomes)
-        if (outcome.isAccepted) outcome.id,
+      for (final o in outcomes)
+        if (o.isAccepted) o.id,
     };
     for (final row in pending) {
-      if (!accepted.contains(row.id)) continue;
-      await (_db.update(_db.projects)..where(
-            (p) =>
-                p.id.equals(row.id) &
-                p.userId.equals(userId) &
-                p.updatedAt.equals(row.updatedAt),
-          ))
-          .write(const ProjectsCompanion(syncPending: Value(false)));
+      if (accepted.contains(row.id)) {
+        await _clearPending(table, userId, row.id, row.updatedAt);
+      }
     }
 
     final cursorRow =
         await (_db.select(_db.syncPullCursors)..where(
-              (c) =>
-                  c.userId.equals(userId) &
-                  c.syncTable.equals(SyncTable.projects.name),
+              (c) => c.userId.equals(userId) & c.syncTable.equals(table.name),
             ))
             .getSingleOrNull();
     var cursor = cursorRow?.cursor.toUtc();
-    var skippedOwner = 0;
-    var keepPulling = true;
-    while (keepPulling) {
-      final page = await _remote.pullSince(SyncTable.projects, cursor);
-      if (_activeOwner.userId != userId) return _stopped(outcomes);
+    var skipped = 0;
+    var more = true;
+    while (more) {
+      final page = await _remote.pullSince(table, cursor);
+      if (_activeOwner.userId != userId) break;
       await _db.transaction(() async {
-        if (_activeOwner.userId != userId) return;
         for (final remote in page.projects) {
           if (remote.userId != userId) {
-            skippedOwner++;
+            skipped++;
             continue;
           }
-          final local = await (_db.select(
-            _db.projects,
-          )..where((p) => p.id.equals(remote.id))).getSingleOrNull();
-          if (local != null && local.userId != userId) {
-            skippedOwner++;
+          if (await _ownerCollision(table, remote.id, userId)) {
+            skipped++;
             continue;
           }
-          if (local == null) {
-            await _db.into(_db.projects).insert(_toLocal(remote));
-          } else if (remote.updatedAt.isAfter(local.updatedAt)) {
-            await (_db.update(_db.projects)
-                  ..where((p) => p.id.equals(remote.id)))
-                .write(_toLocal(remote).toCompanion(false));
-          }
+          await _applyRemote(table, remote);
         }
-        final next = page.nextCursor;
-        if (next != null) {
+        if (page.nextCursor != null) {
+          cursor = page.nextCursor!.toUtc();
           await _db
               .into(_db.syncPullCursors)
               .insertOnConflictUpdate(
                 SyncPullCursorsCompanion.insert(
                   userId: userId,
-                  syncTable: SyncTable.projects.name,
-                  cursor: next.toUtc(),
+                  syncTable: table.name,
+                  cursor: cursor!,
                 ),
               );
-          cursor = next.toUtc();
         }
       });
-      if (_activeOwner.userId != userId) return _stopped(outcomes);
-      keepPulling = page.hasMore;
-      if (page.hasMore && page.nextCursor == null) {
+      more = page.hasMore;
+      if (more && page.nextCursor == null) {
         throw StateError('Paged sync response did not advance its cursor.');
       }
     }
-
     return ProjectSyncResult(
-      rejected: outcomes.where((outcome) => !outcome.isAccepted).length,
-      skippedOwner: skippedOwner,
+      rejected: outcomes.where((o) => !o.isAccepted).length,
+      skippedOwner: skipped,
     );
   }
 
-  ProjectSyncResult _stopped(List<SyncPushOutcome> outcomes) =>
-      ProjectSyncResult(
-        rejected: outcomes.where((outcome) => !outcome.isAccepted).length,
-        skippedOwner: 0,
-      );
+  Future<List<SyncProject>> _pending(SyncTable table, String userId) async {
+    switch (table) {
+      case SyncTable.projects:
+        final rows =
+            await (_db.select(_db.projects)..where(
+                  (r) => r.userId.equals(userId) & r.syncPending.equals(true),
+                ))
+                .get();
+        return rows
+            .map(
+              (r) => SyncProject(
+                id: r.id,
+                userId: r.userId!,
+                name: r.name,
+                color: r.color,
+                startDate: r.startDate,
+                endDate: r.endDate,
+                createdAt: r.createdAt.toUtc(),
+                updatedAt: r.updatedAt.toUtc(),
+                deletedAt: r.deletedAt?.toUtc(),
+              ),
+            )
+            .toList();
+      case SyncTable.tasks:
+        final rows =
+            await (_db.select(_db.tasks)..where(
+                  (r) => r.userId.equals(userId) & r.syncPending.equals(true),
+                ))
+                .get();
+        return rows
+            .map(
+              (r) => SyncProject(
+                id: r.id,
+                userId: r.userId!,
+                projectId: r.projectId,
+                title: r.title,
+                done: r.done,
+                startDate: r.startDate,
+                endDate: r.endDate,
+                detail: r.detail,
+                note: r.note,
+                createdAt: r.createdAt.toUtc(),
+                updatedAt: r.updatedAt.toUtc(),
+                deletedAt: r.deletedAt?.toUtc(),
+              ),
+            )
+            .toList();
+      case SyncTable.events:
+        final rows =
+            await (_db.select(_db.events)..where(
+                  (r) => r.userId.equals(userId) & r.syncPending.equals(true),
+                ))
+                .get();
+        return rows
+            .map(
+              (r) => SyncProject(
+                id: r.id,
+                userId: r.userId!,
+                projectId: r.projectId,
+                title: r.title,
+                eventDate: r.eventDate,
+                startTime: r.startTime,
+                endTime: r.endTime,
+                kind: r.kind.name,
+                meetingLink: r.meetingLink,
+                travelMinutes: r.travelMinutes,
+                createdAt: r.createdAt.toUtc(),
+                updatedAt: r.updatedAt.toUtc(),
+                deletedAt: r.deletedAt?.toUtc(),
+              ),
+            )
+            .toList();
+      case SyncTable.subscriptions:
+        final rows =
+            await (_db.select(_db.subscriptions)..where(
+                  (r) => r.userId.equals(userId) & r.syncPending.equals(true),
+                ))
+                .get();
+        return rows
+            .map(
+              (r) => SyncProject(
+                id: r.id,
+                userId: r.userId!,
+                name: r.name,
+                category: r.category.name,
+                billingCycle: r.billingCycle.name,
+                price: r.price,
+                currency: r.currency,
+                nextBillingDate: r.nextBillingDate,
+                payment: r.payment,
+                account: r.account,
+                autoRenew: r.autoRenew,
+                note: r.note,
+                status: r.status.name,
+                createdAt: r.createdAt.toUtc(),
+                updatedAt: r.updatedAt.toUtc(),
+                deletedAt: r.deletedAt?.toUtc(),
+              ),
+            )
+            .toList();
+    }
+  }
 
-  SyncProject _toSyncProject(ProjectRow row) => SyncProject(
-    id: row.id,
-    userId: row.userId!,
-    name: row.name,
-    color: row.color,
-    startDate: row.startDate,
-    endDate: row.endDate,
-    createdAt: row.createdAt.toUtc(),
-    updatedAt: row.updatedAt.toUtc(),
-    deletedAt: row.deletedAt?.toUtc(),
-  );
+  Future<void> _clearPending(
+    SyncTable table,
+    String userId,
+    String id,
+    DateTime updatedAt,
+  ) async {
+    switch (table) {
+      case SyncTable.projects:
+        await (_db.update(_db.projects)..where(
+              (r) =>
+                  r.id.equals(id) &
+                  r.userId.equals(userId) &
+                  r.updatedAt.equals(updatedAt),
+            ))
+            .write(const ProjectsCompanion(syncPending: Value(false)));
+      case SyncTable.tasks:
+        await (_db.update(_db.tasks)..where(
+              (r) =>
+                  r.id.equals(id) &
+                  r.userId.equals(userId) &
+                  r.updatedAt.equals(updatedAt),
+            ))
+            .write(const TasksCompanion(syncPending: Value(false)));
+      case SyncTable.events:
+        await (_db.update(_db.events)..where(
+              (r) =>
+                  r.id.equals(id) &
+                  r.userId.equals(userId) &
+                  r.updatedAt.equals(updatedAt),
+            ))
+            .write(const EventsCompanion(syncPending: Value(false)));
+      case SyncTable.subscriptions:
+        await (_db.update(_db.subscriptions)..where(
+              (r) =>
+                  r.id.equals(id) &
+                  r.userId.equals(userId) &
+                  r.updatedAt.equals(updatedAt),
+            ))
+            .write(const SubscriptionsCompanion(syncPending: Value(false)));
+    }
+  }
 
-  ProjectRow _toLocal(SyncProject row) => ProjectRow(
-    id: row.id,
-    userId: row.userId,
-    name: row.name,
-    color: row.color,
-    startDate: row.startDate,
-    endDate: row.endDate,
-    createdAt: row.createdAt.toUtc(),
-    updatedAt: row.updatedAt.toUtc(),
-    deletedAt: row.deletedAt?.toUtc(),
-    syncPending: false,
-  );
+  Future<bool> _ownerCollision(
+    SyncTable table,
+    String id,
+    String userId,
+  ) async {
+    final owner = switch (table) {
+      SyncTable.projects => (await (_db.select(
+        _db.projects,
+      )..where((r) => r.id.equals(id))).getSingleOrNull())?.userId,
+      SyncTable.tasks => (await (_db.select(
+        _db.tasks,
+      )..where((r) => r.id.equals(id))).getSingleOrNull())?.userId,
+      SyncTable.events => (await (_db.select(
+        _db.events,
+      )..where((r) => r.id.equals(id))).getSingleOrNull())?.userId,
+      SyncTable.subscriptions => (await (_db.select(
+        _db.subscriptions,
+      )..where((r) => r.id.equals(id))).getSingleOrNull())?.userId,
+    };
+    return owner != null && owner != userId;
+  }
+
+  Future<void> _applyRemote(SyncTable table, SyncProject r) async {
+    switch (table) {
+      case SyncTable.projects:
+        final local = await (_db.select(
+          _db.projects,
+        )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+        if (local == null || r.updatedAt.isAfter(local.updatedAt)) {
+          await _db
+              .into(_db.projects)
+              .insertOnConflictUpdate(
+                ProjectsCompanion.insert(
+                  id: r.id,
+                  userId: Value(r.userId),
+                  name: r.name!,
+                  color: r.color!,
+                  startDate: Value(r.startDate),
+                  endDate: Value(r.endDate),
+                  createdAt: r.createdAt,
+                  updatedAt: r.updatedAt,
+                  deletedAt: Value(r.deletedAt),
+                  syncPending: const Value(false),
+                ),
+              );
+        }
+      case SyncTable.tasks:
+        final local = await (_db.select(
+          _db.tasks,
+        )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+        if (local == null || r.updatedAt.isAfter(local.updatedAt)) {
+          await _db
+              .into(_db.tasks)
+              .insertOnConflictUpdate(
+                TasksCompanion.insert(
+                  id: r.id,
+                  userId: Value(r.userId),
+                  projectId: Value(r.projectId),
+                  title: r.title!,
+                  done: Value(r.done!),
+                  startDate: Value(r.startDate),
+                  endDate: Value(r.endDate),
+                  detail: Value(r.detail!),
+                  note: Value(r.note!),
+                  createdAt: r.createdAt,
+                  updatedAt: r.updatedAt,
+                  deletedAt: Value(r.deletedAt),
+                  syncPending: const Value(false),
+                ),
+              );
+        }
+      case SyncTable.events:
+        final local = await (_db.select(
+          _db.events,
+        )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+        if (local == null || r.updatedAt.isAfter(local.updatedAt)) {
+          await _db
+              .into(_db.events)
+              .insertOnConflictUpdate(
+                EventsCompanion.insert(
+                  id: r.id,
+                  userId: Value(r.userId),
+                  projectId: Value(r.projectId),
+                  title: r.title!,
+                  eventDate: r.eventDate!,
+                  startTime: r.startTime!,
+                  endTime: r.endTime!,
+                  kind: EventKind.values.byName(r.kind!),
+                  meetingLink: Value(r.meetingLink!),
+                  travelMinutes: Value(r.travelMinutes!),
+                  createdAt: r.createdAt,
+                  updatedAt: r.updatedAt,
+                  deletedAt: Value(r.deletedAt),
+                  syncPending: const Value(false),
+                ),
+              );
+        }
+      case SyncTable.subscriptions:
+        final local = await (_db.select(
+          _db.subscriptions,
+        )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+        if (local == null || r.updatedAt.isAfter(local.updatedAt)) {
+          await _db
+              .into(_db.subscriptions)
+              .insertOnConflictUpdate(
+                SubscriptionsCompanion.insert(
+                  id: r.id,
+                  userId: Value(r.userId),
+                  name: r.name!,
+                  category: SubCategory.values.byName(r.category!),
+                  billingCycle: BillingCycle.values.byName(r.billingCycle!),
+                  price: r.price!,
+                  currency: Value(r.currency!),
+                  nextBillingDate: r.nextBillingDate!,
+                  payment: Value(r.payment!),
+                  account: Value(r.account!),
+                  autoRenew: Value(r.autoRenew!),
+                  note: Value(r.note!),
+                  status: SubscriptionStatus.values.byName(r.status!),
+                  createdAt: r.createdAt,
+                  updatedAt: r.updatedAt,
+                  deletedAt: Value(r.deletedAt),
+                  syncPending: const Value(false),
+                ),
+              );
+        }
+    }
+  }
+
+  Future<void> _moveChildrenOfDeletedProjectsToInbox(String userId) async {
+    final deleted =
+        await (_db.select(_db.projects)..where(
+              (p) => p.userId.equals(userId) & p.deletedAt.isNotNull(),
+            ))
+            .get();
+    for (final project in deleted) {
+      final tasks =
+          await (_db.select(_db.tasks)..where(
+                (t) => t.userId.equals(userId) & t.projectId.equals(project.id),
+              ))
+              .get();
+      for (final task in tasks) {
+        final stamp =
+            (task.updatedAt.isAfter(project.updatedAt)
+                    ? task.updatedAt
+                    : project.updatedAt)
+                .add(const Duration(microseconds: 1));
+        await (_db.update(_db.tasks)..where((t) => t.id.equals(task.id))).write(
+          TasksCompanion(
+            projectId: const Value(null),
+            updatedAt: Value(stamp),
+            syncPending: const Value(true),
+          ),
+        );
+      }
+      final events =
+          await (_db.select(_db.events)..where(
+                (e) => e.userId.equals(userId) & e.projectId.equals(project.id),
+              ))
+              .get();
+      for (final event in events) {
+        final stamp =
+            (event.updatedAt.isAfter(project.updatedAt)
+                    ? event.updatedAt
+                    : project.updatedAt)
+                .add(const Duration(microseconds: 1));
+        await (_db.update(
+          _db.events,
+        )..where((e) => e.id.equals(event.id))).write(
+          EventsCompanion(
+            projectId: const Value(null),
+            updatedAt: Value(stamp),
+            syncPending: const Value(true),
+          ),
+        );
+      }
+    }
+  }
 }
