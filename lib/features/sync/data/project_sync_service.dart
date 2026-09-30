@@ -29,34 +29,32 @@ class ProjectSyncService {
       final result = await _syncTable(table, userId);
       rejected += result.rejected;
       skipped += result.skippedOwner;
-      if (table == SyncTable.projects && _activeOwner.userId == userId) {
-        await _moveChildrenOfDeletedProjectsToInbox(userId);
-      }
     }
     if (_activeOwner.userId == userId) {
-      await _moveChildrenOfDeletedProjectsToInbox(userId);
+      final reconciled = await _moveChildrenOfDeletedProjectsToInbox(userId);
+      if (reconciled.tasks.isNotEmpty && _activeOwner.userId == userId) {
+        final result = await _pushTable(
+          SyncTable.tasks,
+          userId,
+          onlyIds: reconciled.tasks,
+        );
+        rejected += result.rejected;
+      }
+      if (reconciled.events.isNotEmpty && _activeOwner.userId == userId) {
+        final result = await _pushTable(
+          SyncTable.events,
+          userId,
+          onlyIds: reconciled.events,
+        );
+        rejected += result.rejected;
+      }
     }
     return ProjectSyncResult(rejected: rejected, skippedOwner: skipped);
   }
 
   Future<ProjectSyncResult> _syncTable(SyncTable table, String userId) async {
-    final pending = await _pending(table, userId);
-    final outcomes = await _remote.push(table, pending);
-    if (_activeOwner.userId != userId) {
-      return ProjectSyncResult(
-        rejected: outcomes.where((o) => !o.isAccepted).length,
-        skippedOwner: 0,
-      );
-    }
-    final accepted = {
-      for (final o in outcomes)
-        if (o.isAccepted) o.id,
-    };
-    for (final row in pending) {
-      if (accepted.contains(row.id)) {
-        await _clearPending(table, userId, row.id, row.updatedAt);
-      }
-    }
+    final pushResult = await _pushTable(table, userId);
+    if (_activeOwner.userId != userId) return pushResult;
 
     final cursorRow =
         await (_db.select(_db.syncPullCursors)..where(
@@ -100,8 +98,39 @@ class ProjectSyncService {
       }
     }
     return ProjectSyncResult(
+      rejected: pushResult.rejected,
+      skippedOwner: pushResult.skippedOwner + skipped,
+    );
+  }
+
+  Future<ProjectSyncResult> _pushTable(
+    SyncTable table,
+    String userId, {
+    Set<String>? onlyIds,
+  }) async {
+    final allPending = await _pending(table, userId);
+    final pending = onlyIds == null
+        ? allPending
+        : allPending.where((row) => onlyIds.contains(row.id)).toList();
+    final outcomes = await _remote.push(table, pending);
+    if (_activeOwner.userId != userId) {
+      return ProjectSyncResult(
+        rejected: outcomes.where((o) => !o.isAccepted).length,
+        skippedOwner: 0,
+      );
+    }
+    final accepted = {
+      for (final outcome in outcomes)
+        if (outcome.isAccepted) outcome.id,
+    };
+    for (final row in pending) {
+      if (accepted.contains(row.id)) {
+        await _clearPending(table, userId, row.id, row.updatedAt);
+      }
+    }
+    return ProjectSyncResult(
       rejected: outcomes.where((o) => !o.isAccepted).length,
-      skippedOwner: skipped,
+      skippedOwner: 0,
     );
   }
 
@@ -379,7 +408,10 @@ class ProjectSyncService {
     }
   }
 
-  Future<void> _moveChildrenOfDeletedProjectsToInbox(String userId) async {
+  Future<({Set<String> tasks, Set<String> events})>
+  _moveChildrenOfDeletedProjectsToInbox(String userId) async {
+    final movedTasks = <String>{};
+    final movedEvents = <String>{};
     final deleted =
         await (_db.select(_db.projects)..where(
               (p) => p.userId.equals(userId) & p.deletedAt.isNotNull(),
@@ -388,7 +420,10 @@ class ProjectSyncService {
     for (final project in deleted) {
       final tasks =
           await (_db.select(_db.tasks)..where(
-                (t) => t.userId.equals(userId) & t.projectId.equals(project.id),
+                (t) =>
+                    t.userId.equals(userId) &
+                    t.projectId.equals(project.id) &
+                    t.deletedAt.isNull(),
               ))
               .get();
       for (final task in tasks) {
@@ -397,17 +432,28 @@ class ProjectSyncService {
                     ? task.updatedAt
                     : project.updatedAt)
                 .add(const Duration(microseconds: 1));
-        await (_db.update(_db.tasks)..where((t) => t.id.equals(task.id))).write(
-          TasksCompanion(
-            projectId: const Value(null),
-            updatedAt: Value(stamp),
-            syncPending: const Value(true),
-          ),
-        );
+        final changed =
+            await (_db.update(_db.tasks)..where(
+                  (t) =>
+                      t.id.equals(task.id) &
+                      t.userId.equals(userId) &
+                      t.deletedAt.isNull(),
+                ))
+                .write(
+                  TasksCompanion(
+                    projectId: const Value(null),
+                    updatedAt: Value(stamp),
+                    syncPending: const Value(true),
+                  ),
+                );
+        if (changed > 0) movedTasks.add(task.id);
       }
       final events =
           await (_db.select(_db.events)..where(
-                (e) => e.userId.equals(userId) & e.projectId.equals(project.id),
+                (e) =>
+                    e.userId.equals(userId) &
+                    e.projectId.equals(project.id) &
+                    e.deletedAt.isNull(),
               ))
               .get();
       for (final event in events) {
@@ -416,16 +462,23 @@ class ProjectSyncService {
                     ? event.updatedAt
                     : project.updatedAt)
                 .add(const Duration(microseconds: 1));
-        await (_db.update(
-          _db.events,
-        )..where((e) => e.id.equals(event.id))).write(
-          EventsCompanion(
-            projectId: const Value(null),
-            updatedAt: Value(stamp),
-            syncPending: const Value(true),
-          ),
-        );
+        final changed =
+            await (_db.update(_db.events)..where(
+                  (e) =>
+                      e.id.equals(event.id) &
+                      e.userId.equals(userId) &
+                      e.deletedAt.isNull(),
+                ))
+                .write(
+                  EventsCompanion(
+                    projectId: const Value(null),
+                    updatedAt: Value(stamp),
+                    syncPending: const Value(true),
+                  ),
+                );
+        if (changed > 0) movedEvents.add(event.id);
       }
     }
+    return (tasks: movedTasks, events: movedEvents);
   }
 }

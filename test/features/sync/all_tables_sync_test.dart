@@ -498,6 +498,104 @@ void main() {
       expect(remote.cloud[SyncTable.tasks]!.single.projectId, isNull);
     },
   );
+  test(
+    'pulling Project and child tombstones does not leave ghost Inbox rows',
+    () async {
+      final otherDb = AppDatabase(NativeDatabase.memory());
+      final otherOwner = ActiveOwner('user-a');
+      final otherService = ProjectSyncService(otherDb, otherOwner, remote);
+      addTearDown(() async {
+        await otherOwner.close();
+        await otherDb.close();
+      });
+
+      final now = DateTime.utc(2026, 9, 30, 8);
+      await db
+          .into(db.projects)
+          .insert(
+            ProjectsCompanion.insert(
+              id: 'p',
+              userId: const Value('user-a'),
+              name: 'P',
+              color: 'green',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 't',
+              userId: const Value('user-a'),
+              projectId: const Value('p'),
+              title: 'T',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: 'e',
+              userId: const Value('user-a'),
+              projectId: const Value('p'),
+              title: 'E',
+              eventDate: now,
+              startTime: const Duration(hours: 9),
+              endTime: const Duration(hours: 10),
+              kind: EventKind.online,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      await service.syncNow();
+      await otherService.syncNow();
+
+      final childDeletedAt = now.add(const Duration(minutes: 1));
+      await (db.update(db.tasks)..where((t) => t.id.equals('t'))).write(
+        TasksCompanion(
+          deletedAt: Value(childDeletedAt),
+          updatedAt: Value(childDeletedAt),
+          syncPending: const Value(true),
+        ),
+      );
+      await (db.update(db.events)..where((e) => e.id.equals('e'))).write(
+        EventsCompanion(
+          deletedAt: Value(childDeletedAt),
+          updatedAt: Value(childDeletedAt),
+          syncPending: const Value(true),
+        ),
+      );
+
+      final projectDeletedAt = now.add(const Duration(minutes: 2));
+      await (db.update(db.projects)..where((p) => p.id.equals('p'))).write(
+        ProjectsCompanion(
+          deletedAt: Value(projectDeletedAt),
+          updatedAt: Value(projectDeletedAt),
+          syncPending: const Value(true),
+        ),
+      );
+
+      await service.syncNow();
+      await otherService.syncNow();
+
+      final otherProject = await otherDb.select(otherDb.projects).getSingle();
+      final otherTask = await otherDb.select(otherDb.tasks).getSingle();
+      final otherEvent = await otherDb.select(otherDb.events).getSingle();
+
+      expect(otherProject.deletedAt, projectDeletedAt);
+      expect(otherTask.deletedAt, childDeletedAt);
+      expect(otherEvent.deletedAt, childDeletedAt);
+      expect(otherTask.syncPending, isFalse);
+      expect(otherEvent.syncPending, isFalse);
+      expect(remote.cloud[SyncTable.tasks]!.single.deletedAt, childDeletedAt);
+      expect(remote.cloud[SyncTable.events]!.single.deletedAt, childDeletedAt);
+    },
+  );
+
   test('two-device edit/delete conflict keeps the newer tombstone', () async {
     final otherDb = AppDatabase(NativeDatabase.memory());
     final otherOwner = ActiveOwner('user-a');
