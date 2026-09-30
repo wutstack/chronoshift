@@ -2,6 +2,7 @@ import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/database/owner_scope.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
@@ -13,11 +14,13 @@ class EventRepositoryImpl implements EventRepository {
   EventRepositoryImpl(
     this._db, {
     required this._activeOwner,
+    this.syncWrites,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
   final ActiveOwner _activeOwner;
+  final SyncWriteNotifier? syncWrites;
   final Uuid _uuid;
 
   @override
@@ -81,6 +84,7 @@ class EventRepositoryImpl implements EventRepository {
     );
 
     await _db.into(_db.events).insert(_toRow(event, userId: userId));
+    syncWrites?.notify(userId);
     return event;
   }
 
@@ -104,25 +108,28 @@ class EventRepositoryImpl implements EventRepository {
     if (changed == 0) {
       throw StateError('Event does not belong to the active owner.');
     }
+    syncWrites?.notify(userId);
   }
 
   @override
   Future<void> delete(String id) async {
     final userId = _activeOwner.userId;
     final now = DateTime.now().toUtc();
-    await (_db.update(_db.events)..where(
-          (e) =>
-              e.id.equals(id) &
-              ownedBy(e.userId, userId) &
-              e.deletedAt.isNull(),
-        ))
-        .write(
-          EventsCompanion(
-            deletedAt: Value(now),
-            updatedAt: Value(now),
-            syncPending: const Value(true),
-          ),
-        );
+    final changed =
+        await (_db.update(_db.events)..where(
+              (e) =>
+                  e.id.equals(id) &
+                  ownedBy(e.userId, userId) &
+                  e.deletedAt.isNull(),
+            ))
+            .write(
+              EventsCompanion(
+                deletedAt: Value(now),
+                updatedAt: Value(now),
+                syncPending: const Value(true),
+              ),
+            );
+    if (changed > 0) syncWrites?.notify(userId);
   }
 
   Event _toEntity(EventRow row, {String? visibleProjectId}) => Event(

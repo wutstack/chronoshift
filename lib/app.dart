@@ -9,6 +9,7 @@ import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cu
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
+import 'package:chronoshifts/features/sync/application/auto_sync_coordinator.dart';
 import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
@@ -32,6 +33,14 @@ class _ChronoShiftAppState extends State<ChronoShiftApp>
     WidgetsBinding.instance.addObserver(this);
   }
 
+  Future<void> _refreshSessionAndSync() async {
+    await getIt<AuthCubit>().refreshSession();
+    if (!mounted) return;
+    if (getIt.isRegistered<AutoSyncCoordinator>()) {
+      getIt<AutoSyncCoordinator>().onResume();
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -44,7 +53,7 @@ class _ChronoShiftAppState extends State<ChronoShiftApp>
       // Retry session verification opportunistically when connectivity may have
       // returned. AuthCubit keeps the current local User active on transient
       // failures, so this never gates or interrupts local usage.
-      unawaited(getIt<AuthCubit>().refreshSession());
+      unawaited(_refreshSessionAndSync());
     }
   }
 

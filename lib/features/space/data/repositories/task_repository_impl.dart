@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/database/owner_scope.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
+import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -11,11 +12,13 @@ class TaskRepositoryImpl implements TaskRepository {
   TaskRepositoryImpl(
     this._db, {
     required this._activeOwner,
+    this.syncWrites,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
   final ActiveOwner _activeOwner;
+  final SyncWriteNotifier? syncWrites;
   final Uuid _uuid;
 
   @override
@@ -71,6 +74,7 @@ class TaskRepositoryImpl implements TaskRepository {
     );
 
     await _db.into(_db.tasks).insert(_toRow(task, userId: userId));
+    syncWrites?.notify(userId);
     return task;
   }
 
@@ -94,25 +98,28 @@ class TaskRepositoryImpl implements TaskRepository {
     if (changed == 0) {
       throw StateError('Task does not belong to the active owner.');
     }
+    syncWrites?.notify(userId);
   }
 
   @override
   Future<void> delete(String id) async {
     final userId = _activeOwner.userId;
     final now = DateTime.now().toUtc();
-    await (_db.update(_db.tasks)..where(
-          (t) =>
-              t.id.equals(id) &
-              ownedBy(t.userId, userId) &
-              t.deletedAt.isNull(),
-        ))
-        .write(
-          TasksCompanion(
-            deletedAt: Value(now),
-            updatedAt: Value(now),
-            syncPending: const Value(true),
-          ),
-        );
+    final changed =
+        await (_db.update(_db.tasks)..where(
+              (t) =>
+                  t.id.equals(id) &
+                  ownedBy(t.userId, userId) &
+                  t.deletedAt.isNull(),
+            ))
+            .write(
+              TasksCompanion(
+                deletedAt: Value(now),
+                updatedAt: Value(now),
+                syncPending: const Value(true),
+              ),
+            );
+    if (changed > 0) syncWrites?.notify(userId);
   }
 
   Task _toEntity(TaskRow row, {String? visibleProjectId}) => Task(

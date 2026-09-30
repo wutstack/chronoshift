@@ -11,6 +11,7 @@ class ActiveOwner {
 
   String? get userId => _userId;
   bool get isGuest => _userId == null;
+  Stream<String?> get changes => _changes.stream;
 
   void setUserId(String? userId) {
     if (_userId == userId) return;

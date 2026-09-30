@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
+import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -15,11 +16,13 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   SubscriptionRepositoryImpl(
     this._db, {
     required this._activeOwner,
+    this.syncWrites,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
   final ActiveOwner _activeOwner;
+  final SyncWriteNotifier? syncWrites;
   final Uuid _uuid;
 
   @override
@@ -60,11 +63,11 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       updatedAt: now,
     );
 
+    final userId = _activeOwner.userId;
     await _db
         .into(_db.subscriptions)
-        .insert(
-          _toRow(subscription, userId: _activeOwner.userId),
-        );
+        .insert(_toRow(subscription, userId: userId));
+    syncWrites?.notify(userId);
     return subscription;
   }
 
@@ -90,25 +93,28 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     if (changed == 0) {
       throw StateError('Subscription does not belong to the active owner.');
     }
+    syncWrites?.notify(userId);
   }
 
   @override
   Future<void> delete(String id) async {
     final userId = _activeOwner.userId;
     final now = DateTime.now().toUtc();
-    await (_db.update(_db.subscriptions)..where(
-          (s) =>
-              s.id.equals(id) &
-              ownedBy(s.userId, userId) &
-              s.deletedAt.isNull(),
-        ))
-        .write(
-          SubscriptionsCompanion(
-            deletedAt: Value(now),
-            updatedAt: Value(now),
-            syncPending: const Value(true),
-          ),
-        );
+    final changed =
+        await (_db.update(_db.subscriptions)..where(
+              (s) =>
+                  s.id.equals(id) &
+                  ownedBy(s.userId, userId) &
+                  s.deletedAt.isNull(),
+            ))
+            .write(
+              SubscriptionsCompanion(
+                deletedAt: Value(now),
+                updatedAt: Value(now),
+                syncPending: const Value(true),
+              ),
+            );
+    if (changed > 0) syncWrites?.notify(userId);
   }
 
   Subscription _toEntity(SubscriptionRow row) => Subscription(

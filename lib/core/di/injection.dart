@@ -26,9 +26,11 @@ import 'package:chronoshifts/features/sub/data/repositories/subscription_reposit
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/sub/domain/usecases/subscription_usecases.dart';
 import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
+import 'package:chronoshifts/features/sync/application/auto_sync_coordinator.dart';
 import 'package:chronoshifts/features/sync/data/project_sync_service.dart';
 import 'package:chronoshifts/features/sync/data/supabase_sync_remote.dart';
 import 'package:chronoshifts/features/sync/domain/sync_remote.dart';
+import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
 import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:chronoshifts/features/time/data/repositories/event_repository_impl.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
@@ -108,6 +110,10 @@ void configureDependencies({
               ? SupabaseSyncRemote()
               : const DisabledSyncRemote()),
     )
+    ..registerLazySingleton<SyncWriteNotifier>(
+      SyncWriteNotifier.new,
+      dispose: (notifier) => notifier.close(),
+    )
     ..registerLazySingleton<ProjectSyncService>(
       () => ProjectSyncService(
         getIt<AppDatabase>(),
@@ -119,10 +125,20 @@ void configureDependencies({
       () => SyncCubit(getIt<ProjectSyncService>()),
       dispose: (cubit) => cubit.close(),
     )
+    ..registerLazySingleton<AutoSyncCoordinator>(
+      () => AutoSyncCoordinator(
+        getIt<AuthCubit>(),
+        getIt<ActiveOwner>(),
+        getIt<SyncCubit>(),
+        getIt<SyncWriteNotifier>(),
+      ),
+      dispose: (coordinator) => coordinator.close(),
+    )
     ..registerLazySingleton<ProjectRepository>(
       () => ProjectRepositoryImpl(
         getIt<AppDatabase>(),
         activeOwner: getIt<ActiveOwner>(),
+        syncWrites: getIt<SyncWriteNotifier>(),
       ),
     )
     ..registerLazySingleton<WatchProjects>(
@@ -152,6 +168,7 @@ void configureDependencies({
       () => TaskRepositoryImpl(
         getIt<AppDatabase>(),
         activeOwner: getIt<ActiveOwner>(),
+        syncWrites: getIt<SyncWriteNotifier>(),
       ),
     )
     ..registerLazySingleton<WatchTasks>(
@@ -183,6 +200,7 @@ void configureDependencies({
       () => EventRepositoryImpl(
         getIt<AppDatabase>(),
         activeOwner: getIt<ActiveOwner>(),
+        syncWrites: getIt<SyncWriteNotifier>(),
       ),
     )
     ..registerLazySingleton<WatchEventsByDate>(
@@ -225,6 +243,7 @@ void configureDependencies({
       () => SubscriptionRepositoryImpl(
         getIt<AppDatabase>(),
         activeOwner: getIt<ActiveOwner>(),
+        syncWrites: getIt<SyncWriteNotifier>(),
       ),
     )
     ..registerLazySingleton<WatchSubscriptions>(
