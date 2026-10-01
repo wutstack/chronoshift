@@ -46,7 +46,6 @@ void main() {
     configureDependencies(database: AppDatabase(NativeDatabase.memory()));
   });
 
-
   group('การเปิดแอป', () {
     appTestWidgets('เริ่มที่ splash แล้วเข้า Space เองเมื่อครบเวลา', (
       tester,
@@ -252,6 +251,8 @@ void main() {
         expect(find.text('ตามระบบ'), findsOneWidget);
         expect(find.text('สว่าง'), findsOneWidget);
         expect(find.text('มืด'), findsOneWidget);
+        expect(find.text('ส่งออกข้อมูล'), findsOneWidget);
+        expect(find.bySemanticsLabel('ส่งออกข้อมูล'), findsOneWidget);
         expect(find.text('ซ่อนแท็บ Subscription'), findsOneWidget);
         expect(find.text('เวอร์ชันแอป'), findsOneWidget);
         expect(find.text('1.0.0'), findsOneWidget);

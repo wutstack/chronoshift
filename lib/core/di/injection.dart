@@ -9,6 +9,11 @@ import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.d
 import 'package:chronoshifts/features/auth/domain/repositories/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:chronoshifts/features/export/data/drift_export_repository.dart';
+import 'package:chronoshifts/features/export/data/file_picker_export_file_saver.dart';
+import 'package:chronoshifts/features/export/domain/export_file_saver.dart';
+import 'package:chronoshifts/features/export/domain/repositories/export_repository.dart';
+import 'package:chronoshifts/features/export/presentation/cubit/export_cubit.dart';
 import 'package:chronoshifts/features/settings/data/settings_repository_impl.dart';
 import 'package:chronoshifts/features/settings/domain/repositories/settings_repository.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
@@ -80,6 +85,21 @@ void configureDependencies({
     ..registerLazySingleton<ActiveOwner>(
       ActiveOwner.new,
       dispose: (owner) => owner.close(),
+    )
+    ..registerLazySingleton<ExportRepository>(
+      () => DriftExportRepository(
+        getIt<AppDatabase>(),
+        getIt<ActiveOwner>(),
+      ),
+    )
+    ..registerLazySingleton<ExportFileSaver>(
+      FilePickerExportFileSaver.new,
+    )
+    ..registerFactory<ExportCubit>(
+      () => ExportCubit(
+        getIt<ExportRepository>(),
+        getIt<ExportFileSaver>(),
+      ),
     )
     ..registerLazySingleton<AuthRepository>(
       () =>

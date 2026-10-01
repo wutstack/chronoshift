@@ -1,0 +1,162 @@
+import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/features/export/domain/export_file_saver.dart';
+import 'package:chronoshifts/features/export/domain/repositories/export_repository.dart';
+import 'package:chronoshifts/features/export/presentation/cubit/export_cubit.dart';
+import 'package:chronoshifts/features/export/presentation/widgets/export_settings_section.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FakeExportRepository implements ExportRepository {
+  int calls = 0;
+  Exception? error;
+  String json = '{"format":"chronoshifts-export"}';
+
+  @override
+  Future<String> exportJson() async {
+    calls++;
+    if (error != null) throw error!;
+    return json;
+  }
+}
+
+class _FakeExportFileSaver implements ExportFileSaver {
+  int calls = 0;
+  Exception? error;
+  ExportSaveResult result = ExportSaveResult.saved;
+  String? fileName;
+  String? contents;
+
+  @override
+  Future<ExportSaveResult> saveJson({
+    required String fileName,
+    required String contents,
+  }) async {
+    calls++;
+    this.fileName = fileName;
+    this.contents = contents;
+    if (error != null) throw error!;
+    return result;
+  }
+}
+
+Widget _host(ExportCubit cubit, {double textScale = 1}) => MaterialApp(
+  theme: buildLightTheme(),
+  home: MediaQuery(
+    data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+    child: Scaffold(
+      body: BlocProvider.value(
+        value: cubit,
+        child: const ExportSettingsSection(),
+      ),
+    ),
+  ),
+);
+
+void main() {
+  late _FakeExportRepository repository;
+  late _FakeExportFileSaver saver;
+  late ExportCubit cubit;
+
+  setUp(() {
+    repository = _FakeExportRepository();
+    saver = _FakeExportFileSaver();
+    cubit = ExportCubit(repository, saver);
+  });
+
+  tearDown(() => cubit.close());
+
+  testWidgets('successful export saves JSON and announces completion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(cubit));
+
+    await tester.tap(find.bySemanticsLabel('ส่งออกข้อมูล'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.calls, 1);
+    expect(saver.calls, 1);
+    expect(saver.fileName, 'chronoshifts-export.json');
+    expect(saver.contents, repository.json);
+    expect(find.text('ส่งออกข้อมูลแล้ว'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.liveRegion == true &&
+            widget.child is Text &&
+            (widget.child! as Text).data == 'ส่งออกข้อมูลแล้ว',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('cancelling save chooser leaves Settings unchanged', (
+    tester,
+  ) async {
+    saver.result = ExportSaveResult.cancelled;
+    await tester.pumpWidget(_host(cubit));
+
+    await tester.tap(find.bySemanticsLabel('ส่งออกข้อมูล'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.calls, 1);
+    expect(saver.calls, 1);
+    expect(find.text('ส่งออกข้อมูลแล้ว'), findsNothing);
+    expect(find.textContaining('ส่งออกข้อมูลไม่สำเร็จ'), findsNothing);
+    expect(find.bySemanticsLabel('ส่งออกข้อมูล'), findsOneWidget);
+  });
+
+  testWidgets('save failure is clear and export remains retryable', (
+    tester,
+  ) async {
+    saver.error = Exception('disk full');
+    await tester.pumpWidget(_host(cubit));
+
+    await tester.tap(find.bySemanticsLabel('ส่งออกข้อมูล'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('ส่งออกข้อมูลไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.liveRegion == true &&
+            widget.child is Text &&
+            (widget.child! as Text).data ==
+                'ส่งออกข้อมูลไม่สำเร็จ กรุณาลองใหม่',
+      ),
+      findsOneWidget,
+    );
+
+    saver.error = null;
+    await tester.tap(find.bySemanticsLabel('ส่งออกข้อมูล'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(saver.calls, 2);
+    expect(find.text('ส่งออกข้อมูลแล้ว'), findsOneWidget);
+  });
+
+  testWidgets('export control fits a mobile viewport with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(372, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_host(cubit, textScale: 2));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final control = find.bySemanticsLabel('ส่งออกข้อมูล');
+    expect(control, findsOneWidget);
+    final size = tester.getSize(control);
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+  });
+}

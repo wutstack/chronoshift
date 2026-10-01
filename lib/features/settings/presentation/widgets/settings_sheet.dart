@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/auth_settings_section.dart';
+import 'package:chronoshifts/features/export/presentation/cubit/export_cubit.dart';
+import 'package:chronoshifts/features/export/presentation/widgets/export_settings_section.dart';
 import 'package:chronoshifts/features/settings/domain/theme_preference.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
@@ -16,7 +19,10 @@ const appVersion = '1.0.0';
 
 Future<void> openSettingsSheet(BuildContext context) => showAppSheet<void>(
   context: context,
-  builder: (_) => const SettingsSheet(),
+  builder: (_) => BlocProvider(
+    create: (_) => getIt<ExportCubit>(),
+    child: const SettingsSheet(),
+  ),
 );
 
 class SettingsSheet extends StatelessWidget {
@@ -32,6 +38,8 @@ class SettingsSheet extends StatelessWidget {
       bottomBar: const _DoneBar(),
       children: [
         const AuthSettingsSection(),
+        Divider(height: 1, color: t.lineSoft),
+        const ExportSettingsSection(),
         Divider(height: 1, color: t.lineSoft),
         const SizedBox(height: 10),
         Padding(
