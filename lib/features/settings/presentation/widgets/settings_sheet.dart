@@ -9,6 +9,8 @@ import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/auth_settings_section.dart';
 import 'package:chronoshifts/features/export/presentation/cubit/export_cubit.dart';
 import 'package:chronoshifts/features/export/presentation/widgets/export_settings_section.dart';
+import 'package:chronoshifts/features/import/presentation/cubit/import_cubit.dart';
+import 'package:chronoshifts/features/import/presentation/widgets/import_settings_section.dart';
 import 'package:chronoshifts/features/settings/domain/theme_preference.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
@@ -19,8 +21,11 @@ const appVersion = '1.0.0';
 
 Future<void> openSettingsSheet(BuildContext context) => showAppSheet<void>(
   context: context,
-  builder: (_) => BlocProvider(
-    create: (_) => getIt<ExportCubit>(),
+  builder: (_) => MultiBlocProvider(
+    providers: [
+      BlocProvider(create: (_) => getIt<ExportCubit>()),
+      BlocProvider(create: (_) => getIt<ImportCubit>()),
+    ],
     child: const SettingsSheet(),
   ),
 );
@@ -40,6 +45,8 @@ class SettingsSheet extends StatelessWidget {
         const AuthSettingsSection(),
         Divider(height: 1, color: t.lineSoft),
         const ExportSettingsSection(),
+        Divider(height: 1, color: t.lineSoft),
+        const ImportSettingsSection(),
         Divider(height: 1, color: t.lineSoft),
         const SizedBox(height: 10),
         Padding(
