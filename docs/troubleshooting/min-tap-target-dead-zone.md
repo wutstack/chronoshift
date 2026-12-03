@@ -1,0 +1,52 @@
+# MinTapTarget รับแตะได้แค่บนตัววาด
+
+วันที่ตรวจ: 2026-11-06 · สถานะ: แก้ที่ widget ร่วมและมี regression test แล้ว ยังไม่ได้ลองบนเครื่องจริง
+
+## อาการ
+
+- แตะพลาดข้างช่องติ๊กงานนิดเดียว ฟอร์มแก้ไขเปิดขึ้นมาแทนการติ๊ก
+- ไอคอนดินสอแก้โปรเจกต์ กดติดยาก เพราะพื้นที่รับแตะเหลือเท่าตัวไอคอน 18px
+
+## วิธีทำซ้ำ
+
+แตะภายในกรอบ 48×48 ของ `MinTapTarget` แต่นอกตัววาด เช่น มุมของช่องติ๊กที่วาดกว้าง 23px
+
+## หลักฐาน
+
+รัน regression test ก่อนแก้ แตะที่ `topLeft + (4, 4)` ของเป้าแตะ:
+
+```
+touch target และ semantics แตะพลาดข้างช่องติ๊กนิดเดียว ต้องติ๊ก ไม่ใช่เปิดฟอร์ม
+Expected: <1>, Actual: <0>
+```
+
+## สาเหตุที่ยืนยัน
+
+`GestureDetector` ปริยายเป็น `HitTestBehavior.deferToChild` และ `Align` ใน `MinTapTarget` ไม่รับ hit บนพื้นที่ว่างรอบ child การแตะส่วนนั้นจึงทะลุไปถึง `GestureDetector` ของการ์ดข้างหลัง
+
+เทสต์เดิมวัดแค่ขนาดของ widget และ semantics ซึ่งได้ 48px ถูกต้อง จึงจับพื้นที่ที่แตะไม่ติดไม่ได้ ส่วน call site บางจุดเขียน `behavior: HitTestBehavior.opaque` เองอยู่แล้ว (`app_shell.dart`, `time_view_toggle.dart`) จุดเหล่านั้นจึงไม่เจออาการนี้
+
+## วิธีแก้
+
+ครอบ `MinTapTarget` ด้วย `Listener(behavior: HitTestBehavior.opaque)` จุดเดียว ทุกจุดที่ใช้ widget นี้ได้เป้าแตะเต็ม 48px จริงตามที่ doc comment ระบุ รวมถึงจุดใน Time และ Sub โดยไม่ต้องแก้ทีละที่
+
+ไม่ได้ลบ `behavior: HitTestBehavior.opaque` ที่ call site เดิม เพราะไม่กระทบผลและอยู่นอกขอบเขตงาน
+
+ทางเลือกที่พิจารณาแต่ไม่ได้ลองรัน: เติม `opaque` ทีละ call site ซึ่งเสี่ยงลืมเมื่อเพิ่มปุ่มใหม่ และไม่ได้ใช้ `ColoredBox` สีโปร่งใสเพราะโปรเจกต์ไม่ให้ระบุสีใน widget
+
+## ไฟล์ที่เกี่ยวข้อง
+
+- [min_tap_target.dart](../../lib/core/widgets/min_tap_target.dart)
+- [task_card.dart](../../lib/features/space/presentation/widgets/task_card.dart)
+- [accessibility_polish_test.dart](../../test/accessibility_polish_test.dart)
+
+## การตรวจยืนยัน
+
+```powershell
+fvm flutter test test/accessibility_polish_test.dart --plain-name "MinTapTarget รับแตะได้เต็มพื้นที่"
+fvm flutter test test/accessibility_polish_test.dart --plain-name "แตะพลาดข้างช่องติ๊ก"
+```
+
+ผลรอบที่แก้: full suite **626 ผ่าน, 2 ข้าม** รวมเทสต์ของ Time และ Sub ที่ใช้ widget นี้ เป็นผลของ working tree ณ รอบนั้น
+
+ยังไม่ยืนยัน: ความรู้สึกตอนแตะบนเครื่องจริง และปุ่มที่อยู่ชิดกันใน Time/Sub ว่าเป้าแตะที่กว้างขึ้นเกยกันหรือไม่ เทสต์ไม่ได้ครอบคลุมจุดนี้

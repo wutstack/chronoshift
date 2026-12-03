@@ -1,0 +1,55 @@
+# Screen reader ไม่เห็นหัวจอ และสั่งปุ่มบางตัวไม่ได้
+
+วันที่ตรวจ: 2026-11-07 · สถานะ: แก้และมี regression test แล้ว ยังไม่ได้ลองกับ TalkBack หรือ VoiceOver บนเครื่องจริง
+
+มีสองอาการ สาเหตุคนละอย่าง แต่พบจากการไล่ semantics tree รอบเดียวกัน
+
+## อาการ 1: หัวจอทั้งแถบหายไปจาก screen reader
+
+ชื่อหน้า ปุ่มตั้งค่า และปุ่มเพิ่มโปรเจกต์ ไม่อยู่ใน semantics tree เลย จึงเข้าแผงตั้งค่าด้วย screen reader ไม่ได้
+
+### หลักฐาน
+
+เทสต์ชั่วคราวที่ไล่ semantics tree ของแอปทั้งตัวก่อนแก้ พบแค่แท็บ เนื้อหน้า และแถบล่าง ไม่มี `งานของฉัน` หรือ `ตั้งค่า`:
+
+```
+#17 "Space" tap=true
+#18 "Time" tap=true
+#19 "Sub" tap=true
+#20 "เพิ่มSpace" tap=true
+```
+
+### สาเหตุที่ยืนยัน
+
+ยืนยันจากผล: ครอบ `navigationShell` ด้วย `Semantics(container: true)` แล้วหัวจอกลับมาทันที และถอดออกแล้วเทสต์ล้ม
+
+กลไกที่อ่านจากซอร์ส ยังไม่ได้ทดลองแยก: แต่ละสาขาของ `StatefulShellRoute` มี Navigator ซ้อนอยู่ route ของมันมี `ModalBarrier` ที่ครอบด้วย `BlockSemantics` ซึ่งซ่อน semantics ของทุกอย่างที่วาดก่อนหน้าจนถึงขอบ semantics ที่ใกล้ที่สุด หัวจอถูกวาดก่อนเนื้อหน้าจึงหาย ส่วนแถบล่างถูกวาดทีหลังจึงรอด
+
+## อาการ 2: ปุ่มที่มีชื่อแต่กดไม่ได้
+
+`Semantics(button: true, label: ..., excludeSemantics: true)` ตัดทุกอย่างข้างในออกรวมทั้ง action แตะของ `GestureDetector` หรือ `InkWell` screen reader อ่านชื่อปุ่มได้แต่สั่งไม่ได้
+
+พบที่แถวตั้งค่า แถวบัญชี ปุ่มในกล่องออกจากระบบ ชิปตั้งระยะเวลาและเวลาเดินทาง ปุ่มเปิดปฏิทิน ชื่องานและปุ่มไปวันนี้บนไทม์ไลน์ และหัวกลุ่มยกเลิกแล้ว
+
+วิธีแก้คือส่ง `onTap:` ให้ `Semantics` ตัวนั้นด้วย **ทุกครั้งที่ใช้ `excludeSemantics: true` กับปุ่ม**
+
+## อาการ 3: สวิตช์ไม่มีชื่อ
+
+`Switch` ในแถวตั้งค่าและในฟอร์มบริการถูกอ่านแค่ "สวิตช์ ปิด" `labeledTapTargetGuideline` จับได้ แก้ด้วย `MergeSemantics`
+
+## ไม่มีแนวทางที่ลองแล้วล้มเหลว
+
+## ไฟล์ที่เกี่ยวข้อง
+
+- [app_shell.dart](../../lib/features/shell/app_shell.dart)
+- [settings_row.dart](../../lib/core/widgets/settings_row.dart)
+- [ui_regression_test.dart](../../test/ui_regression_test.dart)
+
+## การตรวจยืนยัน
+
+```powershell
+fvm flutter test test/ui_regression_test.dart --plain-name "screen reader"
+fvm flutter test test/ui_regression_test.dart --plain-name "หัวจอไม่หายไป"
+```
+
+`androidTapTargetGuideline` กับ `labeledTapTargetGuideline` ไม่จับอาการ 1 และ 2 เพราะมันตรวจเฉพาะโหนดที่มี action แตะอยู่แล้ว ต้องไล่หาโหนดที่เป็นปุ่มแต่ไม่มี action แตะเอง
