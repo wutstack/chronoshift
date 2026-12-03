@@ -53,3 +53,5 @@ app.*.map.json
 
 # FVM Version Cache
 .fvm/
+# ค่า dart-define ของเครื่องนี้ ห้าม commit
+dart_defines.local.json
