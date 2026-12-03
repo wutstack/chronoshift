@@ -418,6 +418,44 @@ void main() {
     expect(identityCache.value, isNull);
   });
 
+  test(
+    'replayed initialSession is not a session change, so startup waits for '
+    'refresh before treating the cached session as verified',
+    () async {
+      final changes = StreamController<AuthState>();
+      when(() => auth.onAuthStateChange).thenAnswer((_) => changes.stream);
+      final sessions = repository.watchSession().toList();
+
+      changes
+        ..add(AuthState(AuthChangeEvent.initialSession, _session()))
+        ..add(AuthState(AuthChangeEvent.tokenRefreshed, _session()));
+      await changes.close();
+
+      final statuses = (await sessions).map((session) => session.status);
+      expect(statuses, [AppAuthSessionStatus.authenticated]);
+    },
+  );
+
+  test(
+    'transient refresh failure on the SDK stream does not end session '
+    'watching or leak an unhandled error',
+    () async {
+      identityCache.value = _appUser;
+      final changes = StreamController<AuthState>();
+      when(() => auth.onAuthStateChange).thenAnswer((_) => changes.stream);
+      final sessions = repository.watchSession().toList();
+
+      changes
+        ..addError(AuthRetryableFetchException(message: 'offline'))
+        ..add(const AuthState(AuthChangeEvent.signedOut, null));
+      await changes.close();
+
+      final statuses = (await sessions).map((session) => session.status);
+      expect(statuses, [AppAuthSessionStatus.revoked]);
+      expect(logs.join('\n'), isNot(contains('offline')));
+    },
+  );
+
   group('deleteAccount', () {
     late int rpcCalls;
     late Exception? rpcError;
