@@ -31,6 +31,23 @@ String formatDayTime(Duration value) {
       '${minute.toString().padLeft(2, '0')}';
 }
 
+/// เวลาสุดท้ายที่นัดจบได้ นัดอยู่ในวันเดียวเสมอ นัดข้ามคืนคือสองนัด
+const lastDayTime = Duration(hours: 23, minutes: 59);
+
+/// เวลาจบของนัดที่เริ่ม [start] และยาว [length] ไม่เลยสิ้นวัน
+Duration endWithinDay(Duration start, Duration length) {
+  final end = start + length;
+  return end > lastDayTime ? lastDayTime : end;
+}
+
+/// ระยะเวลาเป็นคำไทย เช่น `1 ชม. 30 นาที`
+String formatDayLength(Duration value) {
+  final hours = value.inHours;
+  final minutes = value.inMinutes % Duration.minutesPerHour;
+  if (hours == 0) return '$minutes นาที';
+  return minutes == 0 ? '$hours ชม.' : '$hours ชม. $minutes นาที';
+}
+
 /// โยนเมื่อมีคนพยายามบันทึกนัดที่เวลาจบมาก่อนเวลาเริ่ม
 class InvalidTimeRangeException implements Exception {
   const InvalidTimeRangeException();

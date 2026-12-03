@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/domain/repositories/project_repository.dart';
@@ -10,6 +11,8 @@ import 'package:chronoshifts/features/space/domain/repositories/task_repository.
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
+import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
@@ -116,7 +119,7 @@ Finder todayMarker() => find.descendant(
         w is Container &&
         w.decoration is BoxDecoration &&
         (w.decoration! as BoxDecoration).shape == BoxShape.circle &&
-        (w.decoration! as BoxDecoration).color == timeAccent.hex,
+        (w.decoration! as BoxDecoration).color == timeAccent.deep,
   ),
 );
 
@@ -231,6 +234,96 @@ void main() {
 
       expect(find.text('ยังไม่มีอะไรในตาราง'), findsOneWidget);
       expect(find.byType(GanttView), findsNothing);
+    });
+
+    appTestWidgets('จอว่างมีปุ่มสร้างโปรเจกต์ที่เปิดฟอร์มได้จริง', (
+      tester,
+    ) async {
+      await pumpToTime(tester);
+
+      await tester.tap(find.text('สร้างโปรเจกต์'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('โปรเจกต์ใหม่'), findsOneWidget);
+    });
+
+    appTestWidgets('แถบวันหยุดบนรางสูงเต็มแถว ไม่ใช่สูงศูนย์จนมองไม่เห็น', (
+      tester,
+    ) async {
+      await projects.create(name: 'สุขภาพ', color: 'pink');
+
+      await pumpToTime(tester);
+
+      final tokens = Theme.of(
+        tester.element(find.byType(GanttView)),
+      ).extension<AppTokens>()!;
+      final weekend = find.descendant(
+        of: find.byType(GanttView),
+        matching: find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == tokens.inset && w.child == null,
+        ),
+      );
+
+      expect(weekend, findsWidgets);
+      expect(tester.getSize(weekend.first).height, 48);
+    });
+
+    appTestWidgets('เลื่อนจนวันนี้หลุดจอ มีปุ่มพากลับ และกดแล้วกลับมาจริง', (
+      tester,
+    ) async {
+      await projects.create(
+        name: 'โครงการยาว',
+        color: 'purple',
+        startDate: today().subtract(const Duration(days: 90)),
+        endDate: today().add(const Duration(days: 30)),
+      );
+
+      await pumpToTime(tester);
+      expect(find.text('ไปวันนี้'), findsNothing);
+
+      final track = tester
+          .widget<Scrollable>(
+            find
+                .descendant(
+                  of: find.byType(GanttView),
+                  matching: find.byType(Scrollable),
+                )
+                .at(2),
+          )
+          .controller!;
+      final atToday = track.offset;
+      track.jumpTo(0);
+      await tester.pump();
+      expect(find.text('ไปวันนี้'), findsOneWidget);
+
+      await tester.tap(find.text('ไปวันนี้'));
+      await tester.pump();
+
+      expect(track.offset, atToday);
+      expect(find.text('ไปวันนี้'), findsNothing);
+    });
+
+    appTestWidgets('แตะชื่องานแล้วไป Space ที่กรองโปรเจกต์ของงานนั้น', (
+      tester,
+    ) async {
+      final project = await projects.create(name: 'สุขภาพ', color: 'pink');
+      await tasks.create(
+        title: 'วิ่ง 5 กม.',
+        projectId: project.id,
+        startDate: today(),
+      );
+
+      await pumpToTime(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GanttView),
+          matching: find.text('วิ่ง 5 กม.'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SpacePage), findsOneWidget);
+      expect(getIt<ProjectFilterCubit>().state, project.id);
     });
 
     appTestWidgets('งานที่ไม่มีวันที่ทั้งคู่ ไม่ขึ้นบนไทม์ไลน์', (
@@ -455,7 +548,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('สแตนด์อัพทีม'), findsNothing);
-      expect(find.text('ไม่มีนัดหมายในวันนี้'), findsOneWidget);
+      expect(find.text('ไม่มีนัดหมายในวันที่เลือก'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(DayView),
@@ -593,6 +686,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('ลบ'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('ลบนัดหมาย'));
+      await tester.pumpAndSettle();
 
       expect(find.text('ยกเลิกนัดนี้'), findsNothing);
       expect(find.text('ไม่มีนัดหมายในวันนี้'), findsOneWidget);
@@ -621,6 +716,71 @@ void main() {
           matching: find.text('นัดหมาย'),
         ),
         findsNothing,
+      );
+    });
+
+    appTestWidgets('มุมมองงานของวันอื่น กดเพิ่มงานแล้วงานเกิดในวันนั้น', (
+      tester,
+    ) async {
+      await pumpToTime(tester);
+      await openToday(tester);
+      expect(find.text('ไม่มีงานที่ต้องทำในวันนี้'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
+      await tester.pumpAndSettle();
+      final tomorrow = getIt<DayCubit>().state.date;
+
+      await tester.tap(find.text('เพิ่มงาน'));
+      await tester.pumpAndSettle();
+      expect(find.text('งานใหม่'), findsOneWidget);
+      expect(find.text(thaiFullDate(tomorrow)), findsNWidgets(3));
+
+      await tester.enterText(find.byType(TextField).first, 'งานของพรุ่งนี้');
+      await tester.pump();
+      await tapSave(tester);
+
+      expect(find.text('งานของพรุ่งนี้'), findsOneWidget);
+      expect(find.text('ไม่มีงานที่ต้องทำในวันที่เลือก'), findsNothing);
+    });
+
+    appTestWidgets('กดเพิ่มนัดหมายจากกล่องว่างแล้วบันทึกได้', (tester) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+
+      await tester.tap(find.text('เพิ่มนัดหมาย'));
+      await tester.pumpAndSettle();
+      expect(find.text('นัดหมายใหม่'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'นัดจากกล่องว่าง');
+      await tester.pump();
+      await tapSave(tester);
+
+      expect(find.text('นัดจากกล่องว่าง'), findsOneWidget);
+    });
+
+    appTestWidgets('แตะวันที่แล้วเลือกวันจากปฏิทิน พาไปวันนั้นจริง', (
+      tester,
+    ) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      final current = getIt<DayCubit>().state.date;
+
+      await tester.tap(
+        find.bySemanticsLabel(
+          'เปิดปฏิทิน ปัจจุบันคือ ${thaiFullDate(current)}',
+        ),
+      );
+      await tester.pumpAndSettle();
+      // วันที่ 15 กับ 16 มีครบทุกเดือน และอย่างน้อยหนึ่งวันไม่ใช่วันปัจจุบัน
+      final target = current.day == 15 ? 16 : 15;
+      await tester.tap(find.text('$target'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ตกลง'));
+      await tester.pumpAndSettle();
+
+      expect(
+        getIt<DayCubit>().state.date,
+        DateTime(current.year, current.month, target),
       );
     });
 
@@ -770,6 +930,32 @@ void main() {
         project.id,
         reason: 'ต้องสั่ง cubit ตัวกรองเดิม ไม่ใช่สร้าง state ชุดใหม่',
       );
+    });
+  });
+
+  group('ปุ่มเข้าประชุม', () {
+    appTestWidgets('เปิดลิงก์ไม่ได้ ต้องบอกผู้ใช้ ไม่เงียบไปเฉย ๆ', (
+      tester,
+    ) async {
+      await getIt<EventRepository>().create(
+        title: 'ประชุมทีม',
+        date: today(),
+        start: const Duration(hours: 9),
+        end: const Duration(hours: 10),
+        kind: EventKind.online,
+        meetingLink: 'https://meet.example.com/a',
+      );
+
+      await pumpToTime(tester, view: TimeView.agenda);
+      await tester.tap(find.text('เข้าประชุม'));
+      // ปลั๊กอินไม่มีใน widget test จึงเท่ากับเปิดลิงก์ไม่สำเร็จ
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('เปิดลิงก์ประชุมไม่ได้'), findsOneWidget);
     });
   });
 }

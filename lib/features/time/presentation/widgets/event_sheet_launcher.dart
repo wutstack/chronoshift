@@ -78,6 +78,7 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
         Navigator.of(sheetContext).pop();
         unawaited(save(draft));
       },
+      onCancel: () => Navigator.of(sheetContext).pop(),
       onDelete: event == null
           ? null
           : () {

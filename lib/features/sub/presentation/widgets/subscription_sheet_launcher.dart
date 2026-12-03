@@ -59,6 +59,7 @@ Future<void> openSubscriptionSheet(
         Navigator.of(sheetContext).pop();
         save(draft);
       },
+      onCancel: () => Navigator.of(sheetContext).pop(),
       onDelete: subscription == null
           ? null
           : () {

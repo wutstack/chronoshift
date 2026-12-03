@@ -2,8 +2,11 @@ import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -89,10 +92,27 @@ void main() {
     List<Task> tasks = const [],
     List<Event>? events = const [],
     DateTime? date,
+    DayViewSection section = DayViewSection.all,
+    VoidCallback? onAddEvent,
+    VoidCallback? onAddTask,
+    double textScale = 1,
   }) => tester.pumpWidget(
     MaterialApp(
       theme: buildLightTheme(),
       locale: const Locale('th'),
+      // ต้องมีชุดเดียวกับใน app.dart ไม่งั้นเปิดปฏิทินในเทสต์ไม่ได้
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('th')],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Scaffold(
         body: DayView(
           projects: projects,
@@ -100,15 +120,275 @@ void main() {
           events: events,
           date: date ?? _today,
           today: _today,
+          section: section,
           onShiftDate: shifts.add,
           onSelectDate: selected.add,
           onOpenTask: openedTasks.add,
           onOpenEvent: openedEvents.add,
           onJoinMeeting: joined.add,
+          onAddEvent: onAddEvent,
+          onAddTask: onAddTask,
         ),
       ),
     ),
   );
+
+  group('กล่องว่าง', () {
+    testWidgets('มุมมองงานไม่มีงาน บอกว่าว่างแทนจอโล่ง และกดเพิ่มงานได้', (
+      tester,
+    ) async {
+      var added = 0;
+      await pump(
+        tester,
+        section: DayViewSection.tasks,
+        onAddTask: () => added++,
+      );
+
+      expect(find.text('ไม่มีงานที่ต้องทำในวันนี้'), findsOneWidget);
+
+      await tester.tap(find.text('เพิ่มงาน'));
+      await tester.pump();
+
+      expect(added, 1);
+    });
+
+    testWidgets('กดเพิ่มนัดหมายจากกล่องว่างของนัดได้', (tester) async {
+      var added = 0;
+      await pump(tester, onAddEvent: () => added++);
+
+      await tester.tap(find.text('เพิ่มนัดหมาย'));
+      await tester.pump();
+
+      expect(added, 1);
+    });
+
+    testWidgets('ไม่ส่งทางลัดมา กล่องว่างก็ไม่มีปุ่มให้กดแล้วเงียบ', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      expect(find.text('ไม่มีนัดหมายในวันนี้'), findsOneWidget);
+      expect(find.text('เพิ่มนัดหมาย'), findsNothing);
+    });
+
+    testWidgets('วันอื่นไม่เรียกว่า "วันนี้"', (tester) async {
+      final other = DateTime(2026, 8, 26);
+
+      await pump(tester, date: other);
+      expect(find.text('ไม่มีนัดหมายในวันที่เลือก'), findsOneWidget);
+      expect(find.text('ไม่มีนัดหมายในวันนี้'), findsNothing);
+
+      await pump(tester, date: other, section: DayViewSection.tasks);
+      expect(find.text('ไม่มีงานที่ต้องทำในวันที่เลือก'), findsOneWidget);
+
+      await pump(
+        tester,
+        date: other,
+        tasks: [_task(startDate: other)],
+      );
+      expect(find.text('กำลังทำในวันที่เลือก'), findsOneWidget);
+      expect(find.text('กำลังทำในวันนี้'), findsNothing);
+    });
+  });
+
+  group('ตัวนับบนหัวข้อ', () {
+    testWidgets('บอกจำนวนนัดและจำนวนนัดที่เวลาชน', (tester) async {
+      await pump(
+        tester,
+        events: [
+          _event(
+            title: 'พบลูกค้า',
+            start: const Duration(hours: 14),
+            end: const Duration(hours: 15),
+          ),
+          _event(
+            id: 'e2',
+            title: 'รีวิวดีไซน์',
+            start: const Duration(hours: 14, minutes: 45),
+            end: const Duration(hours: 15, minutes: 30),
+          ),
+          _event(
+            id: 'e3',
+            title: 'นัดเช้า',
+            start: const Duration(hours: 8),
+            end: const Duration(hours: 9),
+          ),
+        ],
+      );
+
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('เวลาชน 2 นัด'), findsOneWidget);
+    });
+
+    testWidgets('นัดไม่ชนกัน ไม่มีป้ายเตือน และวันว่างไม่มีเลขศูนย์', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.text('0'), findsNothing);
+
+      await pump(tester, events: [_event()]);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.textContaining('เวลาชน'), findsNothing);
+    });
+
+    testWidgets('บอกจำนวนงานที่กำลังทำ', (tester) async {
+      await pump(
+        tester,
+        tasks: [
+          _task(title: 'งานหนึ่ง', startDate: _today),
+          _task(title: 'งานสอง', startDate: _today),
+        ],
+        section: DayViewSection.tasks,
+      );
+
+      expect(find.text('2'), findsOneWidget);
+    });
+  });
+
+  group('เลือกวันจากปฏิทิน', () {
+    Finder dateButton() =>
+        find.bySemanticsLabel('เปิดปฏิทิน ปัจจุบันคือ 24 ส.ค. 2569');
+
+    testWidgets('แตะวันที่แล้วเปิดปฏิทิน เลือกแล้วส่งวันนั้นออกไป', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      await tester.tap(dateButton());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('28'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ตกลง'));
+      await tester.pumpAndSettle();
+
+      expect(selected, [DateTime(2026, 8, 28)]);
+    });
+
+    testWidgets('ปิดปฏิทินโดยไม่เลือก วันที่ไม่เปลี่ยน', (tester) async {
+      await pump(tester);
+
+      await tester.tap(dateButton());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ยกเลิก'));
+      await tester.pumpAndSettle();
+
+      expect(selected, isEmpty);
+    });
+
+    testWidgets('วันที่เก่าเกินช่วงปกติยังเปิดปฏิทินได้', (tester) async {
+      // ค่าตั้งต้นที่อยู่นอกช่วงทำให้ showDatePicker assert ทันที
+      await pump(tester, date: DateTime(2001, 3, 15));
+
+      await tester.tap(
+        find.bySemanticsLabel('เปิดปฏิทิน ปัจจุบันคือ 15 มี.ค. 2544'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('ตกลง'), findsOneWidget);
+    });
+  });
+
+  group('ข้อมูลแน่นบนจอแคบ', () {
+    testWidgets('ชื่อนัดยาวแสดงได้สองบรรทัด เหมือนการ์ดงานใน Space', (
+      tester,
+    ) async {
+      await pump(tester, events: [_event()]);
+
+      expect(tester.widget<Text>(find.text('สแตนด์อัพทีม')).maxLines, 2);
+    });
+
+    testWidgets('กว้าง 320 ตัวอักษร 1.3 เท่า ทุกกล่องไม่ล้น', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      final longName = 'ชื่อที่ยาวมาก' * 8;
+
+      for (final section in DayViewSection.values) {
+        await pump(
+          tester,
+          section: section,
+          textScale: 1.3,
+          date: DateTime(2026, 8, 26),
+          projects: [_project(name: longName)],
+          tasks: [
+            _task(
+              title: longName,
+              projectId: 'p1',
+              startDate: DateTime(2026, 8, 26),
+            ),
+          ],
+          events: [
+            _event(
+              title: longName,
+              projectId: 'p1',
+              kind: EventKind.onsite,
+              start: const Duration(hours: 14),
+              end: const Duration(hours: 15),
+            ),
+            _event(
+              id: 'e2',
+              title: longName,
+              meetingLink: 'https://meet.example.com/a',
+              start: const Duration(hours: 14, minutes: 30),
+              end: const Duration(hours: 15, minutes: 30),
+            ),
+          ],
+        );
+        expect(tester.takeException(), isNull, reason: '$section');
+
+        await pump(
+          tester,
+          section: section,
+          textScale: 1.3,
+          date: DateTime(2026, 8, 26),
+          onAddEvent: () {},
+          onAddTask: () {},
+        );
+        expect(tester.takeException(), isNull, reason: 'ว่าง $section');
+      }
+    });
+  });
+
+  group('ตัวสลับมุมมอง', () {
+    Future<void> pumpToggle(
+      WidgetTester tester, {
+      required double width,
+      required double scale,
+    }) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 640);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TimeViewToggle(current: TimeView.agenda, onSelect: (_) {}),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('จอปกติมีไอคอน จอแคบตัวอักษรใหญ่เก็บไอคอนให้ชื่อมีที่', (
+      tester,
+    ) async {
+      await pumpToggle(tester, width: 360, scale: 1);
+      expect(find.byIcon(Icons.today_outlined), findsOneWidget);
+
+      await pumpToggle(tester, width: 320, scale: 1.3);
+      expect(find.byIcon(Icons.today_outlined), findsNothing);
+      expect(find.text('วันนี้'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 
   group('หัววันที่', () {
     testWidgets('วันนี้ขึ้นคำว่า "วันนี้" พร้อมวันที่เต็มเป็น พ.ศ.', (

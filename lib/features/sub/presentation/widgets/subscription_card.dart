@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/presentation/sub_category_style.dart';
@@ -29,13 +30,16 @@ class SubscriptionCard extends StatelessWidget {
   /// "วันนี้" ที่หน้าจออ่านมาให้ — การ์ดห้ามอ่านนาฬิกาเอง เหมือน `TaskCard`
   final DateTime today;
 
+  static const _minNameWidth = 110.0;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
     final color = categoryColorOf(subscription.category);
     // ชื่อบริการถูกตัดช่องว่างและบังคับไม่ว่างไว้แล้วตั้งแต่ชั้น use case
-    final initial = subscription.name[0].toUpperCase();
+    // ตัดตามตัวที่ตาเห็น ไม่ใช่ UTF-16 ไม่งั้นอีโมจิตัวแรกจะแตกเป็นสี่เหลี่ยม
+    final initial = subscription.name.characters.first.toUpperCase();
     final cancelled = subscription.status == SubscriptionStatus.cancelled;
 
     final card = Container(
@@ -51,109 +55,158 @@ class SubscriptionCard extends StatelessWidget {
       // จะตัดเงาทิ้งไปด้วย เพราะ clip ห่อรอบกล่องที่วาดเงาแล้วอีกที
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radiusCard),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: t.surfaceOf(color),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      initial,
-                      style: text.bodyLarge!.copyWith(color: t.inkOf(color)),
-                    ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 12,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          subscription.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodyMedium!.copyWith(
-                            decoration: cancelled
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: color.hex,
-                                ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final priceStyle = text.bodyLarge!.copyWith(
+                        color: cancelled ? t.ink2 : null,
+                      );
+                      // ชื่อบริการสำคัญกว่าการอยู่แถวเดียวกับราคา
+                      // เหลือที่น้อยกว่านี้ ชื่อและหมวดหมู่จะหักกลางคำ
+                      final nameRoom =
+                          constraints.maxWidth -
+                          60 -
+                          singleLineWidth(
+                            context,
+                            formatBaht(subscription.price),
+                            priceStyle,
+                          );
+                      final stacked =
+                          nameRoom <
+                          MediaQuery.textScalerOf(context).scale(_minNameWidth);
+                      final identity = Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: cancelled ? t.sunk : t.surfaceOf(color),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              initial,
+                              style: text.bodyLarge!.copyWith(
+                                color: cancelled ? t.ink2 : t.inkOf(color),
                               ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  '${subscription.category.label} · '
-                                  '${subscription.billingCycle.label}',
-                                  maxLines: 1,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  subscription.name,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: text.labelMedium!.copyWith(
-                                    color: t.ink2,
+                                  style: text.bodyMedium!.copyWith(
+                                    color: cancelled ? t.ink2 : null,
+                                    decoration: cancelled
+                                        ? TextDecoration.lineThrough
+                                        : null,
                                   ),
                                 ),
-                              ),
-                            ],
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: color.hex,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: _CategoryAndCycle(
+                                          category: subscription.category.label,
+                                          cycle:
+                                              subscription.billingCycle.label,
+                                          style: text.labelMedium!.copyWith(
+                                            color: t.ink2,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      );
+                      final price = Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              formatBaht(subscription.price),
+                              style: priceStyle,
+                            ),
+                          ),
+                          Text(
+                            subscription.billingCycle.perUnit,
+                            style: text.labelSmall!.copyWith(color: t.ink2),
+                          ),
+                        ],
+                      );
+                      if (stacked) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            identity,
+                            const SizedBox(height: 6),
+                            price,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: identity),
+                          const SizedBox(width: 8),
+                          price,
+                        ],
+                      );
+                    },
                   ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        formatBaht(subscription.price),
-                        style: text.bodyLarge,
-                      ),
-                      Text(
-                        subscription.billingCycle.perUnit,
-                        style: text.labelSmall!.copyWith(color: t.ink3),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+                _BillingMetaRow(
+                  subscription: subscription,
+                  today: today,
+                  cancelled: cancelled,
+                  onToggleAutoRenew: onToggleAutoRenew,
+                ),
+              ],
             ),
-            _BillingMetaRow(
-              subscription: subscription,
-              today: today,
-              cancelled: cancelled,
-              onToggleAutoRenew: onToggleAutoRenew,
-            ),
-          ],
+          ),
         ),
       ),
     );
 
     return Semantics(
       button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        // ยกเลิกแล้วหรี่ทั้งใบตามต้นแบบ แต่ยังกดเข้าไปแก้/สลับต่ออายุได้อยู่
-        child: cancelled ? Opacity(opacity: 0.66, child: card) : card,
-      ),
+      // ยกเลิกแล้วบอกด้วยสีรองและขีดฆ่า
+      // ถ้าหรี่ทั้งใบตามต้นแบบ contrast จะตกเกณฑ์ ทั้งที่ยังกดแก้/สลับต่ออายุได้
+      child: card,
     );
   }
 }
@@ -185,24 +238,29 @@ class _BillingMetaRow extends StatelessWidget {
         color: cancelled ? Colors.transparent : t.inset,
         border: Border(top: BorderSide(color: t.lineSoft)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: cancelled
-                ? const _CancelledBadge()
-                : isDaily
-                ? _DailyBilling(price: subscription.price)
-                : _NextBillingInfo(
-                    nextBillingDate: subscription.nextBillingDate,
-                    today: today,
-                  ),
-          ),
-          const SizedBox(width: 8),
-          _AutoRenewToggle(
-            autoRenew: subscription.autoRenew,
-            onTap: onToggleAutoRenew,
-          ),
-        ],
+      // ไม่พอวางแถวเดียวให้ปุ่มต่ออายุลงบรรทัดใหม่ทั้งปุ่ม แทนการล้นออกนอกการ์ด
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            if (cancelled)
+              const _CancelledBadge()
+            else if (isDaily)
+              _DailyBilling(price: subscription.price)
+            else
+              _NextBillingInfo(
+                nextBillingDate: subscription.nextBillingDate,
+                today: today,
+              ),
+            _AutoRenewToggle(
+              autoRenew: subscription.autoRenew,
+              onTap: onToggleAutoRenew,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -217,31 +275,28 @@ class _CancelledBadge extends StatelessWidget {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-            color: t.sunk,
-            borderRadius: BorderRadius.circular(radiusStatusChip),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.cancel_outlined, size: 12, color: t.ink2),
-              const SizedBox(width: 5),
-              Text(
-                SubscriptionStatus.cancelled.label,
-                style: text.labelSmall!.copyWith(
-                  color: t.ink2,
-                  fontWeight: FontWeight.bold,
-                ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: t.sunk,
+        borderRadius: BorderRadius.circular(radiusStatusChip),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cancel_outlined, size: 12, color: t.ink2),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              SubscriptionStatus.cancelled.label,
+              style: text.labelSmall!.copyWith(
+                color: t.ink2,
+                fontWeight: FontWeight.bold,
               ),
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -258,11 +313,12 @@ class _DailyBilling extends StatelessWidget {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Icon(Icons.autorenew_rounded, size: 13, color: t.ink2),
-        const SizedBox(width: 5),
         Text(
           'ตัดทุกวัน',
           style: text.labelSmall!.copyWith(
@@ -270,7 +326,6 @@ class _DailyBilling extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
@@ -286,6 +341,36 @@ class _DailyBilling extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// ไม่พอบรรทัดเดียวให้ขึ้นบรรทัดใหม่ตรงรอบบิล กันคำว่า "รายเดือน" แยกกัน
+class _CategoryAndCycle extends StatelessWidget {
+  const _CategoryAndCycle({
+    required this.category,
+    required this.cycle,
+    required this.style,
+  });
+
+  final String category;
+  final String cycle;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final line = '$category · $cycle';
+        final fits =
+            singleLineWidth(context, line, style) <= constraints.maxWidth;
+        return Text(
+          fits ? line : '$category ·\n$cycle',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        );
+      },
     );
   }
 }
@@ -401,7 +486,7 @@ class _AutoRenewToggle extends StatelessWidget {
     // เขียวของ Lens Space ไม่ใช่ม่วงของ Sub — ต้นแบบ (`sub.jsx:141`) จงใจใช้
     // `SPACE.deep/soft` ตรงนี้ให้เขียวสื่อว่า "เปิดอยู่" ไม่ได้สื่อว่าเป็น Lens
     // ไหน ถ้าเปลี่ยนเป็น subAccent ปุ่มจะกลืนไปกับสีประจำหน้าจนดูไม่ออกว่าเปิด
-    final fg = autoRenew ? t.inkOf(spaceAccent) : t.ink3;
+    final fg = autoRenew ? t.inkOf(spaceAccent) : t.ink2;
 
     return Semantics(
       button: true,
@@ -421,11 +506,13 @@ class _AutoRenewToggle extends StatelessWidget {
                 children: [
                   Icon(Icons.autorenew_rounded, size: 12, color: fg),
                   const SizedBox(width: 4),
-                  Text(
-                    label,
-                    style: text.labelSmall!.copyWith(
-                      color: fg,
-                      fontWeight: FontWeight.bold,
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: text.labelSmall!.copyWith(
+                        color: fg,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],

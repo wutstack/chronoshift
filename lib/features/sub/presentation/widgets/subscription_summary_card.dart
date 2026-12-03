@@ -44,18 +44,21 @@ class SubscriptionSummaryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 5),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // ยอดเงินคือสิ่งที่มาดูหน้านี้ ห้ามถูกตัดเป็น "฿1,2…" ตอนที่ไม่พอที่
+          // ให้ป้ายจำนวนรายการขึ้นบรรทัดใหม่แทน
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 8,
             children: [
-              Expanded(
+              // ตัวเลขหักกลางจำนวนอ่านผิดได้ ไม่พอให้ย่อทั้งก้อน
+              FittedBox(
+                fit: BoxFit.scaleDown,
                 child: Text(
                   formatBaht(summary.chargedThisMonth),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: text.headlineMedium!.copyWith(color: accentInk),
                 ),
               ),
-              const SizedBox(width: 8),
               Text(
                 '${summary.chargedItemCount} รายการเดือนนี้',
                 style: text.bodySmall!.copyWith(
@@ -75,28 +78,27 @@ class SubscriptionSummaryCard extends StatelessWidget {
           ),
           if (upcoming != null) ...[
             const SizedBox(height: 7),
-            Row(
+            // จอแคบหรือตัวอักษรใหญ่ ข้อความสองป้ายจะเบียดชื่อบริการจนล้น
+            // จึงให้ขึ้นบรรทัดใหม่ได้แทนการบังคับอยู่แถวเดียว
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Icon(Icons.schedule_outlined, size: 16, color: accentInk),
-                const SizedBox(width: 6),
                 Text(
                   'ตัดเงินถัดไป',
                   style: text.bodySmall!.copyWith(color: accentInk),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    upcoming.subscription.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: text.bodySmall!.copyWith(
-                      color: accentInk,
-                      fontWeight: FontWeight.bold,
-                    ),
+                Text(
+                  upcoming.subscription.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodySmall!.copyWith(
+                    color: accentInk,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(width: 6),
                 Text(
                   '· ${billingCountdownLabel(upcoming.days)}',
                   style: text.bodySmall!.copyWith(
@@ -128,20 +130,28 @@ class _SummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
 
-    return Row(
+    // ยอดเงินยาวกว่าที่เหลือให้ขึ้นบรรทัดใหม่ทั้งก้อน ถ้าใช้ Row ป้ายจะถูกบีบจน
+    // เหลือตัวอักษรละบรรทัด
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 8,
       children: [
-        Expanded(
+        // ค่อนข้างยาว ขึ้นสองบรรทัดจะแยกคำว่ารายปี
+        FittedBox(
+          fit: BoxFit.scaleDown,
           child: Text(
             label,
             style: text.bodySmall!.copyWith(color: color),
           ),
         ),
-        const SizedBox(width: 8),
-        Text(
-          value,
-          style: text.bodySmall!.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: text.bodySmall!.copyWith(
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ],

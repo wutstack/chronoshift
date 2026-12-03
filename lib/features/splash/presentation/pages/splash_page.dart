@@ -87,8 +87,7 @@ class _SplashPageState extends State<SplashPage>
                   const SizedBox(width: 16),
                   Text(
                     '/',
-                    style: TextStyle(
-                      fontSize: 34,
+                    style: text.headlineMedium!.copyWith(
                       fontWeight: FontWeight.w300,
                       color: t.ink3,
                     ),
@@ -115,9 +114,13 @@ class _SplashPageState extends State<SplashPage>
                 style: text.headlineMedium,
               ),
               const SizedBox(height: 6),
-              Text(
-                'งานและเวลา ในมุมมองเดียว',
-                style: text.bodySmall!.copyWith(fontSize: 13, color: t.ink2),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  'งานและเวลา ในมุมมองเดียว',
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall!.copyWith(color: t.ink2),
+                ),
               ),
             ],
           ),

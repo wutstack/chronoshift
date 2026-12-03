@@ -21,8 +21,8 @@ const _lightTokens = AppTokens(
   line: Color(0xFFEBE8E1),
   lineSoft: Color(0xFFF1EFE9),
   ink: Color(0xFF23211C),
-  ink2: Color(0xFF86837B),
-  ink3: Color(0xFFB3AFA5),
+  ink2: Color(0xFF6B6860),
+  ink3: Color(0xFF8A867C),
   solid: Color(0xFF23211C),
   solidFg: Color(0xFFFFFFFF),
   shadowCard: [
@@ -55,8 +55,8 @@ const _darkTokens = AppTokens(
   line: Color(0xFF363229),
   lineSoft: Color(0xFF2A2620),
   ink: Color(0xFFF2EFE8),
-  ink2: Color(0xFFA29D93),
-  ink3: Color(0xFF6C685F),
+  ink2: Color(0xFFADA89E),
+  ink3: Color(0xFF827E74),
   solid: Color(0xFFEFEDE6),
   solidFg: Color(0xFF1A1815),
   shadowCard: [
@@ -78,13 +78,14 @@ const _darkTokens = AppTokens(
 ThemeData _buildTheme(AppTokens t) {
   final scheme = ColorScheme(
     brightness: t.dark ? Brightness.dark : Brightness.light,
-    primary: spaceAccent.hex,
-    onPrimary: const Color(0xFFFFFFFF),
+    // ตัวเลขบนวันที่เลือกในปฏิทินอยู่บนสีนี้ ขาวบนเขียวหลักได้แค่ 3.4:1
+    primary: t.dark ? spaceAccent.hex : spaceAccent.deep,
+    onPrimary: t.inkOnFill(t.dark ? spaceAccent.hex : spaceAccent.deep),
     secondary: timeAccent.hex,
     onSecondary: const Color(0xFFFFFFFF),
     tertiary: subAccent.hex,
     onTertiary: const Color(0xFFFFFFFF),
-    error: const Color(0xFFCE4636),
+    error: t.statusOverdueFg,
     onError: const Color(0xFFFFFFFF),
     surface: t.surface,
     onSurface: t.ink,
@@ -96,12 +97,60 @@ ThemeData _buildTheme(AppTokens t) {
     outlineVariant: t.lineSoft,
   );
 
+  // ThemeData ใส่ฟอนต์ให้ textTheme ของมันเอง แต่สไตล์ที่ส่งเข้า dialogTheme
+  // ไม่ผ่านขั้นตอนนั้น ถ้าไม่ใส่ตรงนี้หัวข้อ dialog จะหลุดไปใช้ฟอนต์ของระบบ
+  final text = _textTheme(t.ink).apply(fontFamily: _fontFamily);
+  final buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(radiusButton),
+  );
+  // เป้าแตะขั้นต่ำของแอป ปุ่มจะได้ไม่ต้องตั้งเองทีละจุด
+  const buttonSize = Size(0, 48);
+
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: t.bg,
     fontFamily: _fontFamily,
-    textTheme: _textTheme(t.ink),
+    textTheme: text,
+    // ปุ่มหลักทึบสีเดียวกับปุ่มบันทึกของฟอร์ม
+    // ตัวอักษรขาวบนเขียวได้ contrast แค่ 3.4:1
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: t.solid,
+        foregroundColor: t.solidFg,
+        minimumSize: buttonSize,
+        shape: buttonShape,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: t.ink,
+        side: BorderSide(color: t.controlBorder),
+        minimumSize: buttonSize,
+        shape: buttonShape,
+      ),
+    ),
+    // สีหลักอ่อนเกินไปสำหรับตัวอักษรบนพื้นขาว ใช้เฉดที่คำนวณ contrast ไว้แล้ว
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: t.inkOf(spaceAccent)),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      subHeaderForegroundColor: t.ink2,
+      todayForegroundColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.onPrimary
+            : t.inkOf(spaceAccent),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: t.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radiusCard),
+      ),
+      titleTextStyle: text.titleMedium,
+      contentTextStyle: text.bodyMedium!.copyWith(color: t.ink2),
+    ),
     extensions: <ThemeExtension<dynamic>>[t],
   );
 }

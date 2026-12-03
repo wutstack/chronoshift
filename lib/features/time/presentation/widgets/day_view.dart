@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
@@ -30,6 +33,8 @@ class DayView extends StatelessWidget {
     required this.onOpenEvent,
     required this.onJoinMeeting,
     this.section = DayViewSection.all,
+    this.onAddEvent,
+    this.onAddTask,
     super.key,
   });
 
@@ -54,6 +59,10 @@ class DayView extends StatelessWidget {
   final ValueChanged<Event> onOpenEvent;
   final ValueChanged<Uri> onJoinMeeting;
 
+  /// ทางลัดจากกล่องว่าง `null` = ไม่แสดงปุ่ม
+  final VoidCallback? onAddEvent;
+  final VoidCallback? onAddTask;
+
   @override
   Widget build(BuildContext context) {
     final isToday = date == dateOnly(today);
@@ -62,6 +71,10 @@ class DayView extends StatelessWidget {
       for (final project in projects) project.id: project,
     };
     final dayEvents = events;
+    final entries = withConflicts(dayEvents ?? const []);
+    final conflicts = entries.where((e) => e.conflictWith != null).length;
+    // ผู้ใช้เลื่อนไปดูวันอื่นได้ คำว่า "วันนี้" ใช้ได้เฉพาะตอนเป็นวันนี้จริง
+    final dayWord = isToday ? 'วันนี้' : 'วันที่เลือก';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 132),
@@ -70,14 +83,20 @@ class DayView extends StatelessWidget {
           date: date,
           isToday: isToday,
           onShiftDate: onShiftDate,
+          onSelectDate: onSelectDate,
         ),
         if (!isToday)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: _BackToToday(onTap: () => onSelectDate(dateOnly(today))),
+            child: Center(
+              child: _PillButton(
+                label: 'กลับมาวันนี้',
+                onTap: () => onSelectDate(dateOnly(today)),
+              ),
+            ),
           ),
         if (section != DayViewSection.events && dayTasks.isNotEmpty) ...[
-          const _Subhead('กำลังทำในวันนี้'),
+          _Subhead('กำลังทำใน$dayWord', count: dayTasks.length),
           for (final entry in dayTasks)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -89,10 +108,26 @@ class DayView extends StatelessWidget {
             ),
           const SizedBox(height: 14),
         ],
+        // มุมมองนี้มีแค่งาน ถ้าไม่บอกอะไรเลยจอจะโล่งเหมือนโหลดไม่ขึ้น
+        if (section == DayViewSection.tasks && dayTasks.isEmpty)
+          _EmptyDay(
+            message: 'ไม่มีงานที่ต้องทำใน$dayWord',
+            actionLabel: 'เพิ่มงาน',
+            onAction: onAddTask,
+          ),
         if (section != DayViewSection.tasks) ...[
-          const _Subhead('นัดหมาย'),
-          if (dayEvents != null && dayEvents.isEmpty) const _NoEvents(),
-          for (final entry in withConflicts(dayEvents ?? const []))
+          _Subhead(
+            'นัดหมาย',
+            count: entries.length,
+            warning: conflicts == 0 ? null : 'เวลาชน $conflicts นัด',
+          ),
+          if (dayEvents != null && dayEvents.isEmpty)
+            _EmptyDay(
+              message: 'ไม่มีนัดหมายใน$dayWord',
+              actionLabel: 'เพิ่มนัดหมาย',
+              onAction: onAddEvent,
+            ),
+          for (final entry in entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _EventCard(
@@ -115,11 +150,18 @@ class _DateNavigator extends StatelessWidget {
     required this.date,
     required this.isToday,
     required this.onShiftDate,
+    required this.onSelectDate,
   });
 
   final DateTime date;
   final bool isToday;
   final ValueChanged<int> onShiftDate;
+  final ValueChanged<DateTime> onSelectDate;
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await pickAppDate(context, initial: date);
+    if (picked != null) onSelectDate(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -136,20 +178,52 @@ class _DateNavigator extends StatelessWidget {
             onTap: () => onShiftDate(-1),
           ),
           Expanded(
-            child: Column(
-              children: [
-                Text(
-                  // "วันนี้" สื่อกับผู้ใช้มากกว่า "วันจันทร์" ตอนที่มันคือ
-                  // วันนี้จริง ๆ ส่วนวันที่เต็มอยู่บรรทัดล่างเสมอ จึงไม่หายไป
-                  isToday ? 'วันนี้' : thaiWeekday(date),
-                  style: text.titleMedium,
+            // ทางเดียวที่จะไปวันไกล ๆ ได้โดยไม่ต้องกดลูกศรทีละวัน
+            child: Semantics(
+              button: true,
+              label: 'เปิดปฏิทิน ปัจจุบันคือ ${thaiFullDate(date)}',
+              onTap: () => unawaited(_pick(context)),
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  hapticSelect(context);
+                  unawaited(_pick(context));
+                },
+                child: MinTapTarget(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        // ตอนเป็นวันนี้จริง คำว่า "วันนี้" สื่อกว่าชื่อวัน
+                        // วันที่เต็มอยู่บรรทัดล่างเสมอ จึงไม่หายไป
+                        isToday ? 'วันนี้' : thaiWeekday(date),
+                        style: text.titleMedium,
+                      ),
+                      const SizedBox(height: 1),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              thaiFullDate(date),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall!.copyWith(color: t.ink2),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.expand_more_rounded,
+                            size: 15,
+                            color: t.ink2,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 1),
-                Text(
-                  thaiFullDate(date),
-                  style: text.bodySmall!.copyWith(color: t.ink2),
-                ),
-              ],
+              ),
             ),
           ),
           _NavButton(
@@ -204,38 +278,39 @@ class _NavButton extends StatelessWidget {
   }
 }
 
-class _BackToToday extends StatelessWidget {
-  const _BackToToday({required this.onTap});
+/// ปุ่มรองทรงเม็ดยาสีของ Lens Time
+class _PillButton extends StatelessWidget {
+  const _PillButton({required this.label, required this.onTap});
 
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
 
-    return Center(
-      child: Semantics(
-        button: true,
-        label: 'กลับมาวันนี้',
-        child: GestureDetector(
-          onTap: onTap,
-          child: MinTapTarget(
-            child: ExcludeSemantics(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: t.surfaceOf(timeAccent),
-                  borderRadius: BorderRadius.circular(radiusChip),
-                ),
-                child: Text(
-                  'กลับมาวันนี้',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall!.copyWith(color: t.inkOf(timeAccent)),
-                ),
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          hapticSelect(context);
+          onTap();
+        },
+        child: MinTapTarget(
+          child: ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+              decoration: BoxDecoration(
+                color: t.surfaceOf(timeAccent),
+                borderRadius: BorderRadius.circular(radiusChip),
+              ),
+              child: Text(
+                label,
+                style: Theme.of(
+                  context,
+                ).textTheme.labelSmall!.copyWith(color: t.inkOf(timeAccent)),
               ),
             ),
           ),
@@ -245,49 +320,108 @@ class _BackToToday extends StatelessWidget {
   }
 }
 
-/// หัวข้อกลุ่มเล็ก ๆ คั่นระหว่างงานกับนัดหมาย
+/// หัวข้อกลุ่มเล็ก ๆ คั่นระหว่างงานกับนัดหมาย พร้อมจำนวนรายการและคำเตือน
 class _Subhead extends StatelessWidget {
-  const _Subhead(this.text);
+  const _Subhead(this.title, {this.count = 0, this.warning});
 
-  final String text;
+  final String title;
+  final int count;
+
+  /// เช่น "เวลาชน 2 นัด" ให้เห็นก่อนต้องไล่อ่านทีละการ์ด
+  final String? warning;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 11),
-      child: Text(
-        text,
-        style: Theme.of(
-          context,
-        ).textTheme.labelMedium!.copyWith(color: context.tokens.ink2),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(title, style: text.labelMedium!.copyWith(color: t.ink2)),
+          if (count > 0)
+            Semantics(
+              label: '$count รายการ',
+              excludeSemantics: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: t.sunk,
+                  borderRadius: BorderRadius.circular(radiusChip),
+                ),
+                child: Text(
+                  '$count',
+                  style: text.labelSmall!.copyWith(color: t.ink2),
+                ),
+              ),
+            ),
+          if (warning != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: t.statusOverdueBg,
+                borderRadius: BorderRadius.circular(radiusChip),
+              ),
+              child: Text(
+                warning!,
+                style: text.labelSmall!.copyWith(color: t.statusOverdueFg),
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
-/// กล่องบอกว่าวันนั้นไม่มีนัด
+/// กล่องบอกว่าวันนั้นว่าง พร้อมทางลัดให้เพิ่มรายการ
 ///
 /// ดีไซน์ใช้กรอบเส้นประ ซึ่งใน Flutter ต้องวาดเองด้วย CustomPainter — เส้นทึบ
 /// จาง ๆ สื่อว่า "ช่องนี้ว่างอยู่" ได้เท่ากัน จึงยังไม่คุ้มที่จะเขียน
-class _NoEvents extends StatelessWidget {
-  const _NoEvents();
+class _EmptyDay extends StatelessWidget {
+  const _EmptyDay({
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final String message;
+  final String actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+      constraints: const BoxConstraints(minHeight: 60),
       decoration: BoxDecoration(
         color: t.surface,
         border: Border.all(color: t.line),
         borderRadius: BorderRadius.circular(radiusCard),
       ),
-      child: Text(
-        'ไม่มีนัดหมายในวันนี้',
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium!.copyWith(color: t.ink3),
+      // ไม่พอวางแถวเดียวให้ปุ่มลงบรรทัดใหม่ ถ้าบีบข้อความจะหักกลางคำ
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(
+              message,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium!.copyWith(color: t.ink2),
+            ),
+            if (onAction != null)
+              _PillButton(label: actionLabel, onTap: onAction!),
+          ],
+        ),
       ),
     );
   }
@@ -317,29 +451,32 @@ class _AccentCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: t.surface,
-            border: Border.all(color: outline ?? t.line),
-            borderRadius: BorderRadius.circular(radiusCard),
-            boxShadow: t.shadowCard,
-          ),
-          // แถบสีต้องอยู่ในกรอบที่ถูกตัดมุมแล้ว ไม่ใช่เป็นด้านหนึ่งของ Border
-          // ของการ์ด — Flutter assert ทันทีถ้า Border สีแต่ละด้านไม่เท่ากัน
-          // แล้วยังมี borderRadius ("A borderRadius can only be given on
-          // borders with uniform colors")
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radiusCard),
-            child: Container(
-              padding: padding,
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: accent.hex, width: 3),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border.all(color: outline ?? t.line),
+          borderRadius: BorderRadius.circular(radiusCard),
+          boxShadow: t.shadowCard,
+        ),
+        // แถบสีต้องอยู่ในกรอบที่ถูกตัดมุมแล้ว ไม่ใช่เป็นด้านหนึ่งของ Border
+        // ของการ์ด — Flutter assert ทันทีถ้า Border สีแต่ละด้านไม่เท่ากัน
+        // แล้วยังมี borderRadius ("A borderRadius can only be given on
+        // borders with uniform colors")
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radiusCard),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              child: Container(
+                padding: padding,
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: accent.hex, width: 3),
+                  ),
                 ),
+                child: child,
               ),
-              child: child,
             ),
           ),
         ),
@@ -449,18 +586,22 @@ class _EventCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Flexible(
                 child: Text(
                   event.title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: text.bodyLarge,
                 ),
               ),
               const SizedBox(width: 7),
               // ไอคอนไม่ได้แทนคำ — ประเภทถูกอ่านออกเสียงจาก label ข้างล่าง
-              Icon(event.kind.icon, size: 14, color: t.ink3),
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Icon(event.kind.icon, size: 14, color: t.ink3),
+              ),
             ],
           ),
           const SizedBox(height: 3),
@@ -510,7 +651,7 @@ class _EventCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'ชนกับ "$conflictWith"',
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: text.labelSmall!.copyWith(
                       color: t.statusOverdueFg,
@@ -568,14 +709,20 @@ class _TravelBar extends StatelessWidget {
           Icon(Icons.directions_walk_rounded, size: 15, color: t.ink2),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              'เวลาเดินทาง ${event.travelMinutes} นาที',
-              style: text.labelSmall!.copyWith(color: t.ink2),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                Text(
+                  'เวลาเดินทาง ${event.travelMinutes} นาที',
+                  style: text.labelSmall!.copyWith(color: t.ink2),
+                ),
+                Text(
+                  '${formatDayTime(leaveAt)}–${formatDayTime(event.start)}',
+                  style: text.labelSmall!.copyWith(color: t.ink2),
+                ),
+              ],
             ),
-          ),
-          Text(
-            '${formatDayTime(leaveAt)}–${formatDayTime(event.start)}',
-            style: text.labelSmall!.copyWith(color: t.ink2),
           ),
         ],
       ),
@@ -605,7 +752,7 @@ class _TimeChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: conflicting ? t.statusOverdueFg : t.sunk,
+        color: conflicting ? t.statusOverdueFill : t.sunk,
         borderRadius: BorderRadius.circular(radiusStatusChip),
       ),
       child: Row(
@@ -651,7 +798,7 @@ class _JoinButton extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: timeAccent.hex,
+                color: timeAccent.deep,
                 borderRadius: BorderRadius.circular(radiusStatusChip),
               ),
               child: Row(

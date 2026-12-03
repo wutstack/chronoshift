@@ -2,6 +2,31 @@ import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('endWithinDay', () {
+    test('บวกระยะเวลาเข้ากับเวลาเริ่ม', () {
+      expect(
+        endWithinDay(const Duration(hours: 9), const Duration(minutes: 90)),
+        const Duration(hours: 10, minutes: 30),
+      );
+    });
+
+    test('ไม่เลยสิ้นวัน เพราะนัดอยู่ในวันเดียวเสมอ', () {
+      expect(
+        endWithinDay(const Duration(hours: 23), const Duration(hours: 2)),
+        lastDayTime,
+      );
+    });
+  });
+
+  group('formatDayLength', () {
+    test('ใช้คำที่สั้นที่สุดที่ยังอ่านรู้เรื่อง', () {
+      expect(formatDayLength(const Duration(minutes: 30)), '30 นาที');
+      expect(formatDayLength(const Duration(hours: 2)), '2 ชม.');
+      expect(formatDayLength(const Duration(minutes: 90)), '1 ชม. 30 นาที');
+      expect(formatDayLength(Duration.zero), '0 นาที');
+    });
+  });
+
   group('parseDayTime', () {
     test('อ่าน HH:mm เป็นระยะจากเที่ยงคืน', () {
       expect(parseDayTime('00:00'), Duration.zero);

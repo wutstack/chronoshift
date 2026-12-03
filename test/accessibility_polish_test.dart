@@ -1,6 +1,7 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
@@ -109,7 +110,6 @@ void main() {
     await getIt.reset();
     configureDependencies(database: AppDatabase(NativeDatabase.memory()));
   });
-
 
   group('text scaling', () {
     appTestWidgets('Space ไม่ overflow ที่ 1.3 และ 2.0', (tester) async {
@@ -266,6 +266,32 @@ void main() {
       _expectAtLeast48(tester, find.bySemanticsLabel('ล้างวันที่'));
     });
 
+    appTestWidgets('AppDateField สองช่องบนจอ 360 เหลือที่พอแสดงปี พ.ศ.', (
+      tester,
+    ) async {
+      await _pumpScaled(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          // ความกว้างจริงของช่องในฟอร์ม: (360 - 18*2 - 12) / 2
+          child: SizedBox(
+            width: 156,
+            child: AppDateField(
+              value: _today,
+              clearable: true,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+        scale: 1,
+      );
+
+      expect(
+        tester.getSize(find.text(thaiFullDate(_today))).width,
+        greaterThanOrEqualTo(90),
+      );
+    });
+
     appTestWidgets('TaskFormSheet เรียง project chip หลายตัวต่อแถวบนมือถือ', (
       tester,
     ) async {
@@ -363,6 +389,92 @@ void main() {
       );
 
       _expectAtLeast48(tester, find.bySemanticsLabel('ยังไม่เสร็จ'));
+    });
+
+    appTestWidgets('MinTapTarget รับแตะได้เต็มพื้นที่ ไม่ใช่แค่บนตัววาด', (
+      tester,
+    ) async {
+      var tapped = 0;
+      const key = Key('target');
+      await _pumpScaled(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: GestureDetector(
+            onTap: () => tapped++,
+            child: const MinTapTarget(
+              key: key,
+              child: SizedBox(width: 10, height: 10),
+            ),
+          ),
+        ),
+        scale: 1,
+      );
+
+      await tester.tapAt(
+        tester.getTopLeft(find.byKey(key)) + const Offset(2, 2),
+      );
+
+      expect(tapped, 1);
+    });
+
+    appTestWidgets('แตะพลาดข้างช่องติ๊กนิดเดียว ต้องติ๊ก ไม่ใช่เปิดฟอร์ม', (
+      tester,
+    ) async {
+      var toggled = 0;
+      var opened = 0;
+      await _pumpScaled(
+        tester,
+        TaskCard(
+          task: _task(),
+          today: _today,
+          onTap: () => opened++,
+          onToggleDone: () => toggled++,
+        ),
+        scale: 1,
+      );
+
+      // ตัววาดกว้าง 23px อยู่กลางเป้าแตะ 48px มุมนี้จึงอยู่นอกตัววาด
+      final box = tester.getTopLeft(find.bySemanticsLabel('ยังไม่เสร็จ'));
+      await tester.tapAt(box + const Offset(4, 4));
+
+      expect(toggled, 1);
+      expect(opened, 0);
+    });
+
+    appTestWidgets('การ์ดงานมีหมายเหตุ ไม่ overflow บนจอ 320 ที่ตัวอักษร 1.3', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await _pumpScaled(
+        tester,
+        ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TaskCard(
+              task: _task().copyWith(
+                startDate: DateTime(2026, 8, 24),
+                endDate: DateTime(2026, 9, 30),
+              ),
+              today: _today,
+              onTap: () {},
+              onToggleDone: () {},
+            ),
+          ],
+        ),
+        scale: 1.3,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.text(_task().title)).width,
+        greaterThan(50),
+        reason: 'ชื่องานต้องเหลือที่พออ่านได้ ไม่ถูกบีบเป็นแนวตั้ง',
+      );
     });
 
     appTestWidgets('ปุ่มวันก่อนหน้า/ถัดไปและเข้าประชุมมีเป้าแตะ 48px', (

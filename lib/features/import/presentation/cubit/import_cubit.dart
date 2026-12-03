@@ -21,20 +21,22 @@ class ImportCubit extends Cubit<ImportState> {
   final ImportRepository _repository;
   final ImportFilePicker _filePicker;
 
-  Future<void> import() async {
-    if (state.status == ImportStatus.importing) return;
+  /// คืนผลสุดท้ายด้วย เพราะถ้าแผงถูกปิดไปก่อนจะไม่มีใครฟัง state
+  /// ผู้ใช้ยกเลิกการเลือกไฟล์ = ไม่มีข้อความให้แจ้ง
+  Future<ImportState> import() async {
+    if (state.status == ImportStatus.importing) return state;
 
     final previous = state;
     emit(const ImportState(status: ImportStatus.importing));
     try {
       final json = await _filePicker.pickJson();
       if (json == null) {
-        emit(previous);
-        return;
+        _finish(previous);
+        return const ImportState();
       }
 
       final result = await _repository.importJson(json);
-      emit(
+      return _finish(
         ImportState(
           status: ImportStatus.success,
           message:
@@ -43,12 +45,18 @@ class ImportCubit extends Cubit<ImportState> {
         ),
       );
     } on Object {
-      emit(
+      return _finish(
         const ImportState(
           status: ImportStatus.failure,
           message: 'นำเข้าข้อมูลไม่สำเร็จ ไฟล์ไม่ถูกต้องหรือไม่รองรับ',
         ),
       );
     }
+  }
+
+  /// ผู้ใช้ปิดแผงตั้งค่าระหว่างรอได้ cubit ถูกปิดไปแล้วจึงไม่มีใครรอฟังผล
+  ImportState _finish(ImportState result) {
+    if (!isClosed) emit(result);
+    return result;
   }
 }

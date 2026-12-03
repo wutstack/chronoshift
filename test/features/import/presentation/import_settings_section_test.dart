@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/features/import/domain/import_file_picker.dart';
 import 'package:chronoshifts/features/import/domain/repositories/import_repository.dart';
 import 'package:chronoshifts/features/import/presentation/cubit/import_cubit.dart';
@@ -18,6 +22,15 @@ class _FakeImportRepository implements ImportRepository {
     if (error != null) throw error!;
     return result;
   }
+}
+
+class _GatedImportFilePicker implements ImportFilePicker {
+  _GatedImportFilePicker(this._gate);
+
+  final Completer<String?> _gate;
+
+  @override
+  Future<String?> pickJson() => _gate.future;
 }
 
 class _FakeImportFilePicker implements ImportFilePicker {
@@ -180,5 +193,103 @@ void main() {
     final size = tester.getSize(control);
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
+  });
+
+  test('ปิดแผงตั้งค่าระหว่างนำเข้า ไม่โยน error ใส่แอป', () async {
+    final gate = Completer<String?>();
+    final closing = ImportCubit(repository, _GatedImportFilePicker(gate));
+
+    final running = closing.import();
+    await closing.close();
+    gate.complete('{}');
+
+    await expectLater(running, completes);
+  });
+
+  test('ปิดแผงตั้งค่าแล้วนำเข้าล้มเหลว ก็ไม่โยน error ใส่แอป', () async {
+    final gate = Completer<String?>();
+    final closing = ImportCubit(repository, _GatedImportFilePicker(gate));
+
+    final running = closing.import();
+    await closing.close();
+    gate.completeError(Exception('อ่านไฟล์ไม่ได้'));
+
+    await expectLater(running, completes);
+  });
+
+  group('ปิดแผงก่อนงานจบ ผลยังต้องถึงผู้ใช้', () {
+    Future<void> runAndClose(
+      WidgetTester tester,
+      Completer<String?> gate,
+    ) async {
+      final picker = _GatedImportFilePicker(gate);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAppSheet<void>(
+                  context: context,
+                  builder: (_) => BlocProvider(
+                    create: (_) => ImportCubit(repository, picker),
+                    child: const SheetShell(
+                      title: 'ตั้งค่า',
+                      accent: spaceAccent,
+                      bottomBar: SheetCloseBar(label: 'เสร็จสิ้น'),
+                      children: [ImportSettingsSection()],
+                    ),
+                  ),
+                ),
+                child: const Text('เปิด'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('เปิด'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('นำเข้าข้อมูล'));
+      await tester.pump();
+      await tester.tap(find.text('เสร็จสิ้น'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ล้มเหลว', (tester) async {
+      final gate = Completer<String?>();
+      await runAndClose(tester, gate);
+
+      gate.completeError(Exception('อ่านไฟล์ไม่ได้'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.text('นำเข้าข้อมูลไม่สำเร็จ ไฟล์ไม่ถูกต้องหรือไม่รองรับ'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('สำเร็จ', (tester) async {
+      final gate = Completer<String?>();
+      await runAndClose(tester, gate);
+      expect(find.byType(ImportSettingsSection), findsNothing);
+
+      gate.complete('{}');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.textContaining('นำเข้าข้อมูลแล้ว'), findsOneWidget);
+    });
+
+    testWidgets('ยกเลิกการเลือกไฟล์ ไม่มีอะไรให้แจ้ง', (tester) async {
+      final gate = Completer<String?>();
+      await runAndClose(tester, gate);
+
+      gate.complete(null);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(SnackBar), findsNothing);
+    });
   });
 }

@@ -1,10 +1,17 @@
+import 'dart:async';
+
+import 'package:chronoshifts/core/domain/name_rules.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/utils/thai_money_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
+import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/category_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,13 +39,17 @@ class SubscriptionFormSheet extends StatefulWidget {
     required this.onSave,
     this.subscription,
     this.onDelete,
+    this.onCancel,
     super.key,
   });
 
   /// `null` = สร้างใหม่
   final Subscription? subscription;
   final ValueChanged<SubscriptionDraft> onSave;
+
+  /// เรียกหลังผู้ใช้ยืนยันแล้วเท่านั้น
   final VoidCallback? onDelete;
+  final VoidCallback? onCancel;
 
   @override
   State<SubscriptionFormSheet> createState() => _SubscriptionFormSheetState();
@@ -49,7 +60,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     text: widget.subscription?.name ?? '',
   );
   late final TextEditingController _price = TextEditingController(
-    text: '${widget.subscription?.price.round() ?? 0}',
+    text: _initialPrice(),
   );
   late final TextEditingController _payment = TextEditingController(
     text: widget.subscription?.payment ?? '',
@@ -70,6 +81,19 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   late bool _autoRenew = widget.subscription?.autoRenew ?? true;
   late SubscriptionStatus _status =
       widget.subscription?.status ?? SubscriptionStatus.active;
+  final _nameFocus = FocusNode();
+
+  /// ฟอร์มที่เพิ่งเปิดยังไม่ควรแดง รอให้ผู้ใช้แตะต้องช่องชื่อหรือกดบันทึกก่อน
+  bool _nameTouched = false;
+  bool _submitAttempted = false;
+
+  /// บริการใหม่เริ่มว่าง ไม่ต้องลบ 0 ก่อนพิมพ์ ส่วนของเดิมต้องแสดงเต็มจำนวน
+  /// ถ้าปัดเศษตรงนี้ แค่เปิดแล้วกดบันทึกราคาจริงก็เปลี่ยนไปเงียบ ๆ
+  String _initialPrice() {
+    final price = widget.subscription?.price;
+    if (price == null) return '';
+    return price == price.roundToDouble() ? '${price.round()}' : '$price';
+  }
 
   /// วันตัดเงินรอบถัดไปตั้งต้นของบริการใหม่ — อีก 30 วันตามต้นแบบ
   ///
@@ -85,7 +109,25 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 
   double get _priceValue => double.tryParse(_price.text) ?? 0;
 
-  bool get _canSave => _name.text.trim().isNotEmpty;
+  NameError? get _nameRule =>
+      validateName(_name.text, maxLength: subscriptionNameMaxLength);
+
+  String? get _nameError => switch (_nameRule) {
+    NameError.tooLong =>
+      'ชื่อบริการยาวเกิน $subscriptionNameMaxLength ตัวอักษร',
+    NameError.empty when _nameTouched || _submitAttempted =>
+      'ใส่ชื่อบริการก่อนบันทึก',
+    _ => null,
+  };
+
+  bool get _canSave => _nameRule == null;
+
+  /// บอกยอดเฉลี่ยเฉพาะรอบที่คิดในใจยาก รายเดือนก็คือตัวเลขที่เพิ่งพิมพ์
+  String? get _monthlyHint {
+    if (_billingCycle == BillingCycle.monthly || _priceValue <= 0) return null;
+    final average = monthlyAverageOf(_billingCycle, _priceValue);
+    return 'เฉลี่ย ${formatBaht(average)}/เดือน';
+  }
 
   @override
   void dispose() {
@@ -94,7 +136,32 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     _payment.dispose();
     _account.dispose();
     _note.dispose();
+    _nameFocus.dispose();
     super.dispose();
+  }
+
+  /// แตะบันทึกตอนยังบันทึกไม่ได้ — บอกว่าขาดอะไรแล้วพาไปช่องนั้น
+  void _revealErrors() {
+    setState(() => _submitAttempted = true);
+    _nameFocus.requestFocus();
+  }
+
+  void _clearName() {
+    setState(() {
+      _name.clear();
+      _nameTouched = true;
+    });
+    _nameFocus.requestFocus();
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await confirmSheetDelete(
+      context,
+      title: 'ลบ Subscription นี้?',
+      message: 'บริการนี้จะหายไปจากรายการและยอดสรุป',
+      confirmLabel: 'ลบ Subscription',
+    );
+    if (confirmed && mounted) widget.onDelete?.call();
   }
 
   void _submit() {
@@ -114,125 +181,152 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SheetShell(
-      title: _isEditing ? 'แก้ไข Subscription' : 'Subscription ใหม่',
-      accent: subAccent,
-      bottomBar: SheetSaveBar(
-        label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
-        onSave: _canSave ? _submit : null,
-        onDelete: widget.onDelete,
-      ),
-      children: [
-        SheetField(
-          label: 'ชื่อบริการ',
-          child: TextField(
-            controller: _name,
-            autofocus: !_isEditing,
-            onChanged: (_) => setState(() {}),
-            // ตรงกับ withLength(max: 200) ของคอลัมน์ name
-            maxLength: 200,
-            decoration: const InputDecoration(
+    final fieldStyle = Theme.of(context).textTheme.bodyMedium;
+
+    return Theme(
+      data: sheetFieldTheme(context, accent: subAccent),
+      child: SheetShell(
+        title: _isEditing ? 'แก้ไข Subscription' : 'Subscription ใหม่',
+        accent: subAccent,
+        bottomBar: SheetSaveBar(
+          label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
+          onSave: _canSave ? _submit : null,
+          onDisabledTap: _revealErrors,
+          onCancel: widget.onCancel,
+          onDelete: widget.onDelete == null
+              ? null
+              : () => unawaited(_confirmDelete()),
+        ),
+        children: [
+          SheetField(
+            label: 'ชื่อบริการ',
+            child: SheetNameField(
+              controller: _name,
+              focusNode: _nameFocus,
+              autofocus: !_isEditing,
               hintText: 'เช่น สตรีมมิ่งหนัง',
-              counterText: '',
+              maxLength: subscriptionNameMaxLength,
+              errorText: _nameError,
+              clearLabel: 'ล้างชื่อบริการ',
+              onChanged: (_) => setState(() => _nameTouched = true),
+              onClear: _clearName,
             ),
           ),
-        ),
-        SheetField(
-          label: 'หมวดหมู่',
-          child: CategoryPicker(
-            selected: _category,
-            onSelect: (value) => setState(() => _category = value),
+          SheetField(
+            label: 'หมวดหมู่',
+            child: CategoryPicker(
+              selected: _category,
+              onSelect: (value) => setState(() => _category = value),
+            ),
           ),
-        ),
-        SheetField(
-          label: 'รอบบิล',
-          child: Row(
-            children: [
-              for (final cycle in BillingCycle.values) ...[
-                if (cycle != BillingCycle.values.first)
-                  const SizedBox(width: 8),
-                Expanded(
-                  child: _PillOption(
+          SheetField(
+            label: 'รอบบิล',
+            child: _PillGroup(
+              options: [
+                for (final cycle in BillingCycle.values)
+                  _PillOption(
                     label: cycle.label,
                     selected: _billingCycle == cycle,
                     onTap: () => setState(() => _billingCycle = cycle),
                   ),
+              ],
+            ),
+          ),
+          SheetField(
+            label: 'ราคา (บาท)',
+            hint: _monthlyHint,
+            child: TextField(
+              controller: _price,
+              style: fieldStyle,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              textInputAction: TextInputAction.next,
+              onTapOutside: dismissKeyboardOnTapOutside,
+              onChanged: (_) => setState(() {}),
+              // ราคาติดลบพิมพ์ไม่ได้ตั้งแต่แป้นพิมพ์ ชั้น domain กันซ้ำอีกชั้น
+              // เพราะกติกาข้อมูลห้ามอยู่แค่ใน widget
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+                TextInputFormatter.withFunction(
+                  (previous, next) =>
+                      _priceFormat.hasMatch(next.text) ? next : previous,
                 ),
               ],
-            ],
-          ),
-        ),
-        SheetField(
-          label: 'ราคา (บาท)',
-          child: TextField(
-            controller: _price,
-            keyboardType: TextInputType.number,
-            // ราคาติดลบพิมพ์ไม่ได้ตั้งแต่แป้นพิมพ์ ชั้น domain กันซ้ำอีกชั้น
-            // เพราะกติกาข้อมูลห้ามอยู่แค่ใน widget
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(hintText: '0'),
-          ),
-        ),
-        SheetField(
-          label: 'วันตัดเงินรอบถัดไป',
-          child: AppDateField(
-            value: _nextBillingDate,
-            onChanged: (value) => setState(() => _nextBillingDate = value!),
-          ),
-        ),
-        SheetField(
-          label: 'ช่องทางชำระเงิน',
-          child: TextField(
-            controller: _payment,
-            decoration: const InputDecoration(
-              hintText: 'เช่น บัตรเครดิต ••4242 / PromptPay',
+              decoration: const InputDecoration(hintText: '0'),
             ),
           ),
-        ),
-        SheetField(
-          label: 'บัญชี / อีเมลที่ผูกไว้',
-          child: TextField(
-            controller: _account,
-            decoration: const InputDecoration(hintText: 'เช่น me@email.com'),
+          SheetField(
+            // รายวันตัดทุกวัน วันที่ในช่องนี้จึงเป็นวันเริ่ม ไม่ใช่รอบถัดไป
+            label: _billingCycle == BillingCycle.daily
+                ? 'เริ่มตัดเงินตั้งแต่'
+                : 'วันตัดเงินรอบถัดไป',
+            hint: billingCountdownLabel(
+              daysUntilNextBilling(_nextBillingDate, today: today()),
+            ),
+            child: AppDateField(
+              value: _nextBillingDate,
+              onChanged: (value) => setState(() => _nextBillingDate = value!),
+            ),
           ),
-        ),
-        _AutoRenewField(
-          value: _autoRenew,
-          onChanged: (value) => setState(() => _autoRenew = value),
-        ),
-        SheetField(
-          label: 'หมายเหตุ / การแชร์ค่าบริการ',
-          child: TextField(
+          SheetField(
+            label: 'ช่องทางชำระเงิน',
+            hint: 'ไม่บังคับ',
+            child: TextField(
+              controller: _payment,
+              style: fieldStyle,
+              textInputAction: TextInputAction.next,
+              onTapOutside: dismissKeyboardOnTapOutside,
+              decoration: const InputDecoration(
+                hintText: 'เช่น บัตรเครดิต ••4242 / PromptPay',
+              ),
+            ),
+          ),
+          SheetField(
+            label: 'บัญชี / อีเมลที่ผูกไว้',
+            hint: 'ไม่บังคับ',
+            child: TextField(
+              controller: _account,
+              style: fieldStyle,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              onTapOutside: dismissKeyboardOnTapOutside,
+              decoration: const InputDecoration(hintText: 'เช่น me@email.com'),
+            ),
+          ),
+          _AutoRenewField(
+            value: _autoRenew,
+            onChanged: (value) => setState(() => _autoRenew = value),
+          ),
+          SheetLongTextField(
             controller: _note,
+            label: 'หมายเหตุ / การแชร์ค่าบริการ',
+            hintText: 'เช่น แชร์กับเพื่อน 4 คน, เตือนยกเลิกก่อนทดลองใช้หมด',
+            clearLabel: 'ล้างหมายเหตุ',
             minLines: 2,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'เช่น แชร์กับเพื่อน 4 คน, เตือนยกเลิกก่อนทดลองใช้หมด',
-            ),
           ),
-        ),
-        SheetField(
-          label: 'สถานะ',
-          child: Row(
-            children: [
-              for (final status in SubscriptionStatus.values) ...[
-                if (status != SubscriptionStatus.values.first)
-                  const SizedBox(width: 8),
-                Expanded(
-                  child: _PillOption(
+          SheetField(
+            label: 'สถานะ',
+            child: _PillGroup(
+              options: [
+                for (final status in SubscriptionStatus.values)
+                  _PillOption(
                     label: status.label,
                     selected: _status == status,
                     onTap: () => setState(() => _status = status),
                   ),
-                ),
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
+
+/// ตัวเลขทศนิยมไม่เกินสองตำแหน่ง ระหว่างพิมพ์ยังเป็น "12." ได้
+final _priceFormat = RegExp(r'^\d*\.?\d{0,2}$');
 
 /// แถวสลับ "ต่ออายุอัตโนมัติ" — ไม่ใช้ [SheetField] เพราะมีป้ายกำกับของตัวเอง
 /// อยู่แล้วเหมือน `_TravelField` ของฟอร์มนัดหมาย
@@ -247,41 +341,85 @@ class _AutoRenewField extends StatelessWidget {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: t.inset,
-          borderRadius: BorderRadius.circular(radiusInput),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.autorenew_rounded, size: 18, color: t.ink2),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('ต่ออายุอัตโนมัติ', style: text.bodyMedium),
-                  Text(
-                    value
-                        ? 'จะถูกตัดเงินอัตโนมัติเมื่อครบรอบ'
-                        : 'จะไม่ต่อให้อัตโนมัติ',
-                    style: text.labelSmall!.copyWith(color: t.ink2),
-                  ),
-                ],
+    // สวิตช์ต้องถูกอ่านพร้อมชื่อของมัน ไม่งั้นได้ยินแค่ "สวิตช์ เปิด"
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: t.inset,
+            borderRadius: BorderRadius.circular(radiusInput),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.autorenew_rounded, size: 18, color: t.ink2),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('ต่ออายุอัตโนมัติ', style: text.bodyMedium),
+                    Text(
+                      value
+                          ? 'จะถูกตัดเงินอัตโนมัติเมื่อครบรอบ'
+                          : 'จะไม่ต่อให้อัตโนมัติ',
+                      style: text.labelSmall!.copyWith(color: t.ink2),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Switch(
-              value: value,
-              activeThumbColor: subAccent.hex,
-              onChanged: onChanged,
-            ),
-          ],
+              Switch(
+                value: value,
+                activeThumbColor: subAccent.hex,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// ปุ่มเลือกวางแถวเดียวเมื่อพอ ถ้าไม่พอเรียงลงมา
+///
+/// ถ้าฝืนวางแถวเดียว ชื่อปุ่มจะหักเป็น "ราย/เดือน" และ "กำลังใช้/งาน"
+class _PillGroup extends StatelessWidget {
+  const _PillGroup({required this.options});
+
+  final List<_PillOption> options;
+
+  /// ระยะขอบซ้ายขวารวมเส้นขอบของปุ่ม
+  static const _chrome = 15.0;
+  static const _gap = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium!;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final perOption =
+            (constraints.maxWidth - _gap * (options.length - 1)) /
+            options.length;
+        final fits = options.every(
+          (option) =>
+              singleLineWidth(context, option.label, style) + _chrome <=
+              perOption,
+        );
+        if (!fits) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _gap,
+            children: options,
+          );
+        }
+        return Row(
+          spacing: _gap,
+          children: [for (final option in options) Expanded(child: option)],
+        );
+      },
     );
   }
 }
@@ -310,7 +448,7 @@ class _PillOption extends StatelessWidget {
         onTap: onTap,
         child: MinTapTarget(
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? t.surfaceOf(subAccent) : t.surface,
@@ -322,6 +460,7 @@ class _PillOption extends StatelessWidget {
             ),
             child: Text(
               label,
+              textAlign: TextAlign.center,
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium!.copyWith(color: foreground),

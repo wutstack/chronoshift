@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_grouping.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
@@ -23,6 +27,9 @@ class SubPage extends StatefulWidget {
 }
 
 class _SubPageState extends State<SubPage> with WidgetsBindingObserver {
+  /// บริการที่ยกเลิกแล้วไม่ใช่สิ่งที่ต้องดูทุกวัน ซ่อนได้เมื่อมันเริ่มยาว
+  bool _cancelledCollapsed = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,11 +56,15 @@ class _SubPageState extends State<SubPage> with WidgetsBindingObserver {
     if (state is! SubscriptionsLoaded) return const SizedBox.shrink();
 
     if (state.subscriptions.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.credit_card_outlined,
         title: 'ยังไม่มี Subscription',
         message: 'แตะปุ่ม + ด้านล่างเพื่อเพิ่มบริการที่คุณสมัครไว้',
         accent: subAccent,
+        action: EmptyStateAction(
+          label: 'เพิ่มบริการแรก',
+          onPressed: () => unawaited(openSubscriptionSheet(context)),
+        ),
       );
     }
 
@@ -80,6 +91,10 @@ class _SubPageState extends State<SubPage> with WidgetsBindingObserver {
             title: SubscriptionStatus.cancelled.label,
             subscriptions: groups.cancelled,
             today: currentDate,
+            collapsed: _cancelledCollapsed,
+            onToggleCollapsed: () => setState(
+              () => _cancelledCollapsed = !_cancelledCollapsed,
+            ),
           ),
       ],
     );
@@ -92,27 +107,32 @@ class _Section extends StatelessWidget {
     required this.title,
     required this.subscriptions,
     required this.today,
+    this.collapsed = false,
+    this.onToggleCollapsed,
   });
 
   final String title;
   final List<Subscription> subscriptions;
   final DateTime today;
+  final bool collapsed;
+
+  /// `null` = กลุ่มนี้ยุบไม่ได้
+  final VoidCallback? onToggleCollapsed;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 11),
+      child: Row(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 2, 4, 11),
+          // Flexible คู่กับ Spacer แบ่งแถวครึ่งหนึ่ง หัวข้อจะหักคำ
+          Expanded(
             child: Row(
               children: [
-                Text(title, style: text.bodyLarge),
+                Flexible(child: Text(title, style: text.bodyLarge)),
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -136,16 +156,54 @@ class _Section extends StatelessWidget {
               ],
             ),
           ),
-          for (final subscription in subscriptions)
-            SubscriptionCard(
-              subscription: subscription,
-              today: today,
-              onTap: () =>
-                  openSubscriptionSheet(context, subscription: subscription),
-              onToggleAutoRenew: () => context
-                  .read<SubscriptionsCubit>()
-                  .toggleAutoRenew(subscription),
+          if (onToggleCollapsed != null)
+            Icon(
+              collapsed ? Icons.expand_more_rounded : Icons.expand_less_rounded,
+              size: 20,
+              color: t.ink2,
             ),
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (onToggleCollapsed == null)
+            header
+          else
+            Semantics(
+              button: true,
+              label:
+                  '${collapsed ? 'แสดง' : 'ซ่อน'}กลุ่ม$title '
+                  '${subscriptions.length} รายการ',
+              onTap: onToggleCollapsed,
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  hapticSelect(context);
+                  onToggleCollapsed!();
+                },
+                child: MinTapTarget(
+                  alignment: Alignment.centerLeft,
+                  child: header,
+                ),
+              ),
+            ),
+          if (!collapsed)
+            for (final subscription in subscriptions)
+              SubscriptionCard(
+                subscription: subscription,
+                today: today,
+                onTap: () =>
+                    openSubscriptionSheet(context, subscription: subscription),
+                onToggleAutoRenew: () => context
+                    .read<SubscriptionsCubit>()
+                    .toggleAutoRenew(subscription),
+              ),
         ],
       ),
     );

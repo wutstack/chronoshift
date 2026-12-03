@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
@@ -13,8 +14,11 @@ import 'package:chronoshifts/features/auth/presentation/widgets/auth_settings_se
 import 'package:chronoshifts/features/sync/data/project_sync_service.dart';
 import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 class _FakeAuthRepository implements AuthRepository {
   AppAuthSession session = const AppAuthSession.signedOut();
@@ -115,6 +119,15 @@ class _FakeGuestDataClaims implements GuestDataClaimRepository {
   Future<void> claimAll(String userId) async {}
 }
 
+class _SlowGuestDataClaims implements GuestDataClaimRepository {
+  @override
+  Future<GuestDataSummary> inspectGuestData() =>
+      Completer<GuestDataSummary>().future;
+
+  @override
+  Future<void> claimAll(String userId) async {}
+}
+
 const _signedInUser = AppAuthUser(
   id: 'user-a',
   email: 'user@example.com',
@@ -188,6 +201,10 @@ void main() {
   late AuthCubit cubit;
   late _FakeGuestDataClaims claims;
   late _FakeGuestClaimDecisions decisions;
+
+  setUpAll(() async {
+    await initializeDateFormatting('th');
+  });
 
   setUp(() async {
     owner = ActiveOwner();
@@ -601,7 +618,10 @@ void main() {
         const ProjectSyncResult(rejected: 0, skippedOwner: 0),
       );
       await tester.pump();
+      // วันที่บนจอเป็น พ.ศ. เหมือนทุกที่ในแอป
+      final buddhistYear = DateTime.now().year + 543;
       expect(find.textContaining('ซิงก์ล่าสุด '), findsOneWidget);
+      expect(find.textContaining('$buddhistYear'), findsOneWidget);
       expect(find.text('กำลังซิงก์…'), findsNothing);
 
       final failing = SyncCubit.forTest(() async => throw Exception('offline'));
@@ -647,5 +667,423 @@ void main() {
     await tester.pumpWidget(_host(cubit, const AccountSheet()));
 
     expect(find.text('ซิงก์ตอนนี้'), findsNothing);
+  });
+
+  group('สถานะที่ตกหล่นของแผงบัญชี', () {
+    Future<void> failInspection(WidgetTester tester) async {
+      claims.inspectError = Exception('offline');
+      await cubit.signInWithGoogle();
+      await tester.runAsync(() async {
+        repository.emitUser(_signedInUser);
+        await Future<void>.delayed(Duration.zero);
+      });
+    }
+
+    testWidgets(
+      'ตรวจข้อมูล Guest ไม่สำเร็จ ไม่มีปุ่มข้ามที่กดแล้วไม่เกิดอะไร',
+      (
+        tester,
+      ) async {
+        await failInspection(tester);
+        await tester.pumpWidget(_host(cubit, const AccountSheet()));
+        await tester.pump();
+
+        expect(cubit.state.guestData, isNull);
+        expect(find.text('ใช้บัญชีโดยไม่เชื่อมข้อมูล'), findsNothing);
+        expect(find.text('ลองตรวจสอบอีกครั้ง'), findsOneWidget);
+        expect(find.textContaining('ข้ามการเชื่อม'), findsNothing);
+      },
+    );
+
+    testWidgets('ตรวจข้อมูล Guest ไม่สำเร็จ บอกครั้งเดียว ไม่พูดซ้ำสองที่', (
+      tester,
+    ) async {
+      await failInspection(tester);
+      await tester.pumpWidget(_host(cubit, const AccountSheet()));
+      await tester.pump();
+
+      expect(
+        find.textContaining('ตรวจสอบข้อมูล Guest ไม่สำเร็จ'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ตรวจไม่สำเร็จ บอกว่าใช้ต่อได้ และลองใหม่แล้วไปต่อได้', (
+      tester,
+    ) async {
+      await failInspection(tester);
+      await tester.pumpWidget(_host(cubit, const AccountSheet()));
+      await tester.pump();
+
+      expect(
+        find.textContaining('ใช้ข้อมูล Guest ต่อได้ตามปกติ'),
+        findsOneWidget,
+      );
+      expect(owner.isGuest, isTrue);
+
+      claims
+        ..inspectError = null
+        ..summary = const GuestDataSummary(
+          projects: 1,
+          tasks: 0,
+          events: 0,
+          subscriptions: 0,
+        );
+      await tester.tap(find.text('ลองตรวจสอบอีกครั้ง'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+
+      expect(find.text('เชื่อมข้อมูล Guest'), findsOneWidget);
+      expect(find.text('ใช้บัญชีโดยไม่เชื่อมข้อมูล'), findsOneWidget);
+    });
+
+    testWidgets('แถวในตั้งค่าบอกว่าแตะเพื่อลองใหม่ ไม่ใช่ให้ตัดสินใจ', (
+      tester,
+    ) async {
+      await failInspection(tester);
+      await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+      await tester.pump();
+
+      expect(
+        find.text('ตรวจสอบข้อมูล Guest ไม่สำเร็จ แตะเพื่อลองใหม่'),
+        findsOneWidget,
+      );
+      expect(find.text('ออกจากระบบ'), findsNothing);
+    });
+
+    testWidgets('กำลังตรวจข้อมูล ยังเห็นปุ่มข้ามแบบกดไม่ได้', (tester) async {
+      final slow = AuthCubit(
+        repository,
+        owner,
+        _SlowGuestDataClaims(),
+        decisions,
+      );
+      addTearDown(slow.close);
+      await slow.initialize();
+      await slow.signInWithGoogle();
+      await tester.runAsync(() async {
+        repository.emitUser(_signedInUser);
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pumpWidget(_host(slow, const AccountSheet()));
+      await tester.pump();
+
+      expect(slow.state.status, AuthActionStatus.checkingGuestData);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'ใช้บัญชีโดยไม่เชื่อมข้อมูล'),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('ออฟไลน์อยู่ แผงบัญชีบอกสถานะด้วย ไม่ใช่แค่ในตั้งค่า', (
+      tester,
+    ) async {
+      repository.emitSession(const AppAuthSession.offline(_signedInUser));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpWidget(_host(cubit, const AccountSheet()));
+      await tester.pump();
+
+      expect(cubit.state.isOffline, isTrue);
+      expect(find.text(cubit.state.message!), findsOneWidget);
+    });
+
+    testWidgets('เปิดแผงบัญชีใหม่ ไม่เจอข้อความผิดพลาดของครั้งก่อน', (
+      tester,
+    ) async {
+      repository.signInError = Exception('offline');
+      await tester.pumpWidget(
+        _host(
+          cubit,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => openAccountSheet(context),
+              child: const Text('เปิด'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('เปิด'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('เข้าสู่ระบบด้วย Google'));
+      await tester.pump();
+      expect(cubit.state.status, AuthActionStatus.error);
+      expect(find.textContaining('เข้าสู่ระบบไม่สำเร็จ'), findsOneWidget);
+
+      await tester.tap(find.text('กลับ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('เปิด'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('เข้าสู่ระบบไม่สำเร็จ'), findsNothing);
+    });
+
+    testWidgets('เซสชันหมดอายุ เปิดแผงใหม่ก็ยังบอกอยู่', (tester) async {
+      repository.emitSession(const AppAuthSession.revoked());
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpWidget(
+        _host(
+          cubit,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => openAccountSheet(context),
+              child: const Text('เปิด'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('เปิด'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('เซสชันของบัญชีนี้สิ้นสุดแล้ว'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ปุ่มในกล่องออกจากระบบสั่งด้วย screen reader ได้', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      repository.emitUser(_signedInUser);
+      await tester.pump();
+      await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+      await tester.tap(find.bySemanticsLabel('ออกจากระบบ'));
+      await tester.pumpAndSettle();
+
+      for (final label in ['ยกเลิก', 'ออกจากระบบ']) {
+        final data = tester
+            .getSemantics(
+              find.descendant(
+                of: find.byType(AlertDialog),
+                matching: find.bySemanticsLabel(label),
+              ),
+            )
+            .getSemanticsData();
+        expect(data.hasAction(SemanticsAction.tap), isTrue, reason: label);
+      }
+      handle.dispose();
+    });
+  });
+
+  group('อีเมลในแผงบัญชี', () {
+    const longEmail =
+        'somchai.rakdee.very.long.address.for.testing@'
+        'some-long-company-domain.example.co.th';
+
+    // ฟอนต์ตั้งต้นของเทสต์กว้างหนึ่ง em ทุกตัว
+    // อีเมลปกติจะดูเหมือนล้นทั้งที่ไม่ล้น
+    setUpAll(() async {
+      final bytes = File('assets/fonts/Anuphan.ttf').readAsBytesSync();
+      await (FontLoader(
+        'Anuphan',
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    });
+
+    Future<void> pumpEmail(
+      WidgetTester tester,
+      String email, {
+      required double width,
+      String? displayName = 'ผู้ใช้ทดสอบ',
+    }) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 900);
+      addTearDown(tester.view.reset);
+      repository.emitUser(
+        AppAuthUser(id: 'user-a', email: email, displayName: displayName),
+      );
+      await tester.pump();
+      await tester.pumpWidget(
+        _host(
+          cubit,
+          const AccountSheet(),
+          textScaler: const TextScaler.linear(2),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Scrollbar scrollbar(WidgetTester tester) =>
+        tester.widget<Scrollbar>(find.byType(Scrollbar));
+
+    for (final width in [320.0, 360.0]) {
+      testWidgets('อีเมลปกติอ่านครบบรรทัดเดียว ตัวอักษร 200% กว้าง $width', (
+        tester,
+      ) async {
+        await pumpEmail(tester, 'somchai@example.com', width: width);
+
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.widget<Text>(find.text('somchai@example.com')).softWrap,
+          isFalse,
+        );
+        expect(
+          scrollbar(tester).thumbVisibility,
+          isFalse,
+          reason: 'ต้องอ่านครบโดยไม่ต้องเลื่อน',
+        );
+      });
+
+      testWidgets(
+        'อีเมลยาวมากเลื่อนดูจนสุดได้และบอกว่าเลื่อนได้ กว้าง $width',
+        (
+          tester,
+        ) async {
+          await pumpEmail(tester, longEmail, width: width);
+
+          expect(tester.takeException(), isNull);
+          expect(find.text(longEmail), findsOneWidget);
+          expect(scrollbar(tester).thumbVisibility, isTrue);
+
+          final position = tester
+              .state<ScrollableState>(
+                find
+                    .descendant(
+                      of: find.byType(Scrollbar),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+              )
+              .position;
+          expect(position.maxScrollExtent, greaterThan(0));
+          // กึ่งกลางข้อความอยู่นอกจอ ต้องเริ่มลากจากต้นบรรทัด
+          await tester.dragFrom(
+            tester.getTopLeft(find.text(longEmail)) + const Offset(20, 10),
+            const Offset(-3000, 0),
+          );
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(position.pixels, position.maxScrollExtent);
+        },
+      );
+    }
+
+    testWidgets('screen reader ได้ที่อยู่เต็ม แม้ส่วนท้ายอยู่นอกจอ', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpEmail(tester, longEmail, width: 320);
+
+      expect(find.bySemanticsLabel('อีเมลบัญชี $longEmail'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('กดค้างเลือกได้ และคัดลอกได้อีเมลตรงตามจริงทุกตัวอักษร', (
+      tester,
+    ) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pumpEmail(tester, longEmail, width: 320);
+
+      await tester.longPressAt(
+        tester.getTopLeft(find.text(longEmail)) + const Offset(20, 10),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+
+      final region = tester.state<SelectableRegionState>(
+        find.byType(SelectableRegion),
+      )..selectAll(SelectionChangedCause.keyboard);
+      await tester.pump();
+      // ปุ่มบนแถบเครื่องมือขึ้นกับแพลตฟอร์ม สั่งผ่าน state แน่นอนกว่า
+      // ignore: deprecated_member_use
+      region.copySelection(SelectionChangedCause.keyboard);
+      await tester.pump();
+
+      expect(copied.single, longEmail);
+    });
+
+    testWidgets('แถวบัญชีในตั้งค่าอ่านอีเมลครบ ตัวอักษร 200%', (tester) async {
+      final handle = tester.ensureSemantics();
+      const email = 'somchai@example.com';
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 900);
+      addTearDown(tester.view.reset);
+      repository.emitUser(
+        const AppAuthUser(id: 'user-a', email: email, displayName: 'สมชาย'),
+      );
+      await tester.pump();
+      await tester.pumpWidget(
+        _host(
+          cubit,
+          const AuthSettingsSection(),
+          textScaler: const TextScaler.linear(2),
+        ),
+      );
+      await tester.pump();
+
+      // ขึ้นบรรทัดใหม่หลัง @ แทนการตัดท้ายหรือหักกลางชื่อโดเมน
+      final shown = tester.widget<Text>(
+        find.text('somchai@\u200Bexample.com'),
+      );
+      expect(shown.maxLines, 2);
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('บัญชี'))
+            .getSemanticsData()
+            .value,
+        contains(email),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('บัญชีไม่มีชื่อ ไม่แสดงอีเมลซ้ำสองบรรทัด', (tester) async {
+      await pumpEmail(
+        tester,
+        'somchai@example.com',
+        width: 320,
+        displayName: null,
+      );
+
+      expect(find.text('somchai@example.com'), findsOneWidget);
+    });
+
+    testWidgets('ย่อหน้าถามเชื่อมข้อมูลไม่มีอีเมลยาวให้หักกลางคำ', (
+      tester,
+    ) async {
+      claims.summary = const GuestDataSummary(
+        projects: 1,
+        tasks: 0,
+        events: 0,
+        subscriptions: 0,
+      );
+      await cubit.signInWithGoogle();
+      await tester.runAsync(() async {
+        repository.emitUser(
+          const AppAuthUser(
+            id: 'user-a',
+            email: longEmail,
+            displayName: 'ผู้ใช้ทดสอบ',
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pumpWidget(_host(cubit, const AccountSheet()));
+      await tester.pump();
+
+      expect(
+        find.textContaining('ข้อมูลทั้งหมดจะเป็นของ ผู้ใช้ทดสอบ'),
+        findsOneWidget,
+      );
+      expect(find.text(longEmail), findsOneWidget);
+    });
   });
 }

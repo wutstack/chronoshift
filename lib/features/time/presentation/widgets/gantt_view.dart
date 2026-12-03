@@ -1,6 +1,8 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
@@ -28,6 +30,7 @@ class GanttView extends StatefulWidget {
     required this.tasks,
     required this.today,
     required this.onOpenProject,
+    required this.onOpenTask,
     super.key,
   });
 
@@ -38,6 +41,9 @@ class GanttView extends StatefulWidget {
   /// แตะชื่อโปรเจกต์แล้วกระโดดไป Space ที่กรองโปรเจกต์นั้นไว้
   final ValueChanged<Project> onOpenProject;
 
+  /// แตะชื่องานแล้วกระโดดไปดูงานนั้นใน Space เหมือนการ์ดในมุมมองวัน
+  final ValueChanged<Task> onOpenTask;
+
   @override
   State<GanttView> createState() => _GanttViewState();
 }
@@ -46,20 +52,37 @@ class _GanttViewState extends State<GanttView> {
   final _bodyHorizontal = ScrollController();
   final _headerHorizontal = ScrollController();
 
+  /// ตำแหน่งแนวนอนของกลางช่องวันนี้ ตั้งใหม่ทุกครั้งที่วาด
+  double _todayCenter = 0;
+
+  /// วันนี้เลื่อนหลุดจอไปแล้ว ต้องมีปุ่มพากลับ
+  bool _todayOffscreen = false;
+
   @override
   void initState() {
     super.initState();
-    _bodyHorizontal.addListener(_syncHeader);
+    _bodyHorizontal.addListener(_onBodyScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToToday());
   }
 
   @override
   void dispose() {
     _bodyHorizontal
-      ..removeListener(_syncHeader)
+      ..removeListener(_onBodyScroll)
       ..dispose();
     _headerHorizontal.dispose();
     super.dispose();
+  }
+
+  void _onBodyScroll() {
+    _syncHeader();
+    final position = _bodyHorizontal.position;
+    final offscreen =
+        _todayCenter < position.pixels ||
+        _todayCenter > position.pixels + position.viewportDimension;
+    if (offscreen != _todayOffscreen) {
+      setState(() => _todayOffscreen = offscreen);
+    }
   }
 
   /// หัวตารางไม่รับนิ้วผู้ใช้เอง มันวิ่งตามเนื้อตารางอย่างเดียว
@@ -113,64 +136,129 @@ class _GanttViewState extends State<GanttView> {
     );
     final trackWidth = window.dayCount * _dayWidth;
     final rowCount = groups.fold(0, (sum, g) => sum + 1 + g.tasks.length);
+    _todayCenter =
+        dateOnly(widget.today).difference(window.start).inDays * _dayWidth +
+        _dayWidth / 2;
 
-    return Column(
+    return Stack(
       children: [
-        Row(
+        Column(
           children: [
-            const _CornerCell(width: _labelWidth),
+            Row(
+              children: [
+                const _CornerCell(width: _labelWidth),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    controller: _headerHorizontal,
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: _DayHeader(window: window, today: widget.today),
+                  ),
+                ),
+              ],
+            ),
             Expanded(
               child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                controller: _headerHorizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                child: _DayHeader(window: window, today: widget.today),
+                padding: const EdgeInsets.only(bottom: 132),
+                child: SizedBox(
+                  height: rowCount * _rowHeight,
+                  child: Row(
+                    children: [
+                      // เส้นคั่นเป็น border ข้างในความกว้าง _labelWidth เหมือน
+                      // _CornerCell เป๊ะ ๆ ถ้าเอา Container(width: 1) มาคั่น
+                      // ข้างนอก ช่องวันของหัวตารางกับของรางจะเหลื่อมกันหนึ่ง
+                      // พิกเซล และ maxScrollExtent สองฝั่งจะไม่เท่ากันด้วย
+                      Container(
+                        width: _labelWidth,
+                        decoration: BoxDecoration(
+                          border: Border(right: BorderSide(color: t.line)),
+                        ),
+                        child: _LabelColumn(
+                          groups: groups,
+                          scrollController: _bodyHorizontal,
+                          onOpenProject: widget.onOpenProject,
+                          onOpenTask: widget.onOpenTask,
+                        ),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          controller: _bodyHorizontal,
+                          child: SizedBox(
+                            width: trackWidth,
+                            child: _Tracks(
+                              groups: groups,
+                              window: window,
+                              today: widget.today,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
         ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 132),
-            child: SizedBox(
-              height: rowCount * _rowHeight,
-              child: Row(
-                children: [
-                  // เส้นคั่นเป็น border ข้างในความกว้าง _labelWidth เหมือน
-                  // _CornerCell เป๊ะ ๆ ถ้าเอา Container(width: 1) มาคั่นข้างนอก
-                  // ช่องวันของหัวตารางกับของรางจะเหลื่อมกันหนึ่งพิกเซล และ
-                  // maxScrollExtent สองฝั่งจะไม่เท่ากันด้วย
-                  Container(
-                    width: _labelWidth,
-                    decoration: BoxDecoration(
-                      border: Border(right: BorderSide(color: t.line)),
-                    ),
-                    child: _LabelColumn(
-                      groups: groups,
-                      scrollController: _bodyHorizontal,
-                      onOpenProject: widget.onOpenProject,
-                    ),
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      controller: _bodyHorizontal,
-                      child: SizedBox(
-                        width: trackWidth,
-                        child: _Tracks(
-                          groups: groups,
-                          window: window,
-                          today: widget.today,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        if (_todayOffscreen)
+          Positioned(
+            top: _headHeight + 4,
+            right: 8,
+            child: _BackToTodayChip(onTap: _scrollToToday),
+          ),
+      ],
+    );
+  }
+}
+
+/// ปุ่มลอยพากลับมาวันนี้ โผล่เฉพาะตอนวันนี้เลื่อนหลุดจอไปแล้ว
+class _BackToTodayChip extends StatelessWidget {
+  const _BackToTodayChip({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    void tap() {
+      hapticSelect(context);
+      onTap();
+    }
+
+    return Semantics(
+      button: true,
+      label: 'เลื่อนกลับไปวันนี้',
+      onTap: tap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: tap,
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: timeAccent.deep,
+              borderRadius: BorderRadius.circular(radiusChip),
+              boxShadow: t.shadowRaise,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.today_rounded, size: 14, color: t.inkOnAccent),
+                const SizedBox(width: 5),
+                Text(
+                  'ไปวันนี้',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall!.copyWith(color: t.inkOnAccent),
+                ),
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -198,6 +286,8 @@ class _CornerCell extends StatelessWidget {
       ),
       child: Text(
         'โปรเจกต์ / งาน',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: Theme.of(
           context,
         ).textTheme.labelMedium!.copyWith(color: t.ink2),
@@ -216,21 +306,26 @@ class _DayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
 
-    return Container(
-      height: _headHeight,
-      decoration: BoxDecoration(
-        color: t.surface,
-        border: Border(bottom: BorderSide(color: t.line)),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < window.dayCount; i++)
-            _DayCell(
-              date: window.start.add(Duration(days: i)),
-              today: today,
-              showMonth: i == 0 || window.start.add(Duration(days: i)).day == 1,
-            ),
-        ],
+    // ช่องวันกว้างคงที่เพื่อให้ตรงกับแถบข้างล่าง ขยายตัวอักษรเกินนี้จะล้นช่อง
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: Container(
+        height: _headHeight,
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(bottom: BorderSide(color: t.line)),
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < window.dayCount; i++)
+              _DayCell(
+                date: window.start.add(Duration(days: i)),
+                today: today,
+                showMonth:
+                    i == 0 || window.start.add(Duration(days: i)).day == 1,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -268,32 +363,35 @@ class _DayCell extends StatelessWidget {
                 left: 4,
                 child: Text(
                   thaiMonth(date),
-                  style: text.labelSmall!.copyWith(color: tokens.ink3),
+                  style: text.labelSmall!.copyWith(color: tokens.ink2),
                 ),
               ),
-            if (isToday)
-              Container(
-                width: 23,
-                height: 23,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: timeAccent.hex,
-                ),
-                child: Text(
-                  '${date.day}',
-                  style: text.labelMedium!.copyWith(
-                    color: tokens.inkOnAccent,
-                  ),
-                ),
-              )
-            else
-              Text(
-                '${date.day}',
-                style: text.labelMedium!.copyWith(
-                  color: weekend ? tokens.ink3 : tokens.ink2,
-                ),
-              ),
+            // ช่องที่มีชื่อเดือนดันเลขวันลง ไม่ให้สองอย่างซ้อนกันในช่องเตี้ย ๆ
+            Padding(
+              padding: EdgeInsets.only(top: showMonth ? 14 : 0),
+              child: isToday
+                  ? Container(
+                      width: 23,
+                      height: 23,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: timeAccent.deep,
+                      ),
+                      child: Text(
+                        '${date.day}',
+                        style: text.labelMedium!.copyWith(
+                          color: tokens.inkOnAccent,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      '${date.day}',
+                      style: text.labelMedium!.copyWith(
+                        color: tokens.ink2,
+                      ),
+                    ),
+            ),
           ],
         ),
       ),
@@ -306,6 +404,7 @@ class _LabelColumn extends StatelessWidget {
     required this.groups,
     required this.scrollController,
     required this.onOpenProject,
+    required this.onOpenTask,
   });
 
   final List<TaskGroup> groups;
@@ -313,6 +412,7 @@ class _LabelColumn extends StatelessWidget {
   /// สกรอลล์แนวนอนของราง — คอลัมน์นี้อยู่นอกมัน จึงต้องส่งการลากไปให้เอง
   final ScrollController scrollController;
   final ValueChanged<Project> onOpenProject;
+  final ValueChanged<Task> onOpenTask;
 
   /// ลากแนวนอนบนคอลัมน์ชื่อแล้วรางเลื่อนตาม
   ///
@@ -336,7 +436,8 @@ class _LabelColumn extends StatelessWidget {
         children: [
           for (final group in groups) ...[
             _GroupLabel(group: group, onOpenProject: onOpenProject),
-            for (final task in group.tasks) _TaskLabel(task: task),
+            for (final task in group.tasks)
+              _TaskLabel(task: task, onTap: () => onOpenTask(task)),
           ],
         ],
       ),
@@ -392,25 +493,36 @@ class _GroupLabel extends StatelessWidget {
 }
 
 class _TaskLabel extends StatelessWidget {
-  const _TaskLabel({required this.task});
+  const _TaskLabel({required this.task, required this.onTap});
 
   final Task task;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
 
-    return Container(
-      height: _rowHeight,
-      padding: const EdgeInsets.only(left: 30, right: 8),
-      alignment: Alignment.centerLeft,
-      child: Text(
-        task.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelMedium!.copyWith(
-          color: task.done ? tokens.ink3 : tokens.ink2,
-          decoration: task.done ? TextDecoration.lineThrough : null,
+    return Semantics(
+      button: true,
+      label: 'ดูงาน ${task.title} ใน Space',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: _rowHeight,
+          padding: const EdgeInsets.only(left: 30, right: 8),
+          alignment: Alignment.centerLeft,
+          child: Text(
+            task.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelMedium!.copyWith(
+              color: tokens.ink2,
+              decoration: task.done ? TextDecoration.lineThrough : null,
+            ),
+          ),
         ),
       ),
     );
@@ -435,18 +547,22 @@ class _Tracks extends StatelessWidget {
 
     return Stack(
       children: [
-        Row(
-          children: [
-            for (var i = 0; i < window.dayCount; i++)
-              SizedBox(
-                width: _dayWidth,
-                child: ColoredBox(
-                  color: _isWeekend(window.start.add(Duration(days: i)))
-                      ? t.inset
-                      : t.surface,
+        // ต้องยืดเต็มความสูงเอง ColoredBox ที่ไม่มีลูกจะสูงศูนย์แล้วไม่ถูกวาด
+        Positioned.fill(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < window.dayCount; i++)
+                SizedBox(
+                  width: _dayWidth,
+                  child: ColoredBox(
+                    color: _isWeekend(window.start.add(Duration(days: i)))
+                        ? t.inset
+                        : t.surface,
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
         if (todayIndex >= 0 && todayIndex < window.dayCount)
           Positioned(
@@ -525,6 +641,8 @@ class _TrackRow extends StatelessWidget {
     if (current == null) return const SizedBox(height: _rowHeight);
 
     final t = context.tokens;
+    // แถบวันเดียวกว้างไม่พอ วันที่จะถูกตัดกลางตัวอักษร ความยาวแถบบอกอยู่แล้ว
+    final visibleLabel = current.days > 1 ? label : null;
 
     return SizedBox(
       height: _rowHeight,
@@ -536,33 +654,29 @@ class _TrackRow extends StatelessWidget {
             top: 6,
             height: _rowHeight - 12,
             child: Semantics(
-              label: semanticLabel,
-              container: semanticLabel != null,
-              child: Opacity(
-                opacity: done ? 0.45 : 1,
-                child: Container(
-                  padding: const EdgeInsets.only(left: 8),
-                  alignment: Alignment.centerLeft,
-                  decoration: BoxDecoration(
-                    color: faint ? t.surfaceOf(color) : color.hex,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: label == null
-                      ? null
-                      : Text(
-                          label!,
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                          softWrap: false,
-                          style: Theme.of(context).textTheme.labelSmall!
-                              .copyWith(
-                                color: t.inkOnAccent,
-                                decoration: done
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              ),
-                        ),
+              label: semanticLabel ?? (visibleLabel == null ? label : null),
+              container: semanticLabel != null || visibleLabel == null,
+              child: Container(
+                padding: const EdgeInsets.only(left: 8),
+                alignment: Alignment.centerLeft,
+                decoration: BoxDecoration(
+                  // งานเสร็จแล้วใช้พื้นอ่อน
+                  // แทนการหรี่ทั้งแถบจนตัวอักษรอ่านไม่ออก
+                  color: faint || done ? t.surfaceOf(color) : color.hex,
+                  borderRadius: BorderRadius.circular(8),
                 ),
+                child: visibleLabel == null
+                    ? null
+                    : Text(
+                        visibleLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.fade,
+                        softWrap: false,
+                        style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                          color: done ? t.inkOf(color) : t.inkOnFill(color.hex),
+                          decoration: done ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
               ),
             ),
           ),

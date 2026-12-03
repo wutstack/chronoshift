@@ -148,7 +148,7 @@ void main() {
       ) async {
         await pumpToSub(tester);
 
-        await tester.tap(find.byIcon(Icons.add_rounded));
+        await tester.tap(find.bySemanticsLabel('เพิ่ม${Lens.sub.label}'));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).first, 'บริการใช้งาน');
         await tester.pump();
@@ -165,7 +165,7 @@ void main() {
     ) async {
       await pumpToSub(tester);
 
-      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.tap(find.bySemanticsLabel('เพิ่ม${Lens.sub.label}'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'บริการยกเลิก');
       await tester.pump();

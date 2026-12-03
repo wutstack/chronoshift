@@ -16,6 +16,8 @@ class AppTimeField extends StatelessWidget {
   final Duration value;
   final ValueChanged<Duration> onChanged;
 
+  static const _shortScreen = 480.0;
+
   Future<void> _pick(BuildContext context) async {
     final picked = await showTimePicker(
       context: context,
@@ -23,6 +25,25 @@ class AppTimeField extends StatelessWidget {
         hour: value.inHours % 24,
         minute: value.inMinutes % Duration.minutesPerHour,
       ),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            // ทั้งแอปแสดงเวลาแบบ 24 ชั่วโมง
+            // แต่ภาษาไทยของ Material ตั้งต้นเป็น 12
+            alwaysUse24HourFormat: true,
+            // เลขบนหน้าปัดวางตำแหน่งคงที่ ตัวใหญ่กว่านี้จะทับกันจนอ่านไม่ออก
+            textScaler: media.textScaler.clamp(maxScaleFactor: 1.3),
+            // จอเตี้ย กล่องของ Material คำนวณความสูงติดลบจนวาดไม่ได้
+            // เมื่อหักคีย์บอร์ด ยอมให้คีย์บอร์ดบังส่วนล่างแทน
+            // ช่องกรอกอยู่ด้านบนอยู่แล้ว
+            viewInsets: media.size.height < _shortScreen
+                ? EdgeInsets.zero
+                : media.viewInsets,
+          ),
+          child: child!,
+        );
+      },
     );
     if (picked != null) {
       onChanged(Duration(hours: picked.hour, minutes: picked.minute));
@@ -40,7 +61,8 @@ class AppTimeField extends StatelessWidget {
       child: GestureDetector(
         onTap: () => _pick(context),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          height: inputControlHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 13),
           decoration: BoxDecoration(
             color: t.inset,
             border: Border.all(color: t.line),

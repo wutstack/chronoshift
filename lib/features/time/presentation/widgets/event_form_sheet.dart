@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:chronoshifts/core/domain/day_time.dart';
+import 'package:chronoshifts/core/domain/name_rules.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/app_time_field.dart';
@@ -41,6 +44,7 @@ class EventFormSheet extends StatefulWidget {
     required this.onSave,
     this.event,
     this.onDelete,
+    this.onCancel,
     super.key,
   });
 
@@ -61,7 +65,10 @@ class EventFormSheet extends StatefulWidget {
 
   /// เรียกเมื่อยืนยันแล้วว่าจะบันทึกจริง (เวลาว่าง หรือผู้ใช้เลือกบันทึกซ้อน)
   final ValueChanged<EventDraft> onSave;
+
+  /// เรียกหลังผู้ใช้ยืนยันแล้วเท่านั้น
   final VoidCallback? onDelete;
+  final VoidCallback? onCancel;
 
   @override
   State<EventFormSheet> createState() => _EventFormSheetState();
@@ -87,6 +94,11 @@ class _EventFormSheetState extends State<EventFormSheet> {
   late final TextEditingController _travel = TextEditingController(
     text: '${widget.event?.travelMinutes ?? defaultTravelMinutes}',
   );
+  final _titleFocus = FocusNode();
+
+  /// ฟอร์มที่เพิ่งเปิดยังไม่ควรแดง รอให้ผู้ใช้แตะต้องช่องชื่อหรือกดบันทึกก่อน
+  bool _titleTouched = false;
+  bool _submitAttempted = false;
 
   /// นัดที่ชนกับนัดนี้ — มีค่าเมื่อไหร่ กล่องยืนยันจะขึ้นแทนปุ่มบันทึก
   Event? _conflictWith;
@@ -105,14 +117,63 @@ class _EventFormSheetState extends State<EventFormSheet> {
 
   bool get _timeInvalid => _end < _start;
 
-  bool get _canSave => _title.text.trim().isNotEmpty && !_timeInvalid;
+  NameError? get _titleRule =>
+      validateName(_title.text, maxLength: eventTitleMaxLength);
+
+  String? get _titleError => switch (_titleRule) {
+    NameError.tooLong => 'ชื่อนัดหมายยาวเกิน $eventTitleMaxLength ตัวอักษร',
+    NameError.empty when _titleTouched || _submitAttempted =>
+      'ใส่ชื่อนัดหมายก่อนบันทึก',
+    _ => null,
+  };
+
+  bool get _canSave => _titleRule == null && !_timeInvalid;
+
+  /// พิมพ์แล้วแต่เปิดเป็นลิงก์ไม่ได้ บันทึกได้ (อาจเป็นชื่อห้องประชุม)
+  /// แต่ต้องบอกว่าจะไม่มีปุ่มเข้าประชุม ไม่งั้นผู้ใช้จะมาพบตอนถึงเวลานัด
+  bool get _linkUnusable =>
+      _link.text.trim().isNotEmpty && parseMeetingLink(_link.text) == null;
 
   @override
   void dispose() {
     _title.dispose();
     _link.dispose();
     _travel.dispose();
+    _titleFocus.dispose();
     super.dispose();
+  }
+
+  /// แตะบันทึกตอนยังบันทึกไม่ได้ — บอกว่าขาดอะไรแล้วพาไปช่องนั้น
+  void _revealErrors() {
+    setState(() => _submitAttempted = true);
+    if (_titleRule != null) _titleFocus.requestFocus();
+  }
+
+  void _clearTitle() {
+    setState(() {
+      _title.clear();
+      _titleTouched = true;
+    });
+    _titleFocus.requestFocus();
+  }
+
+  /// เลื่อนเวลาเริ่มแล้วคงระยะเวลาเดิม ไม่ต้องตามไปแก้เวลาจบทุกครั้ง
+  void _setStart(Duration value) {
+    final length = _end - _start;
+    setState(() {
+      _start = value;
+      if (!length.isNegative) _end = endWithinDay(value, length);
+    });
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await confirmSheetDelete(
+      context,
+      title: 'ลบนัดหมายนี้?',
+      message: 'นัดหมายนี้จะหายไปจากตาราง',
+      confirmLabel: 'ลบนัดหมาย',
+    );
+    if (confirmed && mounted) widget.onDelete?.call();
   }
 
   EventDraft get _draft => (
@@ -147,172 +208,346 @@ class _EventFormSheetState extends State<EventFormSheet> {
   }
 
   /// ยืนยันแล้วว่าจะบันทึกทับ — คำเตือนนี้ไม่บล็อกการบันทึก
-  void _saveAnyway() => widget.onSave(_draft);
+  ///
+  /// แต่ไม่ข้ามกติกาของฟอร์ม ช่องกรอกยังแก้ได้ระหว่างที่กล่องนี้เปิดอยู่
+  void _saveAnyway() {
+    if (_canSave) {
+      widget.onSave(_draft);
+      return;
+    }
+    setState(() => _conflictWith = null);
+    _revealErrors();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SheetShell(
-      title: _isEditing ? 'แก้ไขนัดหมาย' : 'นัดหมายใหม่',
-      accent: timeAccent,
-      // กล่องยืนยันมาแทนที่แถบบันทึก ไม่ได้ต่อท้ายรายการที่เลื่อนได้ — ไม่งั้น
-      // มันจะไปโผล่ใต้จอในฟอร์มที่ยาว ผู้ใช้กดบันทึกแล้วเหมือนไม่มีอะไรเกิดขึ้น
-      // และยังได้ผลพลอยได้ว่าไม่มีปุ่มบันทึกให้กดแข่งกับ "บันทึกซ้อน"
-      bottomBar: _conflictWith == null
-          ? SheetSaveBar(
-              label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
-              onSave: _canSave ? () => unawaited(_submit()) : null,
-              onDelete: widget.onDelete,
-            )
-          : _ConflictConfirm(
-              title: _conflictWith!.title,
-              onCancel: () => setState(() => _conflictWith = null),
-              onSaveAnyway: _saveAnyway,
-            ),
-      children: [
-        SheetField(
-          label: 'ชื่อนัดหมาย',
-          child: TextField(
-            controller: _title,
-            autofocus: !_isEditing,
-            onChanged: (_) => setState(() {}),
-            // ตรงกับ withLength(max: 200) ของคอลัมน์ title
-            maxLength: 200,
-            decoration: const InputDecoration(
-              hintText: 'เช่น พบลูกค้า',
-              counterText: '',
-            ),
-          ),
-        ),
-        // ยังไม่มีโปรเจกต์ให้เลือกก็ไม่ต้องขึ้นหัวข้อว่าง ๆ ให้ผู้ใช้งง
-        if (widget.projects.isNotEmpty)
+    return Theme(
+      data: sheetFieldTheme(context, accent: timeAccent),
+      child: SheetShell(
+        title: _isEditing ? 'แก้ไขนัดหมาย' : 'นัดหมายใหม่',
+        accent: timeAccent,
+        // กล่องยืนยันมาแทนที่แถบบันทึก ไม่ได้ต่อท้ายรายการที่เลื่อนได้
+        // ไม่งั้นมันจะไปโผล่ใต้จอในฟอร์มที่ยาว ผู้ใช้กดบันทึกแล้วเหมือนไม่มี
+        // อะไรเกิดขึ้น และไม่มีปุ่มบันทึกให้กดแข่งกับ "บันทึกซ้อน"
+        bottomBar: _conflictWith == null
+            ? SheetSaveBar(
+                label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
+                onSave: _canSave ? () => unawaited(_submit()) : null,
+                onDisabledTap: _revealErrors,
+                onCancel: widget.onCancel,
+                onDelete: widget.onDelete == null
+                    ? null
+                    : () => unawaited(_confirmDelete()),
+              )
+            : _ConflictConfirm(
+                title: _conflictWith!.title,
+                onCancel: () => setState(() => _conflictWith = null),
+                onSaveAnyway: _saveAnyway,
+              ),
+        children: [
           SheetField(
-            label: 'โปรเจกต์',
-            child: ProjectPicker(
-              projects: widget.projects,
-              selectedId: _projectId,
-              // นัดหมายไม่มีกล่องเข้าให้เลือก ต่างจากงาน
-              includeInbox: false,
-              onSelect: (id) => setState(() => _projectId = id),
+            label: 'ชื่อนัดหมาย',
+            child: SheetNameField(
+              controller: _title,
+              focusNode: _titleFocus,
+              autofocus: !_isEditing,
+              hintText: 'เช่น พบลูกค้า',
+              maxLength: eventTitleMaxLength,
+              errorText: _titleError,
+              clearLabel: 'ล้างชื่อนัดหมาย',
+              onChanged: (_) => setState(() => _titleTouched = true),
+              onClear: _clearTitle,
             ),
           ),
-        SheetField(
-          label: 'วันที่',
-          child: AppDateField(
-            value: _date,
-            // นัดที่ไม่มีวันที่ไม่มีความหมาย ต่างจากงานที่ยังไม่มีกำหนดได้
-            onChanged: (value) => setState(() => _date = value!),
+          // ยังไม่มีโปรเจกต์ให้เลือกก็ไม่ต้องขึ้นหัวข้อว่าง ๆ ให้ผู้ใช้งง
+          if (widget.projects.isNotEmpty)
+            SheetField(
+              label: 'โปรเจกต์',
+              child: ProjectPicker(
+                projects: widget.projects,
+                selectedId: _projectId,
+                // นัดหมายไม่มีกล่องเข้าให้เลือก ต่างจากงาน
+                includeInbox: false,
+                onSelect: (id) => setState(() => _projectId = id),
+              ),
+            ),
+          SheetField(
+            label: 'วันที่',
+            child: AppDateField(
+              value: _date,
+              // นัดที่ไม่มีวันที่ไม่มีความหมาย ต่างจากงานที่ยังไม่มีกำหนดได้
+              onChanged: (value) => setState(() => _date = value!),
+            ),
           ),
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: SheetField(
-                label: 'เวลาเริ่ม',
-                child: AppTimeField(
-                  value: _start,
-                  onChanged: (value) => setState(() => _start = value),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: SheetField(
-                label: 'เวลาจบ',
-                child: AppTimeField(
-                  value: _end,
-                  onChanged: (value) => setState(() => _end = value),
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (_timeInvalid) const SheetError('เวลาจบต้องไม่มาก่อนเวลาเริ่ม'),
-        SheetField(
-          label: 'ประเภท',
-          child: Row(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final kind in EventKind.values) ...[
-                if (kind != EventKind.values.first) const SizedBox(width: 8),
-                Expanded(
-                  child: _KindOption(
-                    kind: kind,
-                    selected: _kind == kind,
-                    onTap: () => setState(() => _kind = kind),
+              Expanded(
+                child: SheetField(
+                  label: 'เวลาเริ่ม',
+                  child: AppTimeField(value: _start, onChanged: _setStart),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SheetField(
+                  label: 'เวลาจบ',
+                  child: AppTimeField(
+                    value: _end,
+                    onChanged: (value) => setState(() => _end = value),
                   ),
                 ),
-              ],
+              ),
             ],
           ),
-        ),
-        if (_kind == EventKind.online)
+          if (_timeInvalid) const SheetError('เวลาจบต้องไม่มาก่อนเวลาเริ่ม'),
           SheetField(
-            label: 'ลิงก์ประชุม',
-            child: TextField(
-              controller: _link,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(hintText: 'https://…'),
+            label: 'ระยะเวลา',
+            hint: _timeInvalid ? null : formatDayLength(_end - _start),
+            child: Wrap(
+              spacing: 6,
+              children: [
+                for (final length in _durationPresets)
+                  _QuickChip(
+                    label: formatDayLength(length),
+                    semanticLabel: 'ระยะเวลา ${formatDayLength(length)}',
+                    selected: _end - _start == length,
+                    onTap: () => setState(
+                      () => _end = endWithinDay(_start, length),
+                    ),
+                  ),
+              ],
             ),
-          )
-        else
-          _TravelField(
-            controller: _travel,
-            onChanged: () => setState(() {}),
           ),
-      ],
+          SheetField(
+            label: 'ประเภท',
+            child: Row(
+              children: [
+                for (final kind in EventKind.values) ...[
+                  if (kind != EventKind.values.first) const SizedBox(width: 8),
+                  Expanded(
+                    child: _KindOption(
+                      kind: kind,
+                      selected: _kind == kind,
+                      onTap: () => setState(() => _kind = kind),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (_kind == EventKind.online)
+            SheetField(
+              label: 'ลิงก์ประชุม',
+              hint: 'ไม่บังคับ',
+              child: TextField(
+                controller: _link,
+                style: Theme.of(context).textTheme.bodyMedium,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                onTapOutside: dismissKeyboardOnTapOutside,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'https://…',
+                  helperText: _linkUnusable
+                      ? 'ลิงก์นี้เปิดไม่ได้ จะไม่มีปุ่มเข้าประชุม'
+                      : null,
+                  helperMaxLines: 2,
+                  suffixIcon: _link.text.isEmpty
+                      ? null
+                      : SheetClearButton(
+                          label: 'ล้างลิงก์ประชุม',
+                          onTap: () => setState(_link.clear),
+                        ),
+                ),
+              ),
+            )
+          else
+            _TravelField(
+              controller: _travel,
+              minutes: _travelMinutes,
+              leaveAt: busySpan(
+                start: _start,
+                end: _end,
+                kind: _kind,
+                travelMinutes: _travelMinutes,
+              ).from,
+              onChanged: () => setState(() {}),
+              onPreset: (minutes) => setState(() => _travel.text = '$minutes'),
+            ),
+        ],
+      ),
     );
   }
 }
 
-/// ช่องล็อกเวลาเดินทางของนัดออนไซต์
+/// ระยะเวลาที่นัดส่วนใหญ่ใช้ กดแล้วตั้งเวลาจบให้โดยไม่ต้องเปิดนาฬิกา
+const _durationPresets = [
+  Duration(minutes: 30),
+  Duration(hours: 1),
+  Duration(hours: 1, minutes: 30),
+  Duration(hours: 2),
+];
+
+/// ปุ่มตั้งค่าด่วนของฟอร์มนัดหมาย
+class _QuickChip extends StatelessWidget {
+  const _QuickChip({
+    required this.label,
+    required this.semanticLabel,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+
+  /// ชื่อเต็มให้ screen reader เพราะ "30 นาที" มีทั้งระยะเวลาและเวลาเดินทาง
+  final String semanticLabel;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    void tap() {
+      hapticSelect(context);
+      onTap();
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: semanticLabel,
+      onTap: tap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: tap,
+        child: MinTapTarget(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? t.surfaceOf(timeAccent) : t.surface,
+              border: Border.all(
+                color: selected ? timeAccent.hex : t.controlBorder,
+              ),
+              borderRadius: BorderRadius.circular(radiusChip),
+            ),
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                color: selected ? t.inkOf(timeAccent) : t.ink2,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ช่องล็อกเวลาเดินทางของนัดออนไซต์ พร้อมบอกเวลาที่ต้องออกจากที่เดิม
 class _TravelField extends StatelessWidget {
-  const _TravelField({required this.controller, required this.onChanged});
+  const _TravelField({
+    required this.controller,
+    required this.minutes,
+    required this.leaveAt,
+    required this.onChanged,
+    required this.onPreset,
+  });
 
   final TextEditingController controller;
+  final int minutes;
+  final Duration leaveAt;
   final VoidCallback onChanged;
+  final ValueChanged<int> onPreset;
+
+  static const _presets = [0, 15, 30, 45, 60];
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
+    final caption = text.bodySmall!.copyWith(color: t.ink2);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         decoration: BoxDecoration(
           color: t.inset,
           borderRadius: BorderRadius.circular(radiusInput),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.directions_walk_rounded, size: 16, color: t.ink2),
-            const SizedBox(width: 8),
-            Text(
-              'ล็อกเวลาเดินทาง',
-              style: text.bodySmall!.copyWith(color: t.ink2),
+            Row(
+              children: [
+                Icon(Icons.directions_walk_rounded, size: 16, color: t.ink2),
+                const SizedBox(width: 8),
+                Expanded(child: Text('ล็อกเวลาเดินทาง', style: caption)),
+              ],
             ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 56,
-              child: TextField(
-                controller: controller,
-                onChanged: (_) => onChanged(),
-                textAlign: TextAlign.center,
-                keyboardType: TextInputType.number,
-                // กันค่าติดลบตั้งแต่แป้นพิมพ์ ชั้น domain ก็กันซ้ำอีกชั้น
-                // เพราะกติกาข้อมูลห้ามอยู่แค่ใน widget
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                // สามหลัก = ถึง 16 ชั่วโมง เกินกว่าการเดินทางไปนัดในวันเดียว
-                // จะเป็นไปได้ และกันไม่ให้เลขยาว ๆ ดันช่องจนแถวแตก
-                maxLength: 3,
-                decoration: const InputDecoration(counterText: ''),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final preset in _presets)
+                  _QuickChip(
+                    label: preset == 0
+                        ? 'ไม่เผื่อ'
+                        : formatDayLength(Duration(minutes: preset)),
+                    semanticLabel: preset == 0
+                        ? 'ไม่เผื่อเวลาเดินทาง'
+                        : 'เวลาเดินทาง '
+                              '${formatDayLength(Duration(minutes: preset))}',
+                    selected: minutes == preset,
+                    onTap: () => onPreset(preset),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                SizedBox(
+                  width: 72,
+                  child: TextField(
+                    controller: controller,
+                    onChanged: (_) => onChanged(),
+                    style: text.bodyMedium,
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    onTapOutside: dismissKeyboardOnTapOutside,
+                    // กันค่าติดลบตั้งแต่แป้นพิมพ์ ชั้น domain ก็กันซ้ำอีกชั้น
+                    // เพราะกติกาข้อมูลห้ามอยู่แค่ใน widget
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    // สามหลัก = ถึง 16 ชั่วโมง เกินกว่าการเดินทางในวันเดียว
+                    // จะเป็นไปได้ และกันไม่ให้เลขยาว ๆ ดันช่องจนแถวแตก
+                    maxLength: 3,
+                    decoration: InputDecoration(
+                      counterText: '',
+                      isDense: true,
+                      fillColor: t.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 11,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text('นาทีก่อนนัด', style: caption)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                minutes == 0
+                    ? 'ไม่เผื่อเวลาเดินทาง'
+                    : 'ต้องออกเดินทาง ${formatDayTime(leaveAt)}',
+                style: text.labelSmall!.copyWith(color: t.inkOf(timeAccent)),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'นาทีก่อนนัด',
-              style: text.bodySmall!.copyWith(color: t.ink2),
             ),
           ],
         ),
@@ -341,69 +576,72 @@ class _ConflictConfirm extends StatelessWidget {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
 
-    return Padding(
-      // ระยะเดียวกับ SheetSaveBar ที่มันมาแทน รวมทั้งเผื่อคีย์บอร์ดที่เปิดค้าง
-      padding: EdgeInsets.fromLTRB(
-        18,
-        8,
-        18,
-        18 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
-        decoration: BoxDecoration(
-          color: t.statusOverdueBg,
-          border: Border.all(color: t.statusOverdueBorder),
-          borderRadius: BorderRadius.circular(radiusButton),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  size: 16,
-                  color: t.statusOverdueFg,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'ชนกับ "$title"',
-                    style: text.bodyMedium!.copyWith(color: t.statusOverdueFg),
+    return sheetBarTextScale(
+      child: Padding(
+        // ระยะเดียวกับ SheetSaveBar ที่มันมาแทน
+        // รวมทั้งเผื่อคีย์บอร์ดที่เปิดค้าง
+        padding: EdgeInsets.fromLTRB(18, 8, 18, sheetBarBottomInset(context)),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+          decoration: BoxDecoration(
+            color: t.statusOverdueBg,
+            border: Border.all(color: t.statusOverdueBorder),
+            borderRadius: BorderRadius.circular(radiusButton),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16,
+                    color: t.statusOverdueFg,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 7),
-            Text(
-              'เวลานี้ทับกับนัดเดิม ต้องการบันทึกซ้อนหรือไม่?',
-              style: text.bodySmall!.copyWith(color: t.ink2, height: 1.5),
-            ),
-            const SizedBox(height: 11),
-            Row(
-              children: [
-                Expanded(
-                  child: _ConfirmButton(
-                    label: 'ยกเลิก',
-                    onTap: onCancel,
-                    background: t.surface,
-                    foreground: t.statusOverdueFg,
-                    border: t.statusOverdueBorder,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    // แถบนี้ไม่เลื่อนตาม ชื่อยาวสุด 120 ตัวจะดันเนื้อฟอร์มจนหาย
+                    child: Text(
+                      'ชนกับ "$title"',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium!.copyWith(
+                        color: t.statusOverdueFg,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ConfirmButton(
-                    label: 'บันทึกซ้อน',
-                    onTap: onSaveAnyway,
-                    background: t.statusOverdueFg,
-                    foreground: t.inkOnAccent,
+                ],
+              ),
+              const SizedBox(height: 7),
+              Text(
+                'เวลานี้ทับกับนัดเดิม ต้องการบันทึกซ้อนหรือไม่?',
+                style: text.bodySmall!.copyWith(color: t.ink2, height: 1.5),
+              ),
+              const SizedBox(height: 11),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ConfirmButton(
+                      label: 'ยกเลิก',
+                      onTap: onCancel,
+                      background: t.surface,
+                      foreground: t.statusOverdueFg,
+                      border: t.statusOverdueBorder,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ConfirmButton(
+                      label: 'บันทึกซ้อน',
+                      onTap: onSaveAnyway,
+                      background: t.statusOverdueFill,
+                      foreground: t.inkOnAccent,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -491,11 +729,15 @@ class _KindOption extends StatelessWidget {
               children: [
                 Icon(kind.icon, size: 15, color: foreground),
                 const SizedBox(width: 6),
-                Text(
-                  kind.label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium!.copyWith(color: foreground),
+                Flexible(
+                  child: Text(
+                    kind.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium!.copyWith(color: foreground),
+                  ),
                 ),
               ],
             ),

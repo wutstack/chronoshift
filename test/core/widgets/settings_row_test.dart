@@ -1,0 +1,215 @@
+import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/settings_row.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, {
+  ThemeData? theme,
+  double textScale = 1,
+}) => tester.pumpWidget(
+  MaterialApp(
+    theme: theme ?? buildLightTheme(),
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(textScale)),
+      child: app!,
+    ),
+    home: Scaffold(body: child),
+  ),
+);
+
+void main() {
+  group('SettingsRow', () {
+    testWidgets('แถวที่แตะได้มีลูกศร และแตะแล้วเรียก onTap', (tester) async {
+      var tapped = 0;
+      await _pump(
+        tester,
+        SettingsRow(
+          icon: Icons.ios_share_rounded,
+          label: 'ส่งออกข้อมูล',
+          onTap: () => tapped++,
+        ),
+      );
+
+      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('ส่งออกข้อมูล'));
+      await tester.pump();
+
+      expect(tapped, 1);
+    });
+
+    testWidgets('ระหว่างทำงานมีวงหมุน แตะไม่ได้ และอ่านชื่อเดิม', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const SettingsRow(
+          icon: Icons.ios_share_rounded,
+          label: 'กำลังส่งออกข้อมูล…',
+          semanticLabel: 'ส่งออกข้อมูล',
+          busy: true,
+        ),
+      );
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+
+      expect(find.bySemanticsLabel('ส่งออกข้อมูล'), findsOneWidget);
+      expect(tester.widget<InkWell>(find.byType(InkWell)).onTap, isNull);
+    });
+
+    testWidgets('แถวเฉย ๆ ไม่มีลูกศร และสวิตช์ท้ายแถวยังกดได้เอง', (
+      tester,
+    ) async {
+      var value = false;
+      await _pump(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) => SettingsRow(
+            icon: Icons.subscriptions_outlined,
+            label: 'ซ่อนแท็บ',
+            trailing: Switch(
+              value: value,
+              onChanged: (next) => setState(() => value = next),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+
+      expect(value, isTrue);
+    });
+
+    for (final (name, theme) in [
+      ('สว่าง', buildLightTheme()),
+      ('มืด', buildDarkTheme()),
+    ]) {
+      testWidgets('แถวอันตรายธีม$name ไอคอนไม่กลืนกับพื้น', (tester) async {
+        // errorContainer ไม่ได้ตั้งในธีม จึงตกเป็นสีเดียวกับ error เคยทำให้
+        // ไอคอนออกจากระบบเป็นสีแดงบนสีแดงจนมองไม่เห็น
+        await _pump(
+          tester,
+          SettingsRow(
+            icon: Icons.logout_rounded,
+            label: 'ออกจากระบบ',
+            danger: true,
+            onTap: () {},
+          ),
+          theme: theme,
+        );
+
+        final icon = tester.widget<Icon>(find.byIcon(Icons.logout_rounded));
+        final tile = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.logout_rounded),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+
+        expect((tile.decoration! as BoxDecoration).color, isNot(icon.color));
+      });
+    }
+
+    testWidgets('กว้าง 320 ตัวอักษร 1.3 เท่า ข้อความยาวไม่ล้น', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+
+      await _pump(
+        tester,
+        SettingsRow(
+          icon: Icons.file_download_outlined,
+          label: 'ชื่อแถวที่ยาวมาก' * 4,
+          subtitle: 'คำอธิบายที่ยาวมาก' * 6,
+          onTap: () {},
+        ),
+        textScale: 1.3,
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('SheetStatusMessage', () {
+    testWidgets('ข้อผิดพลาดมีไอคอนเตือน ไม่สื่อด้วยสีอย่างเดียว', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const SheetStatusMessage('ส่งออกไม่สำเร็จ', isError: true),
+      );
+
+      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+    });
+
+    testWidgets('ข้อความทั่วไปใช้ไอคอนข้อมูล', (tester) async {
+      await _pump(tester, const SheetStatusMessage('ส่งออกแล้ว'));
+
+      expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
+      expect(find.text('ส่งออกแล้ว'), findsOneWidget);
+    });
+  });
+
+  group('SheetCloseBar', () {
+    testWidgets('เป้าแตะอย่างน้อย 48 และกดแล้วปิด sheet', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showAppSheet<void>(
+                  context: context,
+                  builder: (_) => const SheetCloseBar(label: 'เสร็จสิ้น'),
+                ),
+                child: const Text('เปิด'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('เปิด'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSize(find.byType(OutlinedButton)).height,
+        greaterThanOrEqualTo(48),
+      );
+
+      await tester.tap(find.text('เสร็จสิ้น'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('เสร็จสิ้น'), findsNothing);
+    });
+  });
+
+  group('ธีมของกล่องยืนยัน', () {
+    testWidgets('ชื่อกล่องใช้ขนาดจากธีมของแอป', (tester) async {
+      final theme = buildLightTheme();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const AlertDialog(title: Text('ลบงานนี้?')),
+        ),
+      );
+
+      final style = DefaultTextStyle.of(
+        tester.element(find.text('ลบงานนี้?')),
+      ).style;
+      expect(style.fontSize, theme.textTheme.titleMedium!.fontSize);
+    });
+  });
+}

@@ -31,31 +31,32 @@ class LensNavBar extends StatelessWidget {
       media.systemGestureInsets.bottom,
     );
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + bottomSystemInset),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [t.bg, t.bg, t.bg.withValues(alpha: 0)],
-          stops: const [0, 0.58, 1],
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _Pill(
-              lenses: lenses,
-              current: current,
-              onSelect: onSelect,
-            ),
+    // ปุ่มสามอันแบ่งความกว้างคงที่ ตัวใหญ่กว่านี้ชื่อ Lens จะเหลือตัวเดียว
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + bottomSystemInset),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [t.bg, t.bg, t.bg.withValues(alpha: 0)],
+            stops: const [0, 0.58, 1],
           ),
-          const SizedBox(width: 11),
-          Semantics(
-            button: true,
-            label: 'เพิ่ม${current.label}',
-            child: GestureDetector(
-              onTap: onAdd,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _Pill(
+                lenses: lenses,
+                current: current,
+                onSelect: onSelect,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Semantics(
+              button: true,
+              label: 'เพิ่ม${current.label}',
               child: Container(
                 width: 56,
                 height: 56,
@@ -70,15 +71,22 @@ class LensNavBar extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Icon(
-                  Icons.add_rounded,
-                  size: 26,
-                  color: context.tokens.inkOnAccent,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(19),
+                    onTap: onAdd,
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 26,
+                      color: context.tokens.inkOnAccent,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -193,7 +201,7 @@ class _Segment extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: label.copyWith(
-                      color: selected ? t.inkOf(lens.accent) : t.ink3,
+                      color: selected ? t.inkOf(lens.accent) : t.ink2,
                     ),
                   ),
                 ),

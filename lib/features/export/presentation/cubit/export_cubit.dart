@@ -20,8 +20,9 @@ class ExportCubit extends Cubit<ExportState> {
   final ExportRepository _repository;
   final ExportFileSaver _fileSaver;
 
-  Future<void> export() async {
-    if (state.status == ExportStatus.exporting) return;
+  /// คืนผลสุดท้ายด้วย เพราะถ้าแผงถูกปิดไปก่อนจะไม่มีใครฟัง state
+  Future<ExportState> export() async {
+    if (state.status == ExportStatus.exporting) return state;
 
     emit(const ExportState(status: ExportStatus.exporting));
     try {
@@ -32,22 +33,28 @@ class ExportCubit extends Cubit<ExportState> {
       );
       switch (result) {
         case ExportSaveResult.saved:
-          emit(
+          return _finish(
             const ExportState(
               status: ExportStatus.success,
               message: 'ส่งออกข้อมูลแล้ว',
             ),
           );
         case ExportSaveResult.cancelled:
-          emit(const ExportState());
+          return _finish(const ExportState());
       }
     } on Object {
-      emit(
+      return _finish(
         const ExportState(
           status: ExportStatus.failure,
           message: 'ส่งออกข้อมูลไม่สำเร็จ กรุณาลองใหม่',
         ),
       );
     }
+  }
+
+  /// ผู้ใช้ปิดแผงตั้งค่าระหว่างรอได้ cubit ถูกปิดไปแล้วจึงไม่มีใครรอฟังผล
+  ExportState _finish(ExportState result) {
+    if (!isClosed) emit(result);
+    return result;
   }
 }

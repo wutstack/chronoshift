@@ -1,17 +1,35 @@
 import 'dart:async';
 
+import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
+import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-Future<void> openAccountSheet(BuildContext context) => showAppSheet<void>(
-  context: context,
-  builder: (_) => const AccountSheet(),
-);
+Future<void> openAccountSheet(BuildContext context) {
+  clearStaleAuthFeedback(context);
+  return showAppSheet<void>(
+    context: context,
+    builder: (_) => const AccountSheet(),
+  );
+}
+
+/// ผลของการกระทำครั้งก่อน เช่น เข้าสู่ระบบไม่สำเร็จ ไม่ควรค้างมาถึงตอนเปิดใหม่
+/// ส่วนข้อความที่บอกสถานะปัจจุบัน เช่น ออฟไลน์หรือเซสชันหมดอายุ ต้องอยู่ต่อ
+void clearStaleAuthFeedback(BuildContext context) {
+  final auth = context.read<AuthCubit>();
+  final status = auth.state.status;
+  if (status == AuthActionStatus.error ||
+      status == AuthActionStatus.cancelled) {
+    auth.clearFeedback();
+  }
+}
 
 class AccountSheet extends StatelessWidget {
   const AccountSheet({super.key});
@@ -24,13 +42,7 @@ class AccountSheet extends StatelessWidget {
         return SheetShell(
           title: 'บัญชี',
           accent: spaceAccent,
-          bottomBar: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-            child: OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('กลับ'),
-            ),
-          ),
+          bottomBar: const SheetCloseBar(label: 'กลับ'),
           children: [
             if (user == null) ...[
               const _GuestIntro(),
@@ -58,7 +70,10 @@ class AccountSheet extends StatelessWidget {
               ),
               if (state.message != null) ...[
                 const SizedBox(height: 12),
-                _Feedback(message: state.message!),
+                SheetStatusMessage(
+                  state.message!,
+                  isError: state.status == AuthActionStatus.error,
+                ),
               ],
             ] else ...[
               _ProfileHeader(
@@ -66,6 +81,14 @@ class AccountSheet extends StatelessWidget {
                 email: user.email,
                 avatarUrl: user.avatarUrl,
               ),
+              // เช่น ออฟไลน์อยู่ ต้องรู้ก่อนกดซิงก์ ไม่ใช่รู้หลังซิงก์ไม่สำเร็จ
+              if (!state.needsGuestDecision && state.message != null) ...[
+                const SizedBox(height: 12),
+                SheetStatusMessage(
+                  state.message!,
+                  isError: state.status == AuthActionStatus.error,
+                ),
+              ],
               const SizedBox(height: 18),
               if (!state.needsGuestDecision) ...[
                 const _SyncSection(),
@@ -88,6 +111,9 @@ class AccountSheet extends StatelessWidget {
   }
 }
 
+String _clockOf(DateTime time) =>
+    formatDayTime(Duration(hours: time.hour, minutes: time.minute));
+
 class _SyncSection extends StatelessWidget {
   const _SyncSection();
 
@@ -98,36 +124,39 @@ class _SyncSection extends StatelessWidget {
         final syncing = state.status == SyncStatus.syncing;
         final failed = state.status == SyncStatus.failed;
         final last = state.lastSuccessAt?.toLocal();
+        // วันที่บนจอเป็น พ.ศ. ทุกที่ในแอป และประกอบผ่าน helper กลางเท่านั้น
         final lastText = last == null
             ? 'ซิงก์ล่าสุด ยังไม่เคย'
-            : 'ซิงก์ล่าสุด ${last.day.toString().padLeft(2, '0')}/'
-                  '${last.month.toString().padLeft(2, '0')}/${last.year} '
-                  '${last.hour.toString().padLeft(2, '0')}:'
-                  '${last.minute.toString().padLeft(2, '0')}';
+            : 'ซิงก์ล่าสุด ${thaiFullDate(last)} ${_clockOf(last)}';
         return Semantics(
           container: true,
           label: 'สถานะซิงก์',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(lastText, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                lastText,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall!.copyWith(color: context.tokens.ink2),
+              ),
               if (syncing) ...[
                 const SizedBox(height: 8),
-                Semantics(
-                  liveRegion: true,
-                  child: const Text('กำลังซิงก์…'),
-                ),
+                const SheetStatusMessage('กำลังซิงก์…'),
               ],
               if (failed) ...[
                 const SizedBox(height: 8),
-                Semantics(
-                  liveRegion: true,
-                  child: const Text('ซิงก์ไม่สำเร็จ · ลองอีกครั้ง'),
+                const SheetStatusMessage(
+                  'ซิงก์ไม่สำเร็จ · ลองอีกครั้ง',
+                  isError: true,
                 ),
               ],
               if (state.rejected > 0) ...[
                 const SizedBox(height: 8),
-                Text('ซิงก์ไม่สำเร็จบางรายการ · ${state.rejected} รายการ'),
+                SheetStatusMessage(
+                  'ซิงก์ไม่สำเร็จบางรายการ · ${state.rejected} รายการ',
+                  isError: true,
+                ),
               ],
               const SizedBox(height: 10),
               FilledButton.icon(
@@ -149,6 +178,10 @@ class _SyncSection extends StatelessWidget {
     );
   }
 }
+
+/// ชื่อเจ้าของข้อมูลในประโยค บัญชีที่ไม่มีชื่อจะเป็นอีเมล ซึ่งอยู่บนหัวแผงแล้ว
+String _ownerNameOf(AppAuthUser user) =>
+    user.displayLabel == user.email ? 'บัญชีนี้' : ' ${user.displayLabel}';
 
 class _GuestClaimDecision extends StatelessWidget {
   const _GuestClaimDecision({required this.state});
@@ -185,16 +218,17 @@ class _GuestClaimDecision extends StatelessWidget {
           else if (summary != null)
             Text(
               'พบข้อมูล Guest ${summary.total} รายการบนเครื่อง '
-              'หากเชื่อม ข้อมูลทั้งหมดจะเป็นของ ${user.displayLabel} '
-              '(${user.email}).',
+              // อีเมลเต็มอยู่บนหัวแผงนี้แล้ว ใส่ในย่อหน้าซ้ำจะหักกลางคำตอนยาว
+              'หากเชื่อม ข้อมูลทั้งหมดจะเป็นของ${_ownerNameOf(user)}',
               style: Theme.of(context).textTheme.bodySmall!.copyWith(
                 color: context.tokens.ink2,
               ),
             )
           else
             Text(
-              'ยังตรวจสอบข้อมูล Guest ไม่สำเร็จ ข้อมูล Guest '
-              'ยังเป็นชุดที่ใช้งานอยู่จนกว่าคุณจะลองใหม่หรือข้ามการเชื่อม',
+              'ยังตรวจสอบข้อมูล Guest ไม่สำเร็จ '
+              'ระหว่างนี้แอปใช้ข้อมูล Guest ต่อได้ตามปกติ ข้อมูลไม่หาย '
+              'กดกลับแล้วค่อยมาลองใหม่ที่ตั้งค่าเมื่อไหร่ก็ได้',
               style: Theme.of(context).textTheme.bodySmall!.copyWith(
                 color: context.tokens.ink2,
               ),
@@ -218,16 +252,25 @@ class _GuestClaimDecision extends StatelessWidget {
               ),
               child: const Text('ลองตรวจสอบอีกครั้ง'),
             ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: isClaiming || isChecking
-                ? null
-                : context.read<AuthCubit>().declineGuestData,
-            child: const Text('ใช้บัญชีโดยไม่เชื่อมข้อมูล'),
-          ),
-          if (state.message != null) ...[
+          // ยังไม่รู้ว่ามีข้อมูลอะไร จึงยังตัดสินใจข้ามไม่ได้
+          // ถ้าโชว์ปุ่มไว้จะกดแล้วไม่เกิดอะไร
+          // เพราะ declineGuestData ต้องใช้ fingerprint ของผลตรวจ
+          if (summary != null || isChecking) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: isClaiming || isChecking
+                  ? null
+                  : context.read<AuthCubit>().declineGuestData,
+              child: const Text('ใช้บัญชีโดยไม่เชื่อมข้อมูล'),
+            ),
+          ],
+          // ตรวจไม่สำเร็จบอกไปแล้วในย่อหน้าด้านบน ไม่ต้องพูดซ้ำ
+          if (summary != null && state.message != null) ...[
             const SizedBox(height: 10),
-            _Feedback(message: state.message!),
+            SheetStatusMessage(
+              state.message!,
+              isError: state.status == AuthActionStatus.error,
+            ),
           ],
         ],
       ),
@@ -256,8 +299,10 @@ class _GuestIntro extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'การเข้าสู่ระบบเป็นตัวเลือก และจะไม่อัปโหลดข้อมูล '
-            'Project, Task, Event หรือ Subscription ในขั้นตอนนี้',
+            // WORD JOINER กันคำหักกลางคำตอนตัวอักษรใหญ่
+            'การเข้าสู่ระบบเป็นตัว\u2060เลือก และจะไม่ส่งข้อมูล '
+            'Project, Task, Event หรือ Subscription '
+            'ออกจากเครื่องในขั้น\u2060ตอนนี้',
             style: Theme.of(
               context,
             ).textTheme.bodySmall!.copyWith(color: t.ink2),
@@ -266,23 +311,6 @@ class _GuestIntro extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Feedback extends StatelessWidget {
-  const _Feedback({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Text(
-      message,
-      style: Theme.of(context).textTheme.bodySmall!.copyWith(
-        color: context.tokens.ink2,
-      ),
-    ),
-  );
 }
 
 class _ProfileHeader extends StatelessWidget {
@@ -296,36 +324,116 @@ class _ProfileHeader extends StatelessWidget {
   final String email;
   final String? avatarUrl;
 
+  /// รูปกว้าง 52 บวกระยะห่างจากข้อความ
+  static const _avatarRoom = 65.0;
+
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final text = Theme.of(context).textTheme;
+    final emailStyle = text.bodySmall!.copyWith(color: context.tokens.ink2);
+    final avatar = AccountAvatar(name: name, avatarUrl: avatarUrl);
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Avatar(name: name, avatarUrl: avatarUrl),
-        const SizedBox(width: 13),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: Theme.of(context).textTheme.titleMedium),
-              if (email.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  email,
-                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                    color: context.tokens.ink2,
-                  ),
-                ),
-              ],
-            ],
+        // บัญชีที่ไม่มีชื่อ ชื่อคืออีเมล ไม่ต้องแสดงซ้ำสองบรรทัด
+        if (name != email)
+          Text(
+            name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleMedium,
           ),
-        ),
+        if (email.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          _AccountEmail(email: email, style: emailStyle),
+        ],
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final room = constraints.maxWidth - _avatarRoom;
+        if (singleLineWidth(context, email, emailStyle) <= room) {
+          return Row(
+            children: [
+              avatar,
+              const SizedBox(width: 13),
+              Expanded(child: details),
+            ],
+          );
+        }
+        // ไม่พอวางข้างรูป ให้รูปขึ้นไปบรรทัดบน อีเมลจะได้ความกว้างเต็มแผง
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [avatar, const SizedBox(height: 10), details],
+        );
+      },
     );
   }
 }
 
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, required this.avatarUrl});
+/// อีเมลบรรทัดเดียว เลือกคัดลอกได้ ยาวกว่าที่ว่างก็เลื่อนแนวนอนดูได้
+///
+/// อีเมลไม่มีจุดตัดคำที่อ่านรู้เรื่อง ถ้าปล่อยตัดบรรทัดเองจะหักกลางคำ
+/// และห้ามใส่อักขระช่วยตัดคำ เพราะจะติดไปตอนคัดลอก
+class _AccountEmail extends StatefulWidget {
+  const _AccountEmail({required this.email, required this.style});
+
+  final String email;
+  final TextStyle style;
+
+  @override
+  State<_AccountEmail> createState() => _AccountEmailState();
+}
+
+class _AccountEmailState extends State<_AccountEmail> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final overflows =
+            singleLineWidth(context, widget.email, widget.style) >
+            constraints.maxWidth;
+        // SelectableText ชิงการลากแนวนอนไปเลือกข้อความ เลื่อนดูอีเมลยาวไม่ได้
+        // SelectionArea เลือกด้วยการกดค้าง การลากจึงเป็นของตัวเลื่อน
+        return SelectionArea(
+          child: Scrollbar(
+            controller: _scroll,
+            // ไม่มีแถบเลื่อน อีเมลที่ถูกตัดตรงขอบจะดูเหมือนสั้นกว่าความจริง
+            thumbVisibility: overflows,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.only(bottom: overflows ? 10 : 0),
+              child: Text(
+                widget.email,
+                softWrap: false,
+                semanticsLabel: 'อีเมลบัญชี ${widget.email}',
+                style: widget.style,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// รูปบัญชี ใช้ตัวแรกของชื่อแทนเมื่อไม่มีรูปหรือโหลดไม่ได้
+class AccountAvatar extends StatelessWidget {
+  const AccountAvatar({
+    required this.name,
+    required this.avatarUrl,
+    super.key,
+  });
 
   final String name;
   final String? avatarUrl;

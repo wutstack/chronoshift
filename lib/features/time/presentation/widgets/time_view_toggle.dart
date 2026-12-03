@@ -32,6 +32,9 @@ class TimeViewToggle extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final segmentWidth = constraints.maxWidth / TimeView.values.length;
+          // จอแคบหรือตัวอักษรใหญ่ ไอคอนจะเบียดชื่อมุมมองจนถูกตัด ชื่อสำคัญกว่า
+          final showIcons =
+              segmentWidth >= MediaQuery.textScalerOf(context).scale(84);
 
           return Stack(
             children: [
@@ -59,6 +62,7 @@ class TimeViewToggle extends StatelessWidget {
                       child: _Segment(
                         view: view,
                         selected: view == current,
+                        showIcon: showIcons,
                         onTap: () {
                           // "วันนี้" เป็นทั้งมุมมองและทางลัดกลับมาวันปัจจุบัน
                           // จึงต้องกดซ้ำได้แม้กำลังอยู่มุมมองนี้ ส่วนมุมมองอื่น
@@ -83,11 +87,13 @@ class _Segment extends StatelessWidget {
   const _Segment({
     required this.view,
     required this.selected,
+    required this.showIcon,
     required this.onTap,
   });
 
   final TimeView view;
   final bool selected;
+  final bool showIcon;
   final VoidCallback onTap;
 
   @override
@@ -106,23 +112,26 @@ class _Segment extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  view == TimeView.gantt
-                      ? Icons.view_timeline_outlined
-                      : view == TimeView.today
-                      ? Icons.today_outlined
-                      : Icons.event_note_outlined,
-                  size: 16,
-                  color: selected ? t.inkOf(timeAccent) : t.ink2,
-                ),
-                const SizedBox(width: 7),
+                if (showIcon) ...[
+                  Icon(
+                    view == TimeView.gantt
+                        ? Icons.view_timeline_outlined
+                        : view == TimeView.today
+                        ? Icons.today_outlined
+                        : Icons.event_note_outlined,
+                    size: 16,
+                    color: selected ? t.inkOf(timeAccent) : t.ink2,
+                  ),
+                  const SizedBox(width: 7),
+                ],
                 Flexible(
-                  child: Text(
-                    view.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                      color: selected ? t.inkOf(timeAccent) : t.ink2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      view.label,
+                      style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                        color: selected ? t.inkOf(timeAccent) : t.ink2,
+                      ),
                     ),
                   ),
                 ),

@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/features/export/domain/export_file_saver.dart';
 import 'package:chronoshifts/features/export/domain/repositories/export_repository.dart';
 import 'package:chronoshifts/features/export/presentation/cubit/export_cubit.dart';
@@ -18,6 +22,15 @@ class _FakeExportRepository implements ExportRepository {
     if (error != null) throw error!;
     return json;
   }
+}
+
+class _GatedExportRepository implements ExportRepository {
+  _GatedExportRepository(this._gate);
+
+  final Completer<String> _gate;
+
+  @override
+  Future<String> exportJson() => _gate.future;
 }
 
 class _FakeExportFileSaver implements ExportFileSaver {
@@ -158,5 +171,100 @@ void main() {
     final size = tester.getSize(control);
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
+  });
+
+  test('ปิดแผงตั้งค่าระหว่างส่งออก ไม่โยน error ใส่แอป', () async {
+    final gate = Completer<String>();
+    final closing = ExportCubit(_GatedExportRepository(gate), saver);
+
+    final running = closing.export();
+    await closing.close();
+    gate.complete('{}');
+
+    await expectLater(running, completes);
+    expect(saver.calls, 1, reason: 'ไฟล์ยังต้องถูกบันทึกจนจบ');
+  });
+
+  test('ปิดแผงตั้งค่าแล้วส่งออกล้มเหลว ก็ไม่โยน error ใส่แอป', () async {
+    final gate = Completer<String>();
+    final closing = ExportCubit(_GatedExportRepository(gate), saver);
+
+    final running = closing.export();
+    await closing.close();
+    gate.completeError(Exception('เขียนไฟล์ไม่ได้'));
+
+    await expectLater(running, completes);
+  });
+
+  group('ปิดแผงก่อนงานจบ ผลยังต้องถึงผู้ใช้', () {
+    Future<void> runAndClose(
+      WidgetTester tester,
+      Completer<String> gate,
+    ) async {
+      final repo = _GatedExportRepository(gate);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAppSheet<void>(
+                  context: context,
+                  builder: (_) => BlocProvider(
+                    create: (_) => ExportCubit(repo, saver),
+                    child: const SheetShell(
+                      title: 'ตั้งค่า',
+                      accent: spaceAccent,
+                      bottomBar: SheetCloseBar(label: 'เสร็จสิ้น'),
+                      children: [ExportSettingsSection()],
+                    ),
+                  ),
+                ),
+                child: const Text('เปิด'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('เปิด'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('ส่งออกข้อมูล'));
+      await tester.pump();
+      await tester.tap(find.text('เสร็จสิ้น'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('สำเร็จ', (tester) async {
+      final gate = Completer<String>();
+      await runAndClose(tester, gate);
+      expect(find.byType(ExportSettingsSection), findsNothing);
+
+      gate.complete('{}');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('ส่งออกข้อมูลแล้ว'), findsOneWidget);
+    });
+
+    testWidgets('ล้มเหลว', (tester) async {
+      final gate = Completer<String>();
+      await runAndClose(tester, gate);
+
+      gate.completeError(Exception('เขียนไฟล์ไม่ได้'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('ส่งออกข้อมูลไม่สำเร็จ กรุณาลองใหม่'), findsOneWidget);
+    });
+
+    testWidgets('แผงยังเปิดอยู่ ผลขึ้นในแถว ไม่ซ้ำเป็นแถบลอย', (tester) async {
+      await tester.pumpWidget(_host(cubit));
+      await tester.tap(find.bySemanticsLabel('ส่งออกข้อมูล'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('ส่งออกข้อมูลแล้ว'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
   });
 }

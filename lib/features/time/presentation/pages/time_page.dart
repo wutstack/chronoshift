@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
@@ -111,11 +114,15 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
   Widget _gantt(List<Project> projects, List<Task> tasks) {
     final dated = tasks.any((t) => t.startDate != null || t.endDate != null);
     if (projects.isEmpty && !dated) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.view_timeline_outlined,
         title: 'ยังไม่มีอะไรในตาราง',
         message: 'สร้างโปรเจกต์ หรือใส่วันที่ให้งานสักใบ แล้วมาดูที่นี่',
         accent: timeAccent,
+        action: EmptyStateAction(
+          label: 'สร้างโปรเจกต์',
+          onPressed: () => unawaited(openProjectSheet(context)),
+        ),
       );
     }
 
@@ -124,6 +131,7 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
       tasks: tasks,
       today: _today,
       onOpenProject: (project) => _openInSpace(project.id),
+      onOpenTask: (task) => _openInSpace(task.projectId),
     );
   }
 
@@ -145,10 +153,26 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
       onSelectDate: day.selectDate,
       onOpenTask: (task) => _openInSpace(task.projectId),
       onOpenEvent: (event) => unawaited(openEventSheet(context, event: event)),
-      // ออกนอกแอปไปให้แอปประชุมจับลิงก์ ไม่ใช่เปิด webview ในแอป
-      onJoinMeeting: (uri) => unawaited(
-        launchUrl(uri, mode: LaunchMode.externalApplication),
-      ),
+      onAddEvent: () => unawaited(openEventSheet(context)),
+      // ปุ่ม + ของแถบล่างสร้างนัดหมายเสมอ
+      // มุมมองงานจึงต้องมีทางสร้างงานของตัวเอง
+      onAddTask: () =>
+          unawaited(openTaskSheet(context, defaultDate: day.state.date)),
+      onJoinMeeting: (uri) => unawaited(_joinMeeting(uri)),
     );
+  }
+
+  /// ออกนอกแอปไปให้แอปประชุมจับลิงก์ ไม่ใช่เปิด webview ในแอป
+  Future<void> _joinMeeting(Uri uri) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object {
+      // บางแพลตฟอร์มโยนแทนการคืน false เมื่อไม่มีแอปรับลิงก์
+      // ผลต่อผู้ใช้เหมือนกัน
+    }
+    if (opened || !mounted) return;
+
+    showAppMessage(ScaffoldMessenger.of(context), 'เปิดลิงก์ประชุมไม่ได้');
   }
 }

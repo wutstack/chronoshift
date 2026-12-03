@@ -6,6 +6,9 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/settings_row.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
+import 'package:chronoshifts/features/auth/presentation/widgets/account_sheet.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/auth_settings_section.dart';
 import 'package:chronoshifts/features/export/presentation/cubit/export_cubit.dart';
 import 'package:chronoshifts/features/export/presentation/widgets/export_settings_section.dart';
@@ -19,16 +22,19 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 const appVersion = '1.0.0';
 
-Future<void> openSettingsSheet(BuildContext context) => showAppSheet<void>(
-  context: context,
-  builder: (_) => MultiBlocProvider(
-    providers: [
-      BlocProvider(create: (_) => getIt<ExportCubit>()),
-      BlocProvider(create: (_) => getIt<ImportCubit>()),
-    ],
-    child: const SettingsSheet(),
-  ),
-);
+Future<void> openSettingsSheet(BuildContext context) {
+  clearStaleAuthFeedback(context);
+  return showAppSheet<void>(
+    context: context,
+    builder: (_) => MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => getIt<ExportCubit>()),
+        BlocProvider(create: (_) => getIt<ImportCubit>()),
+      ],
+      child: const SettingsSheet(),
+    ),
+  );
+}
 
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({super.key});
@@ -40,44 +46,48 @@ class SettingsSheet extends StatelessWidget {
     return SheetShell(
       title: 'ตั้งค่า',
       accent: spaceAccent,
-      bottomBar: const _DoneBar(),
+      bottomBar: const SheetCloseBar(label: 'เสร็จสิ้น'),
       children: [
         const AuthSettingsSection(),
-        Divider(height: 1, color: t.lineSoft),
+        const _SectionLabel('ข้อมูล'),
         const ExportSettingsSection(),
         Divider(height: 1, color: t.lineSoft),
         const ImportSettingsSection(),
-        Divider(height: 1, color: t.lineSoft),
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Text(
-            'การแสดงผล',
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall!.copyWith(color: t.ink2),
-          ),
-        ),
+        const _SectionLabel('การแสดงผล'),
         BlocBuilder<ThemeCubit, ThemePreference>(
-          builder: (context, selected) => Row(
-            children: [
-              for (final preference in ThemePreference.values) ...[
-                if (preference != ThemePreference.values.first)
-                  const SizedBox(width: 8),
-                Expanded(
-                  child: _ThemeOption(
+          builder: (context, selected) => LayoutBuilder(
+            builder: (context, constraints) {
+              // ชื่อธีมต้องเต็มขนาดเสมอ วางสามช่องไม่พอก็เรียงลงมาแทนการย่อ
+              final perOption = (constraints.maxWidth - 16) / 3;
+              final fits =
+                  perOption >= _ThemeOption.labelRoom(context) + _optionChrome;
+              final options = [
+                for (final preference in ThemePreference.values)
+                  _ThemeOption(
                     preference: preference,
                     selected: selected == preference,
                   ),
-                ),
-              ],
-            ],
+              ];
+              if (!fits) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: options,
+                );
+              }
+              return Row(
+                spacing: 8,
+                children: [
+                  for (final option in options) Expanded(child: option),
+                ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 10),
         Divider(height: 1, color: t.lineSoft),
         BlocBuilder<SubVisibilityCubit, bool>(
-          builder: (context, hidden) => _SettingsRow(
+          builder: (context, hidden) => SettingsRow(
             icon: Icons.subscriptions_outlined,
             label: 'ซ่อนแท็บ Subscription',
             subtitle: 'ซ่อนปุ่ม Sub ในแถบล่าง',
@@ -90,23 +100,65 @@ class SettingsSheet extends StatelessWidget {
             ),
           ),
         ),
-        Divider(height: 1, color: t.lineSoft),
-        const _SettingsRow(
-          icon: Icons.schedule_outlined,
+        const _SectionLabel('เกี่ยวกับแอป'),
+        const SettingsRow(
+          icon: Icons.info_outline_rounded,
           label: 'เวอร์ชันแอป',
           trailing: _VersionLabel(),
         ),
-        Divider(height: 1, color: t.lineSoft),
       ],
     );
   }
 }
+
+/// หัวข้อคั่นกลุ่มในแผงตั้งค่า รายการยาวจนต้องเลื่อน จึงต้องกวาดตาหาได้
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(height: 1, color: t.lineSoft),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall!.copyWith(color: t.ink2),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// ระยะขอบซ้ายขวารวมเส้นขอบของตัวเลือกธีม
+const _optionChrome = 19.0;
 
 class _ThemeOption extends StatelessWidget {
   const _ThemeOption({required this.preference, required this.selected});
 
   final ThemePreference preference;
   final bool selected;
+
+  static const _iconRoom = 23.0;
+
+  /// ความกว้างที่ชื่อธีมที่ยาวที่สุดต้องใช้ ณ ขนาดตัวอักษรปัจจุบัน
+  static double labelRoom(BuildContext context) => singleLineWidth(
+    context,
+    'ตามระบบ',
+    Theme.of(context).textTheme.labelLarge!,
+  ).ceilToDouble();
 
   @override
   Widget build(BuildContext context) {
@@ -138,81 +190,29 @@ class _ThemeOption extends StatelessWidget {
               ),
               borderRadius: BorderRadius.circular(radiusButton),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 17, color: foreground),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelLarge!.copyWith(color: foreground),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // ไม่พอให้ชื่อธีมก่อน ไอคอนเป็นแค่ของประกอบ
+                  if (constraints.maxWidth >=
+                      labelRoom(context) + _iconRoom) ...[
+                    Icon(icon, size: 17, color: foreground),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelLarge!.copyWith(color: foreground),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({
-    required this.icon,
-    required this.label,
-    required this.trailing,
-    this.subtitle,
-  });
-
-  final IconData icon;
-  final String label;
-  final String? subtitle;
-  final Widget trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final text = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: t.inset,
-              borderRadius: BorderRadius.circular(radiusInput),
-            ),
-            child: Icon(icon, size: 18, color: t.ink2),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label, style: text.bodyMedium),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle!,
-                    style: text.labelSmall!.copyWith(color: t.ink2),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          trailing,
-        ],
       ),
     );
   }
@@ -226,38 +226,6 @@ class _VersionLabel extends StatelessWidget {
     appVersion,
     style: Theme.of(
       context,
-    ).textTheme.bodySmall!.copyWith(color: context.tokens.ink3),
+    ).textTheme.bodySmall!.copyWith(color: context.tokens.ink2),
   );
-}
-
-class _DoneBar extends StatelessWidget {
-  const _DoneBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-      child: Semantics(
-        button: true,
-        child: GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: t.inset,
-              border: Border.all(color: t.line),
-              borderRadius: BorderRadius.circular(radiusButton),
-            ),
-            child: Text(
-              'เสร็จสิ้น',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

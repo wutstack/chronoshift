@@ -1,0 +1,1621 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:chronoshifts/app.dart';
+import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/core/theme/app_palette.dart';
+import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/utils/thai_money_format.dart';
+import 'package:chronoshifts/core/widgets/app_date_field.dart';
+import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/app_time_field.dart';
+import 'package:chronoshifts/core/widgets/settings_row.dart';
+import 'package:chronoshifts/features/settings/domain/theme_preference.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
+import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
+import 'package:chronoshifts/features/space/domain/entities/project.dart';
+import 'package:chronoshifts/features/space/domain/entities/task.dart';
+import 'package:chronoshifts/features/space/domain/task_grouping.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/project_form_sheet.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/space_overview_card.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_group_card.dart';
+import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
+import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
+import 'package:chronoshifts/features/sub/domain/usecases/subscription_usecases.dart';
+import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
+import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_form_sheet.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_summary_card.dart';
+import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import 'helpers/app_widget_fixture.dart';
+
+final _utc = DateTime.utc(2026);
+final _day = DateTime(2026, 11, 7);
+
+void _setView(
+  WidgetTester tester, {
+  required double width,
+  required double height,
+  double scale = 1,
+  double bottomInset = 0,
+  double gestureInset = 0,
+  double keyboard = 0,
+}) {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = Size(width, height)
+    ..padding = FakeViewPadding(bottom: bottomInset)
+    ..viewPadding = FakeViewPadding(bottom: bottomInset)
+    ..systemGestureInsets = FakeViewPadding(bottom: gestureInset)
+    ..viewInsets = FakeViewPadding(bottom: keyboard);
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+Widget _app(Widget home, {ThemeData? theme}) => MaterialApp(
+  theme: theme ?? buildLightTheme(),
+  locale: const Locale('th'),
+  supportedLocales: const [Locale('th')],
+  localizationsDelegates: const [
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ],
+  home: Scaffold(body: home),
+);
+
+/// เปิด [builder] ใน bottom sheet จริง
+/// sheet ที่ฝังในหน้าเฉย ๆ ไม่เจอ inset แบบเดียวกับตอนใช้งาน
+Future<void> _pumpInSheet(WidgetTester tester, WidgetBuilder builder) async {
+  await tester.pumpWidget(
+    _app(
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showAppSheet<void>(
+            context: context,
+            builder: builder,
+          ),
+          child: const Text('เปิด'),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('เปิด'));
+  await _settle(tester);
+}
+
+/// เฟรมแรกหลังเปิดแค่เริ่มอนิเมชัน เฟรมถัดไปถึงจะอยู่ที่ตำแหน่งสุดท้าย
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Set<String> _truncated(WidgetTester tester) => tester.allRenderObjects
+    .whereType<RenderParagraph>()
+    .where((paragraph) => paragraph.didExceedMaxLines)
+    .map((paragraph) => paragraph.text.toPlainText())
+    .toSet();
+
+/// ทำตัวเป็น screen reader: สั่งแตะผ่าน semantics ไม่ใช่ผ่านนิ้ว
+void _activate(WidgetTester tester, Finder finder) {
+  final node = tester.getSemantics(finder);
+  expect(
+    node.getSemanticsData().hasAction(SemanticsAction.tap),
+    isTrue,
+    reason: 'ปุ่มต้องมี action แตะให้ screen reader สั่งได้',
+  );
+  tester.binding.renderViews.first.owner!.semanticsOwner!.performAction(
+    node.id,
+    SemanticsAction.tap,
+  );
+}
+
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance();
+  final y = b.computeLuminance();
+  return (x > y ? x + 0.05 : y + 0.05) / (x > y ? y + 0.05 : x + 0.05);
+}
+
+Task _task({DateTime? start, DateTime? end}) => Task(
+  id: 't1',
+  title: 'งานทดสอบ',
+  done: false,
+  startDate: start,
+  endDate: end,
+  createdAt: _utc,
+  updatedAt: _utc,
+);
+
+Subscription _sub({
+  String name = 'บริการ',
+  double price = 100,
+  BillingCycle cycle = BillingCycle.monthly,
+  SubscriptionStatus status = SubscriptionStatus.active,
+}) => Subscription(
+  id: 's1',
+  name: name,
+  category: SubCategory.cloud,
+  billingCycle: cycle,
+  price: price,
+  nextBillingDate: _day.add(const Duration(days: 4)),
+  status: status,
+  createdAt: _utc,
+  updatedAt: _utc,
+);
+
+Event _event(String title) => Event(
+  id: 'e1',
+  title: title,
+  date: _day,
+  start: const Duration(hours: 9),
+  end: const Duration(hours: 10),
+  kind: EventKind.online,
+  createdAt: _utc,
+  updatedAt: _utc,
+);
+
+class _FixedSubscriptions implements SubscriptionRepository {
+  _FixedSubscriptions(this.items);
+
+  final List<Subscription> items;
+
+  @override
+  Stream<List<Subscription>> watchAll() => Stream.value(items);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('th');
+    // ฟอนต์ตั้งต้นของเทสต์กว้างหนึ่ง em ทุกตัว
+    // เช็กเรื่องความกว้างต้องใช้ฟอนต์จริง
+    final bytes = File('assets/fonts/Anuphan.ttf').readAsBytesSync();
+    await (FontLoader(
+      'Anuphan',
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  });
+
+  group('ธีม', () {
+    test('ข้อความใน dialog ใช้ฟอนต์ของแอปทั้งสองธีม', () {
+      for (final theme in [buildLightTheme(), buildDarkTheme()]) {
+        expect(theme.dialogTheme.titleTextStyle?.fontFamily, 'Anuphan');
+        expect(theme.dialogTheme.contentTextStyle?.fontFamily, 'Anuphan');
+      }
+    });
+
+    test('ข้อความเตือนสีแดงอ่านออกบนพื้นธีมมืด', () {
+      final t = buildDarkTheme().extension<AppTokens>()!;
+      expect(
+        _contrast(t.statusOverdueFg, t.surface),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(_contrast(t.statusOverdueFg, t.inset), greaterThanOrEqualTo(4.5));
+      expect(
+        _contrast(
+          t.statusOverdueFg,
+          Color.alphaBlend(t.statusOverdueBg, t.surface),
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(buildDarkTheme().colorScheme.error, t.statusOverdueFg);
+    });
+
+    test('ปุ่มหลักอ่านออกทั้งสองธีม', () {
+      for (final theme in [buildLightTheme(), buildDarkTheme()]) {
+        final style = theme.filledButtonTheme.style!;
+        expect(
+          _contrast(
+            style.foregroundColor!.resolve({})!,
+            style.backgroundColor!.resolve({})!,
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    });
+  });
+
+  group('แถบปุ่มล่างของ sheet', () {
+    Rect saveRect(WidgetTester tester) => tester.getRect(
+      find
+          .ancestor(of: find.text('บันทึก'), matching: find.byType(Container))
+          .first,
+    );
+
+    testWidgets('ปุ่มบันทึกอยู่พ้นขอบล่างของระบบ', (tester) async {
+      _setView(tester, width: 390, height: 844, bottomInset: 34);
+      await tester.pumpWidget(
+        _app(
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SheetSaveBar(label: 'บันทึก', onSave: () {}),
+          ),
+        ),
+      );
+
+      expect(saveRect(tester).bottom, lessThanOrEqualTo(844 - 34));
+    });
+
+    testWidgets('ปุ่มบันทึกอยู่พ้นแถบท่าทางของระบบ', (tester) async {
+      _setView(tester, width: 390, height: 844, gestureInset: 32);
+      await tester.pumpWidget(
+        _app(
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SheetSaveBar(label: 'บันทึก', onSave: () {}),
+          ),
+        ),
+      );
+
+      expect(saveRect(tester).bottom, lessThanOrEqualTo(844 - 32));
+    });
+
+    testWidgets('ปุ่มปิดอยู่พ้นขอบล่างของระบบ', (tester) async {
+      _setView(tester, width: 390, height: 844, bottomInset: 34);
+      await tester.pumpWidget(
+        _app(
+          const Align(
+            alignment: Alignment.bottomCenter,
+            child: SheetCloseBar(label: 'เสร็จสิ้น'),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getRect(find.byType(OutlinedButton)).bottom,
+        lessThanOrEqualTo(844 - 34),
+      );
+    });
+
+    testWidgets('กล่องยืนยันนัดชนอยู่พ้นขอบล่างของระบบ', (tester) async {
+      _setView(tester, width: 390, height: 844, bottomInset: 34);
+      await _pumpInSheet(
+        tester,
+        (_) => EventFormSheet(
+          projects: const [],
+          defaultDate: _day,
+          findConflict: (_) async => _event('ประชุม'),
+          onSave: (_) {},
+        ),
+      );
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await _settle(tester);
+
+      expect(
+        tester
+            .getRect(
+              find
+                  .ancestor(
+                    of: find.text('บันทึกซ้อน'),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            )
+            .bottom,
+        lessThanOrEqualTo(844 - 34),
+      );
+    });
+
+    testWidgets('จอเตี้ยตอนคีย์บอร์ดเปิด ยังเห็นช่องที่กำลังพิมพ์', (
+      tester,
+    ) async {
+      _setView(tester, width: 780, height: 360, keyboard: 170);
+      await _pumpInSheet(
+        tester,
+        (_) => TaskFormSheet(projects: const [], onSave: (_) {}),
+      );
+
+      expect(tester.takeException(), isNull);
+      final field = tester.getRect(find.byType(TextField).first);
+      final save = tester.getRect(
+        find
+            .ancestor(of: find.text('บันทึก'), matching: find.byType(Container))
+            .first,
+      );
+      expect(field.top, greaterThanOrEqualTo(0));
+      expect(
+        field.bottom,
+        lessThanOrEqualTo(save.top),
+        reason: 'ช่องชื่อต้องไม่ถูกแถบปุ่มบังจนมองไม่เห็นว่าพิมพ์อะไร',
+      );
+    });
+
+    testWidgets('ตัวอักษร 200% ปุ่มบันทึกการแก้ไขยังอ่านออก', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2);
+      await tester.pumpWidget(
+        _app(
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SheetSaveBar(
+              label: 'บันทึกการแก้ไข',
+              onSave: () {},
+              onCancel: () {},
+              onDelete: () {},
+            ),
+          ),
+        ),
+      );
+
+      final label = tester.renderObject<RenderParagraph>(
+        find.text('บันทึกการแก้ไข'),
+      );
+      final shrink =
+          (label.localToGlobal(Offset(label.size.width, 0)).dx -
+              label.localToGlobal(Offset.zero).dx) /
+          label.size.width;
+      final fontSize = label.textScaler.scale(label.text.style!.fontSize!);
+      expect(fontSize * shrink, greaterThanOrEqualTo(12));
+    });
+  });
+
+  group('screen reader สั่งปุ่มได้จริง', () {
+    testWidgets('แถวตั้งค่า', (tester) async {
+      var tapped = 0;
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          SettingsRow(
+            icon: Icons.ios_share_rounded,
+            label: 'ส่งออกข้อมูล',
+            onTap: () => tapped++,
+          ),
+        ),
+      );
+
+      _activate(tester, find.bySemanticsLabel('ส่งออกข้อมูล'));
+      expect(tapped, 1);
+      handle.dispose();
+    });
+
+    testWidgets('ปุ่มเลือกวันที่บนหัววัน', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          DayView(
+            projects: const [],
+            tasks: const [],
+            events: const [],
+            date: _day,
+            today: _day,
+            onShiftDate: (_) {},
+            onSelectDate: (_) {},
+            onOpenTask: (_) {},
+            onOpenEvent: (_) {},
+            onJoinMeeting: (_) {},
+          ),
+        ),
+      );
+
+      _activate(tester, find.bySemanticsLabel(RegExp('เปิดปฏิทิน')));
+      await _settle(tester);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('ชิปตั้งระยะเวลาของนัด', (tester) async {
+      final handle = tester.ensureSemantics();
+      final saved = <EventDraft>[];
+      await tester.pumpWidget(
+        _app(
+          EventFormSheet(
+            projects: const [],
+            defaultDate: _day,
+            event: _event('ประชุม'),
+            findConflict: (_) async => null,
+            onSave: saved.add,
+          ),
+        ),
+      );
+
+      _activate(tester, find.bySemanticsLabel('ระยะเวลา 30 นาที'));
+      await tester.pump();
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      await tester.pump();
+      expect(saved.single.end, const Duration(hours: 9, minutes: 30));
+      handle.dispose();
+    });
+
+    testWidgets('ชื่องานบนไทม์ไลน์', (tester) async {
+      final handle = tester.ensureSemantics();
+      final opened = <Task>[];
+      await tester.pumpWidget(
+        _app(
+          GanttView(
+            projects: const [],
+            tasks: [_task(start: _day, end: _day)],
+            today: _day,
+            onOpenProject: (_) {},
+            onOpenTask: opened.add,
+          ),
+        ),
+      );
+
+      _activate(tester, find.bySemanticsLabel(RegExp('ดูงาน')));
+      expect(opened, hasLength(1));
+      handle.dispose();
+    });
+
+    testWidgets('สวิตช์ในแถวตั้งค่าอ่านชื่อของมันด้วย', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          SettingsRow(
+            icon: Icons.subscriptions_outlined,
+            label: 'ซ่อนแท็บ Subscription',
+            subtitle: 'ซ่อนปุ่ม Sub ในแถบล่าง',
+            trailing: Switch(value: false, onChanged: (_) {}),
+          ),
+        ),
+      );
+
+      // แตะได้จากโหนดเดียวกับชื่อแถว แปลว่าสวิตช์ถูกอ่านรวมกับชื่อแล้ว
+      final data = tester
+          .getSemantics(find.bySemanticsLabel(RegExp('ซ่อนแท็บ Subscription')))
+          .getSemanticsData();
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('สวิตช์ต่ออายุอ่านชื่อของมันด้วย', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_app(SubscriptionFormSheet(onSave: (_) {})));
+      await tester.ensureVisible(find.byType(Switch));
+      await tester.pump();
+
+      final data = tester
+          .getSemantics(find.bySemanticsLabel(RegExp('ต่ออายุอัตโนมัติ')))
+          .getSemanticsData();
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      handle.dispose();
+    });
+  });
+
+  group('ข้อความไม่ถูกตัดบนจอแคบหรือตัวอักษรใหญ่', () {
+    testWidgets('ฟอร์มงาน: วันที่ครบทั้งปี พ.ศ. ที่ 320 × 130%', (
+      tester,
+    ) async {
+      _setView(tester, width: 320, height: 900, scale: 1.3);
+      await tester.pumpWidget(
+        _app(
+          TaskFormSheet(
+            projects: const [],
+            task: _task(start: _day, end: _day),
+            onSave: (_) {},
+          ),
+        ),
+      );
+
+      expect(_truncated(tester), isNot(contains(thaiFullDate(_day))));
+    });
+
+    testWidgets('ฟอร์มโปรเจกต์: วันที่ครบทั้งปี พ.ศ. ที่ 360 × 160%', (
+      tester,
+    ) async {
+      _setView(tester, width: 360, height: 1200, scale: 1.6);
+      await tester.pumpWidget(
+        _app(
+          ProjectFormSheet(
+            project: Project(
+              id: 'p',
+              name: 'โปรเจกต์',
+              color: 'purple',
+              startDate: _day,
+              endDate: _day,
+              createdAt: _utc,
+              updatedAt: _utc,
+            ),
+            onSave: (_) {},
+          ),
+        ),
+      );
+
+      expect(_truncated(tester), isNot(contains(thaiFullDate(_day))));
+    });
+
+    testWidgets('ที่ 360 × 100% ช่องวันที่ยังวางคู่กันเหมือนเดิม', (
+      tester,
+    ) async {
+      _setView(tester, width: 360, height: 900);
+      await tester.pumpWidget(
+        _app(
+          TaskFormSheet(
+            projects: const [],
+            task: _task(start: _day, end: _day),
+            onSave: (_) {},
+          ),
+        ),
+      );
+
+      final fields = find.byType(AppDateField);
+      expect(
+        tester.getTopLeft(fields.first).dy,
+        tester.getTopLeft(fields.last).dy,
+      );
+    });
+
+    testWidgets('ป้ายยาวข้างชื่อช่องไม่บีบชื่อช่อง และไม่ล้น', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2);
+      await tester.pumpWidget(
+        _app(
+          const SingleChildScrollView(
+            child: SheetField(
+              label: 'ราคา (บาท)',
+              hint: 'เฉลี่ย ฿10,288,065,751,029/เดือน',
+              child: SizedBox(height: 40),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.text('ราคา (บาท)')).width, greaterThan(100));
+    });
+
+    testWidgets('การ์ดสรุป: ยอดยาวไม่บีบป้าย', (tester) async {
+      _setView(tester, width: 320, height: 800, scale: 1.3);
+      await tester.pumpWidget(
+        _app(
+          SubscriptionSummaryCard(
+            today: _day,
+            summary: buildSubscriptionSummary(
+              [
+                _sub(
+                  price: 123456789012345,
+                  cycle: BillingCycle.yearly,
+                ),
+              ],
+              today: _day,
+            )!,
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.text('เฉลี่ยต่อเดือน (รวมรายปี)')).width,
+        greaterThan(100),
+      );
+    });
+
+    testWidgets('การ์ดบริการที่ยกเลิกแล้วไม่ล้นที่ 320 × 200%', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2);
+      await tester.pumpWidget(
+        _app(
+          SingleChildScrollView(
+            child: SubscriptionCard(
+              subscription: _sub(status: SubscriptionStatus.cancelled),
+              today: _day,
+              onTap: () {},
+              onToggleAutoRenew: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('การ์ดบริการ: ราคาหลายหลักไม่ล้นและไม่บีบชื่อจนอ่านไม่ออก', (
+      tester,
+    ) async {
+      _setView(tester, width: 320, height: 640, scale: 1.3);
+      await tester.pumpWidget(
+        _app(
+          SingleChildScrollView(
+            child: SubscriptionCard(
+              subscription: _sub(name: 'ราคาหลายหลัก', price: 123456789012345),
+              today: _day,
+              onTap: () {},
+              onToggleAutoRenew: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(_truncated(tester), isNot(contains('ราคาหลายหลัก')));
+    });
+
+    testWidgets('การ์ดภาพรวม: ป้ายสถานะเรียงแนวเดียวกันเมื่อตัวอักษรใหญ่', (
+      tester,
+    ) async {
+      _setView(tester, width: 320, height: 800, scale: 1.3);
+      await tester.pumpWidget(
+        _app(
+          SpaceOverviewCard(
+            today: _day,
+            summary: summarizeTasks([
+              _task(start: _day, end: _day),
+            ], today: _day),
+          ),
+        ),
+      );
+
+      double cardHeight(String label) => tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.text(label),
+                  matching: find.byType(Container),
+                )
+                .first,
+          )
+          .height;
+      expect(cardHeight('กำลังทำ'), cardHeight('เลยกำหนด'));
+      expect(cardHeight('อนาคต'), cardHeight('เลยกำหนด'));
+      expect(
+        tester.getTopLeft(find.text('อนาคต')).dy,
+        tester.getTopLeft(find.text('กำลังทำ')).dy,
+      );
+    });
+
+    testWidgets('ไทม์ไลน์: แถบวันเดียวไม่วาดวันที่ที่ถูกตัดกลางตัวอักษร', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          GanttView(
+            projects: const [],
+            tasks: [_task(start: _day, end: _day)],
+            today: _day,
+            onOpenProject: (_) {},
+            onOpenTask: (_) {},
+          ),
+        ),
+      );
+
+      expect(find.text(thaiRange(_day, _day)!), findsNothing);
+    });
+
+    testWidgets('ปุ่มยืนยันลบไม่หักกลางคำที่ 320 × 200%', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2);
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => confirmSheetDelete(
+                context,
+                title: 'ลบ Subscription นี้?',
+                message: 'บริการนี้จะหายไปจากรายการและยอดสรุป',
+                confirmLabel: 'ลบ Subscription',
+              ),
+              child: const Text('เปิด'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('เปิด'));
+      await _settle(tester);
+
+      expect(
+        tester
+            .getSize(
+              find.ancestor(
+                of: find.text('ลบ Subscription'),
+                matching: find.byType(FilledButton),
+              ),
+            )
+            .height,
+        lessThanOrEqualTo(56),
+      );
+    });
+
+    testWidgets('กล่องชนยาวสุดไม่ล้นตอนคีย์บอร์ดเปิด', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2, keyboard: 260);
+      await _pumpInSheet(
+        tester,
+        (_) => EventFormSheet(
+          projects: const [],
+          defaultDate: _day,
+          event: _event('ชื่อนัดยาวมาก' * 8),
+          findConflict: (_) async => _event('ชื่อนัดที่ชนยาวมาก' * 8),
+          onSave: (_) {},
+        ),
+      );
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      await _settle(tester);
+
+      expect(find.text('บันทึกซ้อน'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('picker ของ Material', () {
+    testWidgets('ปฏิทินที่ตัวอักษร 200% ยังวาดเลขวันครบ', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2);
+      await tester.pumpWidget(
+        _app(AppDateField(value: _day, onChanged: (_) {})),
+      );
+      await tester.tap(find.byType(AppDateField));
+      await _settle(tester);
+
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.text('10'))).scale(10),
+        lessThanOrEqualTo(13),
+      );
+    });
+
+    testWidgets('นาฬิกาที่ตัวอักษร 200% เลขไม่ทับกัน', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2);
+      await tester.pumpWidget(
+        _app(AppTimeField(value: const Duration(hours: 9), onChanged: (_) {})),
+      );
+      await tester.tap(find.byType(AppTimeField));
+      await _settle(tester);
+
+      expect(
+        MediaQuery.textScalerOf(
+          tester.element(find.byType(TimePickerDialog)),
+        ).scale(10),
+        lessThanOrEqualTo(13),
+      );
+    });
+
+    testWidgets('ป้อนเวลาบนจอเตี้ยตอนคีย์บอร์ดเปิดไม่พัง', (tester) async {
+      _setView(tester, width: 780, height: 360);
+      // เปิดจากในฟอร์มจริง เพราะ dialog รับธีมของฟอร์มไปด้วย
+      await _pumpInSheet(
+        tester,
+        (_) => EventFormSheet(
+          projects: const [],
+          defaultDate: _day,
+          event: _event('ประชุม'),
+          findConflict: (_) async => null,
+          onSave: (_) {},
+        ),
+      );
+      await tester.ensureVisible(find.byType(AppTimeField).first);
+      await tester.pump();
+      await tester.tap(find.byType(AppTimeField).first);
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.keyboard_outlined));
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 170);
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('ธีมของช่องกรอกในฟอร์ม', () {
+    testWidgets('เคอร์เซอร์และหยดเลือกข้อความใช้สีของฟอร์ม', (tester) async {
+      late ThemeData theme;
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) {
+              theme = sheetFieldTheme(context, accent: subAccent);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      expect(theme.textSelectionTheme.selectionHandleColor, subAccent.hex);
+      expect(theme.textSelectionTheme.cursorColor, subAccent.hex);
+    });
+  });
+
+  group('กรอบของแอป', () {
+    setUp(() async {
+      await getIt.reset();
+      configureDependencies(database: AppDatabase(NativeDatabase.memory()));
+    });
+
+    Future<void> pumpShell(WidgetTester tester) async {
+      await tester.pumpWidget(const ChronoShiftApp());
+      await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    Future<void> go(WidgetTester tester, Lens lens) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.text(lens.label),
+        ),
+      );
+      await _settle(tester);
+    }
+
+    for (final (width, scale) in [(320.0, 1.3), (320.0, 2.0), (360.0, 1.6)]) {
+      appTestWidgets('ชื่อหน้าและแถบล่างครบทุก Lens ที่ $width × $scale', (
+        tester,
+      ) async {
+        _setView(tester, width: width, height: 640, scale: scale);
+        await pumpShell(tester);
+
+        for (final lens in Lens.values) {
+          await go(tester, lens);
+          final cut = _truncated(tester);
+          expect(cut, isNot(contains(lens.title)), reason: lens.name);
+          expect(cut, isNot(contains('นัดหมาย')), reason: lens.name);
+          for (final label in Lens.values) {
+            expect(cut, isNot(contains(label.label)), reason: label.name);
+          }
+        }
+      });
+    }
+
+    for (final preference in [ThemePreference.light, ThemePreference.dark]) {
+      for (final (width, height) in [
+        (320.0, 640.0),
+        (360.0, 780.0),
+        (640.0, 360.0),
+      ]) {
+        appTestWidgets(
+          'คำบรรยายหัวจออยู่บรรทัดเดียว $width×$height ธีม ${preference.name}',
+          (tester) async {
+            _setView(tester, width: width, height: height, scale: 2);
+            await pumpShell(tester);
+            unawaited(getIt<ThemeCubit>().setPreference(preference));
+            await _settle(tester);
+
+            int lines(String text) => tester
+                .renderObject<RenderParagraph>(find.text(text))
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: 0, extentOffset: text.length),
+                )
+                .map((box) => box.top.round())
+                .toSet()
+                .length;
+
+            await go(tester, Lens.space);
+            expect(lines(Lens.space.subtitle), 1);
+            await go(tester, Lens.time);
+            for (final view in TimeView.values) {
+              getIt<TimeViewCubit>().select(view);
+              await _settle(tester);
+              expect(lines(view.subtitle), 1, reason: view.name);
+            }
+            await go(tester, Lens.sub);
+            expect(lines(Lens.sub.subtitle), 1);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+
+    appTestWidgets('จอกว้างตัวอักษรปกติ คำบรรยายยังอยู่ใต้ชื่อหน้า', (
+      tester,
+    ) async {
+      _setView(tester, width: 360, height: 780);
+      await pumpShell(tester);
+
+      expect(
+        tester.getTopLeft(find.text(Lens.space.subtitle)).dx,
+        tester.getTopLeft(find.text(Lens.space.title)).dx,
+      );
+    });
+
+    appTestWidgets('ที่ 360 × 100% ปุ่มโปรเจกต์ยังมีคำกำกับ', (tester) async {
+      _setView(tester, width: 360, height: 780);
+      await pumpShell(tester);
+
+      expect(find.text('โปรเจกต์'), findsOneWidget);
+    });
+
+    appTestWidgets('จอแคบเหลือไอคอน แต่ screen reader ยังรู้ว่าเป็นปุ่มอะไร', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      _setView(tester, width: 320, height: 640, scale: 1.3);
+      await pumpShell(tester);
+
+      final header = find.byIcon(Icons.add_rounded).first;
+      final data = tester.getSemantics(header).getSemanticsData();
+      expect(data.label, contains('เพิ่มโปรเจกต์'));
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      handle.dispose();
+    });
+
+    appTestWidgets('หัวจอไม่หายไปจาก screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      _setView(tester, width: 360, height: 780);
+      await pumpShell(tester);
+
+      expect(find.bySemanticsLabel(Lens.space.title), findsOneWidget);
+      _activate(tester, find.bySemanticsLabel('ตั้งค่า'));
+      await _settle(tester);
+      expect(find.text('เวอร์ชันแอป'), findsOneWidget);
+      handle.dispose();
+    });
+
+    appTestWidgets('ป้ายแถบล่างที่ไม่ได้เลือกใช้สีที่อ่านออก', (tester) async {
+      _setView(tester, width: 360, height: 780);
+      await pumpShell(tester);
+
+      final idle = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.text(Lens.time.label),
+        ),
+      );
+      final t = Theme.of(
+        tester.element(find.byType(LensNavBar)),
+      ).extension<AppTokens>()!;
+      expect(idle.style?.color, t.ink2);
+    });
+
+    for (final (width, scale) in [(320.0, 1.3), (360.0, 1.6), (320.0, 2.0)]) {
+      appTestWidgets('ตัวเลือกธีมอ่านครบที่ $width × $scale', (tester) async {
+        _setView(tester, width: width, height: 900, scale: scale);
+        await pumpShell(tester);
+        await tester.tap(find.byIcon(Icons.person_outline_rounded));
+        await _settle(tester);
+
+        expect(find.text('ตามระบบ'), findsOneWidget);
+        final cut = _truncated(tester);
+        expect(cut, isNot(contains('ตามระบบ')));
+        expect(cut, isNot(contains('สว่าง')));
+        expect(cut, isNot(contains('มืด')));
+      });
+    }
+  });
+
+  group('ปฏิทิน 320px ตัวอักษร 130%', () {
+    Future<void> openCalendar(WidgetTester tester, double width) async {
+      _setView(tester, width: width, height: 640, scale: 1.3);
+      await tester.pumpWidget(
+        _app(AppDateField(value: DateTime(2026, 11, 3), onChanged: (_) {})),
+      );
+      await tester.tap(find.byType(AppDateField));
+      await _settle(tester);
+    }
+
+    testWidgets('ชื่อเดือนยาวสุดไม่ถูกตัด', (tester) async {
+      await openCalendar(tester, 320);
+      expect(find.text('พฤศจิกายน 2026'), findsOneWidget);
+      expect(_truncated(tester), isNot(contains('พฤศจิกายน 2026')));
+    });
+
+    testWidgets('ย่อเท่าที่จำเป็น ยังใหญ่กว่าขนาดปกติ', (tester) async {
+      await openCalendar(tester, 320);
+      final label = tester.renderObject<RenderParagraph>(
+        find.text('พฤศจิกายน 2026'),
+      );
+      final size = label.textScaler.scale(label.text.style!.fontSize!);
+      expect(size, greaterThan(14));
+    });
+
+    testWidgets('จอกว้างพอไม่ย่อเลย', (tester) async {
+      await openCalendar(tester, 412);
+      final label = tester.renderObject<RenderParagraph>(
+        find.text('พฤศจิกายน 2026'),
+      );
+      expect(label.text.style!.fontSize, 14);
+    });
+
+    testWidgets('เลือกวัน เปิดรายการปี และป้อนวันที่เองยังทำงาน', (
+      tester,
+    ) async {
+      await openCalendar(tester, 320);
+      await tester.tap(find.text('พฤศจิกายน 2026'));
+      await _settle(tester);
+      expect(find.text('2027'), findsOneWidget);
+      await tester.tap(find.text('2027'));
+      await _settle(tester);
+      expect(find.text('พฤศจิกายน 2027'), findsOneWidget);
+      expect(_truncated(tester), isNot(contains('พฤศจิกายน 2027')));
+
+      await tester.tap(find.text('15'));
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await _settle(tester);
+      expect(find.byType(TextField), findsOneWidget);
+    });
+  });
+
+  group('แผงตั้งค่าตัวอักษร 200%', () {
+    bool onOneLine(WidgetTester tester, String full, String word) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(full));
+      final at = full.indexOf(word);
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: at, extentOffset: at + word.length),
+      );
+      return boxes.map((box) => box.top).toSet().length == 1;
+    }
+
+    for (final width in [320.0, 360.0]) {
+      testWidgets('Subscription ไม่หักกลางคำที่ $width', (tester) async {
+        _setView(tester, width: width, height: 640, scale: 2);
+        await tester.pumpWidget(
+          _app(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: SettingsRow(
+                icon: Icons.subscriptions_outlined,
+                label: 'ซ่อนแท็บ Subscription',
+                trailing: Switch(value: false, onChanged: (_) {}),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(
+          onOneLine(tester, 'ซ่อนแท็บ Subscription', 'Subscription'),
+          isTrue,
+        );
+      });
+    }
+
+    testWidgets('ที่ 360 × 100% แถวสวิตช์ยังมีไอคอน', (tester) async {
+      _setView(tester, width: 360, height: 640);
+      await tester.pumpWidget(
+        _app(
+          SettingsRow(
+            icon: Icons.subscriptions_outlined,
+            label: 'ซ่อนแท็บ',
+            trailing: Switch(value: false, onChanged: (_) {}),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.subscriptions_outlined), findsOneWidget);
+    });
+
+    testWidgets('คำไทยที่ผูกไว้ไม่หักกลางคำ', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2);
+      const subtitle = 'บันทึกข้อมูลของตัว\u2060ตนที่ใช้อยู่เป็นไฟล์ JSON';
+      await tester.pumpWidget(
+        _app(
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18),
+            child: SettingsRow(
+              icon: Icons.ios_share_rounded,
+              label: 'ส่งออกข้อมูล',
+              subtitle: subtitle,
+            ),
+          ),
+        ),
+      );
+
+      expect(onOneLine(tester, subtitle, 'ตัว\u2060ตน'), isTrue);
+    });
+  });
+
+  group('ปฏิทินบนจอเตี้ย 320×480', () {
+    final selected = DateTime(2026, 11, 3);
+
+    Finder dayCell(String day) => find.ancestor(
+      of: find.text(day),
+      matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+    );
+
+    Future<void> open(
+      WidgetTester tester, {
+      required double scale,
+      required ThemeData theme,
+      ValueChanged<DateTime?>? onChanged,
+    }) async {
+      _setView(tester, width: 320, height: 480, scale: scale);
+      await tester.pumpWidget(
+        _app(
+          AppDateField(value: selected, onChanged: onChanged ?? (_) {}),
+          theme: theme,
+        ),
+      );
+      await tester.tap(find.byType(AppDateField));
+      await _settle(tester);
+    }
+
+    for (final (name, theme) in [
+      ('สว่าง', buildLightTheme()),
+      ('มืด', buildDarkTheme()),
+    ]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('วงวันที่เลือกไม่บีบตัวเลข ธีม$name ตัวอักษร $scale', (
+          tester,
+        ) async {
+          await open(tester, scale: scale, theme: theme);
+
+          final cell = tester.getRect(dayCell('3').first);
+          // แถวของ Material สูง 48 ถ้าถูกบีบจะเหลือราว 28
+          expect(cell.height, greaterThanOrEqualTo(44));
+
+          // Material เว้น 4 รอบวง เส้นผ่านศูนย์กลางจึงเล็กกว่าช่องแปด
+          final circle = cell.deflate(4);
+          final digit = tester.renderObject<RenderParagraph>(find.text('3'));
+          final fontSize = digit.textScaler.scale(digit.text.style!.fontSize!);
+          expect(fontSize, lessThanOrEqualTo(circle.shortestSide * 0.7));
+          expect(
+            circle.contains(tester.getCenter(find.text('3'))),
+            isTrue,
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('เลื่อนลงกดเลือกวันท้ายเดือนและตกลงได้', (tester) async {
+      final picked = <DateTime?>[];
+      await open(
+        tester,
+        scale: 2,
+        theme: buildLightTheme(),
+        onChanged: picked.add,
+      );
+
+      await tester.drag(find.text('เลือกวันที่'), const Offset(0, -400));
+      await _settle(tester);
+      await tester.tap(find.text('30'));
+      await _settle(tester);
+      await tester.tap(find.text('ตกลง'));
+      await _settle(tester);
+
+      expect(picked.single, DateTime(2026, 11, 30));
+    });
+
+    testWidgets('รายการปียังเลือกได้ แล้วกลับมาเดือนเดิมของปีใหม่', (
+      tester,
+    ) async {
+      await open(tester, scale: 2, theme: buildDarkTheme());
+
+      await tester.tap(find.text('พฤศจิกายน 2026'));
+      await _settle(tester);
+      await tester.tap(find.text('2027'));
+      await _settle(tester);
+
+      expect(find.text('พฤศจิกายน 2027'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ป้อนวันที่เองได้ทั้งตอนคีย์บอร์ดเปิด', (tester) async {
+      final picked = <DateTime?>[];
+      await open(
+        tester,
+        scale: 2,
+        theme: buildLightTheme(),
+        onChanged: picked.add,
+      );
+
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await _settle(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(find.byType(TextField), '15/11/2026');
+      await _settle(tester);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await _settle(tester);
+      await tester.ensureVisible(find.text('ตกลง'));
+      await _settle(tester);
+      await tester.tap(find.text('ตกลง'));
+      await _settle(tester);
+
+      expect(picked.single, DateTime(2026, 11, 15));
+    });
+
+    testWidgets('จอสูงพอไม่มีการเลื่อนเพิ่ม แตะนอกกล่องยังปิดได้', (
+      tester,
+    ) async {
+      _setView(tester, width: 360, height: 780);
+      await tester.pumpWidget(
+        _app(AppDateField(value: selected, onChanged: (_) {})),
+      );
+      await tester.tap(find.byType(AppDateField));
+      await _settle(tester);
+
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+      );
+      await tester.tapAt(const Offset(4, 4));
+      await _settle(tester);
+      expect(find.byType(DatePickerDialog), findsNothing);
+    });
+
+    testWidgets('หมุนจอไม่ทำวันที่เลือกไว้หาย', (tester) async {
+      final picked = <DateTime?>[];
+      await open(
+        tester,
+        scale: 1,
+        theme: buildLightTheme(),
+        onChanged: picked.add,
+      );
+      await tester.tap(find.text('10'));
+      await _settle(tester);
+
+      tester.view.physicalSize = const Size(780, 360);
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('ตกลง'));
+      await _settle(tester);
+
+      expect(picked.single, DateTime(2026, 11, 10));
+    });
+  });
+
+  group('ข้อความไทยบนจอแคบ ตัวอักษร 200%', () {
+    int lineCount(WidgetTester tester, String text) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+      return paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: text.length),
+          )
+          .map((box) => box.top.round())
+          .toSet()
+          .length;
+    }
+
+    bool staysWhole(WidgetTester tester, String full, String word) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(full));
+      final at = full.indexOf(word);
+      return paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: at, extentOffset: at + word.length),
+              )
+              .map((box) => box.top.round())
+              .toSet()
+              .length ==
+          1;
+    }
+
+    for (final width in [320.0, 360.0]) {
+      testWidgets('ปุ่มรอบบิลและสถานะไม่หักคำ กว้าง $width', (tester) async {
+        _setView(tester, width: width, height: 2000, scale: 2);
+        await tester.pumpWidget(_app(SubscriptionFormSheet(onSave: (_) {})));
+
+        expect(tester.takeException(), isNull);
+        for (final label in ['รายวัน', 'รายเดือน', 'รายปี']) {
+          expect(lineCount(tester, label), 1, reason: label);
+        }
+        expect(lineCount(tester, 'กำลังใช้งาน'), 1);
+        expect(lineCount(tester, 'ยกเลิกแล้ว'), 1);
+      });
+
+      testWidgets('การ์ดบริการ ชื่อและหมวดหมู่ไม่หักคำ กว้าง $width', (
+        tester,
+      ) async {
+        _setView(tester, width: width, height: 1000, scale: 2);
+        const name = 'นิตยสารเก่า';
+        await tester.pumpWidget(
+          _app(
+            SingleChildScrollView(
+              child: SubscriptionCard(
+                subscription: _sub(
+                  name: name,
+                  price: 12991,
+                  cycle: BillingCycle.yearly,
+                ),
+                today: _day,
+                onTap: () {},
+                onToggleAutoRenew: () {},
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(lineCount(tester, name), 1);
+        final meta = tester
+            .widget<Text>(find.textContaining('คลาวด์/จัดเก็บ'))
+            .data!;
+        expect(staysWhole(tester, meta, 'คลาวด์'), isTrue);
+        expect(staysWhole(tester, meta, 'รายปี'), isTrue);
+      });
+
+      for (final scale in [1.3, 1.5, 2.0]) {
+        testWidgets('รอบบิลไม่ถูกแยกคำ กว้าง $width ตัวอักษร $scale', (
+          tester,
+        ) async {
+          _setView(tester, width: width, height: 1000, scale: scale);
+          await tester.pumpWidget(
+            _app(
+              SingleChildScrollView(
+                child: SubscriptionCard(
+                  subscription: _sub(),
+                  today: _day,
+                  onTap: () {},
+                  onToggleAutoRenew: () {},
+                ),
+              ),
+            ),
+          );
+
+          final meta = tester
+              .widget<Text>(find.textContaining('คลาวด์/จัดเก็บ'))
+              .data!;
+          expect(staysWhole(tester, meta, 'รายเดือน'), isTrue);
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      testWidgets('ป้ายยอดเฉลี่ยอยู่บรรทัดเดียว กว้าง $width', (tester) async {
+        _setView(tester, width: width, height: 1000, scale: 2);
+        await tester.pumpWidget(
+          _app(
+            SingleChildScrollView(
+              // ขอบเท่าหน้า Sub ที่กว้างเต็มจอจะไม่เห็นป้ายขึ้นสองบรรทัด
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SubscriptionSummaryCard(
+                summary: buildSubscriptionSummary([_sub()], today: _day)!,
+                today: _day,
+              ),
+            ),
+          ),
+        );
+
+        expect(lineCount(tester, 'เฉลี่ยต่อเดือน (รวมรายปี)'), 1);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('กล่องว่างไม่บีบข้อความด้วยปุ่ม กว้าง $width', (
+        tester,
+      ) async {
+        _setView(tester, width: width, height: 1000, scale: 2);
+        await tester.pumpWidget(
+          _app(
+            DayView(
+              projects: const [],
+              tasks: const [],
+              events: const [],
+              date: _day,
+              today: _day,
+              section: DayViewSection.events,
+              onShiftDate: (_) {},
+              onSelectDate: (_) {},
+              onOpenTask: (_) {},
+              onOpenEvent: (_) {},
+              onJoinMeeting: (_) {},
+              onAddEvent: () {},
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(staysWhole(tester, 'ไม่มีนัดหมายในวันนี้', 'นัดหมาย'), isTrue);
+      });
+
+      testWidgets('แถบเวลาเดินทางไม่บีบคำ กว้าง $width', (tester) async {
+        _setView(tester, width: width, height: 1000, scale: 2);
+        await tester.pumpWidget(
+          _app(
+            DayView(
+              projects: const [],
+              tasks: const [],
+              events: [
+                _event('พบลูกค้า').copyWith(
+                  kind: EventKind.onsite,
+                  travelMinutes: 45,
+                ),
+              ],
+              date: _day,
+              today: _day,
+              section: DayViewSection.events,
+              onShiftDate: (_) {},
+              onSelectDate: (_) {},
+              onOpenTask: (_) {},
+              onOpenEvent: (_) {},
+              onJoinMeeting: (_) {},
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(
+          staysWhole(tester, 'เวลาเดินทาง 45 นาที', 'เวลาเดินทาง'),
+          isTrue,
+        );
+      });
+
+      testWidgets('กลุ่มว่างไม่บีบคำว่าโปรเจกต์ กว้าง $width', (tester) async {
+        _setView(tester, width: width, height: 1000, scale: 2);
+        await tester.pumpWidget(
+          _app(
+            TaskGroupCard(
+              group: (
+                project: Project(
+                  id: 'p',
+                  name: 'โปรเจกต์ว่าง',
+                  color: 'purple',
+                  createdAt: _utc,
+                  updatedAt: _utc,
+                ),
+                tasks: const <Task>[],
+              ),
+              today: _day,
+              doneExpanded: false,
+              onToggleDoneSection: () {},
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(
+          staysWhole(tester, 'ยังไม่มีงานในโปรเจกต์นี้', 'โปรเจกต์'),
+          isTrue,
+        );
+      });
+
+      testWidgets('ตัวเลขไม่แยกบรรทัด กว้าง $width', (tester) async {
+        _setView(tester, width: width, height: 1000, scale: 2);
+        final summary = buildSubscriptionSummary([
+          _sub(price: 123456789012345, cycle: BillingCycle.yearly),
+        ], today: _day)!;
+        await tester.pumpWidget(
+          _app(
+            SingleChildScrollView(
+              child: Column(
+                children: [
+                  SpaceOverviewCard(
+                    today: _day,
+                    summary: summarizeTasks([
+                      _task(start: _day, end: _day).copyWith(done: true),
+                    ], today: _day),
+                  ),
+                  SubscriptionSummaryCard(today: _day, summary: summary),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(lineCount(tester, '100%'), 1);
+        expect(lineCount(tester, formatBaht(summary.chargedThisMonth)), 1);
+      });
+    }
+
+    testWidgets('หัวข้อกลุ่มยกเลิกแล้วไม่หักคำ', (tester) async {
+      _setView(tester, width: 320, height: 640, scale: 2);
+      final repository = _FixedSubscriptions([
+        _sub(status: SubscriptionStatus.cancelled),
+      ]);
+      await tester.pumpWidget(
+        _app(
+          BlocProvider(
+            create: (_) => SubscriptionsCubit(
+              watchSubscriptions: WatchSubscriptions(repository),
+              createSubscription: CreateSubscription(repository),
+              updateSubscription: UpdateSubscription(repository),
+              deleteSubscription: DeleteSubscription(repository),
+              toggleSubscriptionAutoRenew: ToggleSubscriptionAutoRenew(
+                repository,
+              ),
+            )..start(),
+            child: const SubPage(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      const heading = 'ยกเลิกแล้ว';
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text(heading).first,
+      );
+      final lines = paragraph
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: heading.length),
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      expect(lines, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('จอกว้างตัวอักษรปกติ ปุ่มยังวางแถวเดียว', (tester) async {
+      _setView(tester, width: 360, height: 2000);
+      await tester.pumpWidget(_app(SubscriptionFormSheet(onSave: (_) {})));
+
+      expect(
+        tester.getTopLeft(find.text('รายวัน')).dy,
+        tester.getTopLeft(find.text('รายปี')).dy,
+      );
+    });
+  });
+
+  group('ปฏิทินบนจอเตี้ย: การใช้งานรอบกล่อง', () {
+    Future<void> open(WidgetTester tester) async {
+      _setView(tester, width: 320, height: 480, scale: 2);
+      await tester.pumpWidget(
+        _app(AppDateField(value: DateTime(2026, 11, 3), onChanged: (_) {})),
+      );
+      await tester.tap(find.byType(AppDateField));
+      await _settle(tester);
+    }
+
+    testWidgets('แตะนอกกล่องยังปิดปฏิทินได้', (tester) async {
+      await open(tester);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+
+      await tester.tapAt(const Offset(4, 240));
+      await _settle(tester);
+
+      expect(find.byType(DatePickerDialog), findsNothing);
+    });
+
+    testWidgets(
+      'เลื่อนสุดแล้วปุ่มตกลงอยู่ถัดจากแถววันสุดท้าย ไม่มีที่ว่างเกิน',
+      (
+        tester,
+      ) async {
+        await open(tester);
+
+        expect(
+          tester.getSize(find.byType(Dialog)).height,
+          lessThanOrEqualTo(616),
+        );
+      },
+    );
+
+    testWidgets('แตะในกล่องที่ไม่ใช่ปุ่มไม่ปิดปฏิทิน', (tester) async {
+      await open(tester);
+
+      await tester.tap(find.text('เลือกวันที่'));
+      await _settle(tester);
+
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    });
+
+    testWidgets('กล่องป้อนวันที่อยู่กลางจอและพอดีจอ', (tester) async {
+      await open(tester);
+
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await _settle(tester);
+
+      final material = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(material.top, greaterThanOrEqualTo(0));
+      expect(material.bottom, lessThanOrEqualTo(480));
+      expect((material.center.dy - 240).abs(), lessThan(4));
+    });
+
+    testWidgets('มีแถบเลื่อนบอกว่าปุ่มตกลงอยู่ด้านล่าง', (tester) async {
+      await open(tester);
+
+      expect(
+        tester
+            .widget<Scrollbar>(
+              find
+                  .ancestor(
+                    of: find.byType(DatePickerDialog),
+                    matching: find.byType(Scrollbar),
+                  )
+                  .first,
+            )
+            .thumbVisibility,
+        isTrue,
+      );
+    });
+  });
+}

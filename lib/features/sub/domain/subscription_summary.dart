@@ -59,7 +59,10 @@ SubscriptionSummary? buildSubscriptionSummary(
     chargedThisMonth += charged;
     if (charged > 0) chargedItemCount++;
 
-    averageMonthly += _monthlyAverage(subscription);
+    averageMonthly += monthlyAverageOf(
+      subscription.billingCycle,
+      subscription.price,
+    );
 
     final days = daysUntilNextBilling(
       subscription.nextBillingDate,
@@ -81,12 +84,12 @@ SubscriptionSummary? buildSubscriptionSummary(
   );
 }
 
-double _monthlyAverage(Subscription subscription) =>
-    switch (subscription.billingCycle) {
-      BillingCycle.daily => subscription.price * 30,
-      BillingCycle.monthly => subscription.price,
-      BillingCycle.yearly => subscription.price / 12,
-    };
+/// ราคาต่อรอบเกลี่ยเป็นค่าเฉลี่ยต่อเดือน
+double monthlyAverageOf(BillingCycle cycle, double price) => switch (cycle) {
+  BillingCycle.daily => price * 30,
+  BillingCycle.monthly => price,
+  BillingCycle.yearly => price / 12,
+};
 
 double _chargedThisMonth(
   Subscription subscription, {

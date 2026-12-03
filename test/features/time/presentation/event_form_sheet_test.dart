@@ -240,6 +240,7 @@ void main() {
     testWidgets('เลือกออนไซต์แล้วช่องลิงก์ประชุมหายไป', (tester) async {
       await pump(tester);
 
+      await tester.ensureVisible(find.text('ออนไซต์'));
       await tester.tap(find.text('ออนไซต์'));
       await tester.pump();
 
@@ -295,14 +296,244 @@ void main() {
       expect(saved.single.projectId, isNull);
     });
 
-    testWidgets('มีปุ่มลบตอนแก้ไข', (tester) async {
+    testWidgets('ลบต้องยืนยันก่อน กดยกเลิกแล้วนัดยังอยู่', (tester) async {
       var deleted = false;
       await pump(tester, event: _event(), onDelete: () => deleted = true);
 
       await tester.tap(find.bySemanticsLabel('ลบ'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(deleted, isFalse, reason: 'ยังไม่ยืนยัน');
+      expect(find.text('ลบนัดหมายนี้?'), findsOneWidget);
+
+      await tester.tap(find.text('ยกเลิก'));
+      await tester.pumpAndSettle();
+      expect(deleted, isFalse);
+      expect(find.text('แก้ไขนัดหมาย'), findsOneWidget);
+    });
+
+    testWidgets('ยืนยันแล้วจึงลบจริง', (tester) async {
+      var deleted = false;
+      await pump(tester, event: _event(), onDelete: () => deleted = true);
+
+      await tester.tap(find.bySemanticsLabel('ลบ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ลบนัดหมาย'));
+      await tester.pumpAndSettle();
 
       expect(deleted, isTrue);
+    });
+  });
+
+  group('ช่องชื่อ', () {
+    testWidgets('ชื่อไทยนับตามที่ฐานข้อมูลนับ เกินแล้วบอกและบันทึกไม่ได้', (
+      tester,
+    ) async {
+      // "ที่" เห็นตัวเดียวแต่นับ 3 หน่วย ถ้าใช้ maxLength จะผ่านช่องกรอกไปได้
+      // แล้วโดนปฏิเสธตอน insert นัดหายเงียบ ๆ
+      await pump(tester);
+
+      await tester.enterText(find.byType(TextField).first, 'ที่' * 67);
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(find.text('ชื่อนัดหมายยาวเกิน 200 ตัวอักษร'), findsOneWidget);
+      expect(find.text('201/200'), findsOneWidget);
+      expect(saved, isEmpty);
+    });
+
+    testWidgets('แตะบันทึกตอนชื่อว่าง บอกว่าขาดอะไร ฟอร์มใหม่ยังไม่แดง', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.text('ใส่ชื่อนัดหมายก่อนบันทึก'), findsNothing);
+
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(find.text('ใส่ชื่อนัดหมายก่อนบันทึก'), findsOneWidget);
+    });
+
+    testWidgets('ปุ่มล้างชื่อล้างข้อความและเตือนว่าต้องกรอก', (tester) async {
+      await pump(tester, event: _event());
+
+      await tester.tap(find.bySemanticsLabel('ล้างชื่อนัดหมาย'));
+      await tester.pump();
+
+      expect(find.text('สแตนด์อัพทีม'), findsNothing);
+      expect(find.text('ใส่ชื่อนัดหมายก่อนบันทึก'), findsOneWidget);
+    });
+
+    testWidgets('ปุ่มยกเลิกเรียก onCancel และไม่บันทึก', (tester) async {
+      var cancelled = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          home: Scaffold(
+            body: EventFormSheet(
+              projects: const [],
+              defaultDate: _defaultDate,
+              findConflict: (_) => Future<Event?>.value(),
+              onSave: saved.add,
+              onCancel: () => cancelled++,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('ยกเลิก'));
+      await tester.pump();
+
+      expect(cancelled, 1);
+      expect(saved, isEmpty);
+    });
+  });
+
+  group('เวลาและระยะเวลา', () {
+    Future<void> typeTimeHour(WidgetTester tester, String hour) async {
+      await tester.tap(find.byIcon(Icons.keyboard_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(TimePickerDialog),
+              matching: find.byType(TextField),
+            )
+            .first,
+        hour,
+      );
+      await tester.tap(find.text('ตกลง'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('เลื่อนเวลาเริ่มแล้วคงระยะเวลาเดิม ไม่ต้องตามแก้เวลาจบ', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      await tester.tap(find.bySemanticsLabel('เลือกเวลา ปัจจุบันคือ 09:00'));
+      await tester.pumpAndSettle();
+      await typeTimeHour(tester, '11');
+
+      expect(find.text('11:00'), findsOneWidget);
+      expect(find.text('12:00'), findsOneWidget);
+      expect(find.text('เวลาจบต้องไม่มาก่อนเวลาเริ่ม'), findsNothing);
+    });
+
+    testWidgets('เลื่อนเวลาเริ่มจนชนสิ้นวัน เวลาจบหยุดที่ 23:59', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      await tester.tap(find.bySemanticsLabel('เลือกเวลา ปัจจุบันคือ 09:00'));
+      await tester.pumpAndSettle();
+      await typeTimeHour(tester, '23');
+      await tester.tap(find.bySemanticsLabel('ระยะเวลา 2 ชม.'));
+      await tester.pump();
+
+      expect(find.text('23:00'), findsOneWidget);
+      expect(find.text('23:59'), findsOneWidget);
+    });
+
+    testWidgets('ปุ่มระยะเวลาตั้งเวลาจบให้ และบอกระยะที่ตั้งอยู่', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsLabel('ระยะเวลา 2 ชม.'));
+      await tester.pump();
+
+      expect(find.text('11:00'), findsOneWidget);
+      // ป้ายมุมขวาของหัวข้อ + ตัวปุ่มที่ถูกเลือก
+      expect(find.text('2 ชม.'), findsNWidgets(2));
+
+      await tester.tap(find.text('บันทึก'));
+      expect(saved.single.end, const Duration(hours: 11));
+    });
+
+    testWidgets('นาฬิกาแสดงแบบ 24 ชั่วโมงเหมือนทุกจอในแอป', (tester) async {
+      await pump(tester);
+
+      await tester.tap(find.bySemanticsLabel('เลือกเวลา ปัจจุบันคือ 09:00'));
+      await tester.pumpAndSettle();
+
+      // ภาษาไทยของ Material ตั้งต้นเป็น 12 ชั่วโมง และใช้ป้าย AM/PM
+      expect(find.text('AM'), findsNothing);
+      expect(find.text('PM'), findsNothing);
+    });
+  });
+
+  group('ลิงก์ประชุม', () {
+    testWidgets('ลิงก์เปิดไม่ได้ เตือนแต่ยังบันทึกได้', (tester) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.enterText(find.byType(TextField).last, 'ห้องประชุมชั้น 3');
+      await tester.pump();
+
+      expect(
+        find.text('ลิงก์นี้เปิดไม่ได้ จะไม่มีปุ่มเข้าประชุม'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('บันทึก'));
+      expect(saved.single.meetingLink, 'ห้องประชุมชั้น 3');
+    });
+
+    testWidgets('ลิงก์ใช้ได้ไม่มีคำเตือน และล้างด้วยปุ่มได้', (tester) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).last, 'meet.google.com/a');
+      await tester.pump();
+
+      expect(find.textContaining('เปิดไม่ได้'), findsNothing);
+
+      final clear = find.bySemanticsLabel('ล้างลิงก์ประชุม');
+      await tester.ensureVisible(clear);
+      await tester.tap(clear);
+      await tester.pump();
+
+      expect(find.text('meet.google.com/a'), findsNothing);
+    });
+  });
+
+  group('จอแคบ', () {
+    testWidgets('กว้าง 320 ตัวอักษร 1.3 เท่า ไม่ล้นทั้งออนไลน์และออนไซต์', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildLightTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: EventFormSheet(
+              projects: [_project(name: 'ชื่อโปรเจกต์ยาวมาก' * 6)],
+              defaultDate: _defaultDate,
+              event: _event(),
+              findConflict: (_) => Future<Event?>.value(),
+              onSave: saved.add,
+              onCancel: () {},
+              onDelete: () {},
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: 'ออนไลน์');
+
+      await tester.ensureVisible(find.text('ออนไซต์'));
+      await tester.tap(find.text('ออนไซต์'));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'ออนไซต์');
     });
   });
 
@@ -314,6 +545,7 @@ void main() {
 
       expect(find.text('ล็อกเวลาเดินทาง'), findsNothing);
 
+      await tester.ensureVisible(find.text('ออนไซต์'));
       await tester.tap(find.text('ออนไซต์'));
       await tester.pump();
 
@@ -328,6 +560,7 @@ void main() {
       await pump(tester);
       await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
       await tester.pump();
+      await tester.ensureVisible(find.text('ออนไซต์'));
       await tester.tap(find.text('ออนไซต์'));
       await tester.pump();
 
@@ -346,6 +579,7 @@ void main() {
       await pump(tester);
       await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
       await tester.pump();
+      await tester.ensureVisible(find.text('ออนไซต์'));
       await tester.tap(find.text('ออนไซต์'));
       await tester.pump();
 
@@ -365,6 +599,7 @@ void main() {
       await pump(tester);
       await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
       await tester.pump();
+      await tester.ensureVisible(find.text('ออนไซต์'));
       await tester.tap(find.text('ออนไซต์'));
       await tester.pump();
 
@@ -384,6 +619,37 @@ void main() {
       );
 
       expect(find.text('60'), findsOneWidget);
+    });
+
+    testWidgets('ปุ่มเวลาเดินทางเติมช่อง และบอกเวลาที่ต้องออกเดินทาง', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.ensureVisible(find.text('ออนไซต์'));
+      await tester.tap(find.text('ออนไซต์'));
+      await tester.pump();
+      expect(find.text('ต้องออกเดินทาง 08:30'), findsOneWidget);
+
+      final preset = find.bySemanticsLabel('เวลาเดินทาง 45 นาที');
+      await tester.ensureVisible(preset);
+      await tester.tap(preset);
+      await tester.pump();
+
+      expect(find.text('45'), findsOneWidget);
+      expect(find.text('ต้องออกเดินทาง 08:15'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('ไม่เผื่อเวลาเดินทาง').first);
+      await tester.pump();
+
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('ไม่เผื่อเวลาเดินทาง'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('บันทึก'));
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+      expect(saved.single.travelMinutes, 0);
     });
   });
 
@@ -478,6 +744,7 @@ void main() {
       await pump(tester);
       await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
       await tester.pump();
+      await tester.ensureVisible(find.text('ออนไซต์'));
       await tester.tap(find.text('ออนไซต์'));
       await tester.pump();
       await tester.enterText(find.byType(TextField).last, '45');
@@ -501,9 +768,9 @@ void main() {
       await tester.pump();
       expect(find.text('เวลาจบต้องไม่มาก่อนเวลาเริ่ม'), findsNothing);
 
-      // เลื่อนเวลาเริ่มไปหลังเวลาจบผ่าน picker ของ Material — เข้าโหมดพิมพ์
+      // เลื่อนเวลาจบไปก่อนเวลาเริ่มผ่าน picker ของ Material — เข้าโหมดพิมพ์
       // ก่อน เพราะการลากหน้าปัดนาฬิกาในเทสต์ให้ค่าที่เดาไม่ได้
-      await tester.tap(find.bySemanticsLabel('เลือกเวลา ปัจจุบันคือ 09:00'));
+      await tester.tap(find.bySemanticsLabel('เลือกเวลา ปัจจุบันคือ 10:00'));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.keyboard_outlined));
       await tester.pumpAndSettle();
@@ -516,7 +783,7 @@ void main() {
               matching: find.byType(TextField),
             )
             .first,
-        '11',
+        '8',
       );
       await tester.tap(find.text('ตกลง'));
       await tester.pumpAndSettle();
@@ -530,6 +797,27 @@ void main() {
       await tester.pump();
 
       expect(saved, isEmpty);
+    });
+  });
+
+  group('กล่องยืนยันนัดชนไม่ข้ามกติกาของฟอร์ม', () {
+    testWidgets('ลบชื่อระหว่างกล่องยืนยันเปิดอยู่ ต้องบันทึกซ้อนไม่ได้', (
+      tester,
+    ) async {
+      await pump(tester, conflict: _event(title: 'ประชุมทีม'));
+      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, '   ');
+      await tester.pump();
+      await tester.tap(find.text('บันทึกซ้อน'));
+      await tester.pump();
+
+      expect(saved, isEmpty);
+      expect(find.text('ใส่ชื่อนัดหมายก่อนบันทึก'), findsOneWidget);
+      expect(find.text('บันทึกซ้อน'), findsNothing);
     });
   });
 }

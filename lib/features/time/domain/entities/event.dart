@@ -54,27 +54,29 @@ abstract class Event with _$Event {
 
 extension EventX on Event {
   /// ลิงก์ที่กดเข้าประชุมได้จริง คืน `null` ถ้าใช้ไม่ได้
-  ///
-  /// ผู้ใช้พิมพ์ช่องนี้เอง จะได้ทั้งค่าว่างและข้อความที่ไม่ใช่ลิงก์ — กรอง
-  /// ที่นี่ที่เดียว ปุ่ม "เข้าประชุม" จึงไม่โผล่มาให้กดแล้วเงียบ
-  ///
-  /// เกณฑ์คือ "มีชื่อโฮสต์" ไม่ใช่ "เป็น http(s)" เพราะลิงก์เข้าประชุมของจริง
-  /// จำนวนมากเป็น deep link ของแอป (`zoommtg://`, `msteams://`) ซึ่งเป็นวิธี
-  /// เปิดแอปประชุมโดยตรง ส่วน `javascript:` `file:` `data:` ตกไปเองเพราะ
-  /// ไม่มีโฮสต์ ไม่ต้องมีบัญชีดำให้ตามอัปเดต
-  Uri? get meetingUri {
-    if (kind != EventKind.online) return null;
+  Uri? get meetingUri =>
+      kind == EventKind.online ? parseMeetingLink(meetingLink) : null;
+}
 
-    final text = meetingLink.trim();
-    if (text.isEmpty) return null;
+/// แปลงข้อความเป็นลิงก์ที่เปิดได้ คืน `null` ถ้าใช้ไม่ได้
+///
+/// ผู้ใช้พิมพ์ช่องนี้เอง จะได้ทั้งค่าว่างและข้อความที่ไม่ใช่ลิงก์ — กรอง
+/// ที่นี่ที่เดียว ปุ่ม "เข้าประชุม" จึงไม่โผล่มาให้กดแล้วเงียบ
+///
+/// เกณฑ์คือ "มีชื่อโฮสต์" ไม่ใช่ "เป็น http(s)" เพราะลิงก์เข้าประชุมของจริง
+/// จำนวนมากเป็น deep link ของแอป (`zoommtg://`, `msteams://`) ซึ่งเป็นวิธี
+/// เปิดแอปประชุมโดยตรง ส่วน `javascript:` `file:` `data:` ตกไปเองเพราะ
+/// ไม่มีโฮสต์ ไม่ต้องมีบัญชีดำให้ตามอัปเดต
+Uri? parseMeetingLink(String raw) {
+  final text = raw.trim();
+  if (text.isEmpty) return null;
 
-    // คนวางลิงก์มาแบบไม่มี scheme บ่อยมาก (`meet.google.com/abc-def`)
-    // เติม https ให้แทนที่จะเงียบ ๆ ไม่ขึ้นปุ่มให้
-    final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
-    if (uri == null) return null;
+  // คนวางลิงก์มาแบบไม่มี scheme บ่อยมาก (`meet.google.com/abc-def`)
+  // เติม https ให้แทนที่จะเงียบ ๆ ไม่ขึ้นปุ่มให้
+  final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+  if (uri == null) return null;
 
-    // ต้องมีจุดคั่นโดเมนจริง ๆ — ไม่งั้นข้อความอย่าง "ห้องประชุมชั้น 3" ที่ถูก
-    // เติม https:// เข้าไปจะกลายเป็น "โฮสต์" ที่กดแล้วเปิดอะไรไม่ได้
-    return uri.host.contains('.') ? uri : null;
-  }
+  // ต้องมีจุดคั่นโดเมนจริง ๆ — ไม่งั้นข้อความอย่าง "ห้องประชุมชั้น 3" ที่ถูก
+  // เติม https:// เข้าไปจะกลายเป็น "โฮสต์" ที่กดแล้วเปิดอะไรไม่ได้
+  return uri.host.contains('.') ? uri : null;
 }
