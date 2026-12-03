@@ -7,7 +7,7 @@
 ## สถานะ
 
 - Automated verification: ผ่านแล้ว (ดูหัวข้อ 9)
-- Manual Android smoke: **รันแล้ว 2026-12-03 ถึง 04 ทุกข้อที่รันผ่าน** เหลือ SQL ตรวจแถวบน cloud (Scenario 4) และ Scenario 6 กับ TalkBack ที่ยังไม่ได้รัน
+- Manual Android smoke: **PASS — 2026-12-04** ทุกข้อที่รันผ่าน รวม SQL ตรวจแถวบน cloud ส่วน Scenario 6 และ TalkBack ยังไม่ได้รัน
 
 ## สรุปผลรอบ 2026-12-03
 
@@ -29,7 +29,7 @@
 | Scenario 2 | PASS |
 | Scenario 3 | PASS (แบบ ก) |
 | Scenario 4 บนเครื่อง | PASS |
-| Scenario 4 บน cloud | ยังไม่ได้ตรวจด้วย SQL มีหลักฐานทางอ้อมจาก Scenario 5 |
+| Scenario 4 บน cloud | PASS (SQL 2026-12-04) |
 | Scenario 5 | PASS |
 | Scenario 6 | NOT RUN |
 | Scenario 7 | ตัวอักษรใหญ่ PASS, TalkBack NOT RUN |
@@ -168,11 +168,19 @@ union all select 'subscriptions', count(*) from public.subscriptions where user_
 
 ### Expected บน Supabase
 
-- [ ] `auth.users` ไม่มี id เดิมของ A แล้ว — ยังไม่ได้ดูใน dashboard แต่ Scenario 5 ได้ id ใหม่ ซึ่งเกิดได้เมื่อ auth user เดิมหายไปแล้วเท่านั้น
-- [ ] SQL หัวข้อ 1.1 ด้วย id เดิมของ A ได้ 0 ทุกตาราง
-- [ ] SQL ด้วย id ของ B ได้จำนวนเท่าเดิม
+- [x] `auth.users` ไม่มี id เดิมของ A แล้ว
+- [x] SQL หัวข้อ 1.1 ด้วย id เดิมของ A ได้ 0 ทุกตาราง
+- [x] SQL ด้วย id ของ B ได้จำนวนเท่าเดิม (`projects` = 1 คือ `T9 USER B`)
 
-**ผล Scenario 4:** บนเครื่อง [x] PASS · บน cloud รอ SQL
+**ผล Scenario 4:** [x] PASS / [ ] FAIL
+
+SQL ที่รันใน Supabase SQL Editor 2026-12-04 (อ่านอย่างเดียว):
+
+| label | auth_users | projects | tasks | events | subscriptions |
+| --- | --- | --- | --- | --- | --- |
+| A เดิม `d39d36f2-…` (ถูกลบ) | 0 | 0 | 0 | 0 | 0 |
+| A ใหม่ `be599a3a-…` | 1 | 0 | 0 | 0 | 0 |
+| B `b16959e4-…` | 1 | 1 | 0 | 0 | 0 |
 
 ---
 
@@ -186,7 +194,7 @@ union all select 'subscriptions', count(*) from public.subscriptions where user_
 - [x] หน้าเลือกบัญชี Google เปิดให้เลือก ไม่ข้ามไปใช้บัญชีเดิมเอง
 - [x] เข้าสู่ระบบสำเร็จ Space ว่าง ไม่มี `T9 USER A` กลับมา
 - [x] `auth.users` มีแถวของอีเมล A ที่ id ใหม่ ไม่ตรงกับ id เดิม — identity cache ได้ `be599a3a-f701-4b35-897c-d0e434d4859f`
-- [x] กด **ซิงก์ตอนนี้** สำเร็จ และ SQL ด้วย id ใหม่ได้ 0 ทุกตาราง — auto-sync สำเร็จและไม่มีแถวถูกดึงลงมา ยังไม่ได้รัน SQL
+- [x] กด **ซิงก์ตอนนี้** สำเร็จ และ SQL ด้วย id ใหม่ได้ 0 ทุกตาราง (ตาราง SQL ใน Scenario 4)
 
 **ผล Scenario 5:** [x] PASS / [ ] FAIL
 
