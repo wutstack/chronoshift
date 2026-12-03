@@ -469,6 +469,27 @@ void main() {
     }
   });
 
+  testWidgets('หัวข้อทุกขั้นเป็น heading ที่ TalkBack ประกาศได้', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    signIn(const AppAuthSession.authenticated(_user));
+    await tester.pumpWidget(_host(cubit));
+
+    // Android ตั้ง isHeading จาก headingLevel เท่านั้น ไม่ดู flag header
+    int headingLevelOf(String text) =>
+        tester.getSemantics(_inSheet(text)).getSemanticsData().headingLevel;
+
+    await openFlow(tester);
+    expect(headingLevelOf('สิ่งที่จะถูกลบถาวร'), greaterThan(0));
+    expect(headingLevelOf('สิ่งที่ไม่ถูกลบ'), greaterThan(0));
+
+    await tester.tap(find.text('ต่อไป'));
+    await tester.pumpAndSettle();
+    expect(headingLevelOf('ยืนยันการลบบัญชี'), greaterThan(0));
+    semantics.dispose();
+  });
+
   testWidgets('screen reader อ่านหัวข้อ ช่องยืนยัน และสถานะปุ่มได้', (
     tester,
   ) async {

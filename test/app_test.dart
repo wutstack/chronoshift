@@ -262,6 +262,23 @@ void main() {
     );
 
     appTestWidgets(
+      'หัวหมวดในแผงตั้งค่าเป็น heading ที่ TalkBack ประกาศได้',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpToSpace(tester);
+        await tester.tap(find.byIcon(Icons.person_outline_rounded));
+        await tester.pumpAndSettle();
+
+        // Android ตั้ง isHeading จาก headingLevel เท่านั้น ไม่ดู flag header
+        for (final label in ['ข้อมูล', 'การแสดงผล', 'เกี่ยวกับแอป']) {
+          final data = tester.getSemantics(find.text(label)).getSemanticsData();
+          expect(data.headingLevel, greaterThan(0), reason: label);
+        }
+        semantics.dispose();
+      },
+    );
+
+    appTestWidgets(
       'อยู่ที่ Sub แล้วซ่อนแท็บ ต้องกลับ Space และแถบล่างเหลือสอง Lens',
       (
         tester,
