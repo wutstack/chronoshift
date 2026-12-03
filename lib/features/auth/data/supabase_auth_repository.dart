@@ -63,7 +63,17 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Stream<AppAuthSession> watchSession() async* {
-    await for (final state in _client.auth.onAuthStateChange) {
+    // A failed background refresh while offline arrives as an error event.
+    // Unhandled, it would end this await-for and the app would stop hearing
+    // auth changes until restart. Network errors never change identity.
+    final events = _client.auth.onAuthStateChange.handleError(
+      (Object error) => logAuthFailure('sessionStream', error),
+    );
+    await for (final state in events) {
+      // onAuthStateChange replays initialSession to late subscribers. It
+      // repeats what restoreSession() already returned and is not verified,
+      // so reporting it would start sync before refreshSession() runs.
+      if (state.event == AuthChangeEvent.initialSession) continue;
       if (state.event == AuthChangeEvent.signedOut) {
         await _forgetUser();
         yield const AppAuthSession.revoked();

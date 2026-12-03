@@ -27,6 +27,7 @@
 | widget test จอไม่เปลี่ยนหลัง emit session, `cubit.state` เปลี่ยนแล้วแต่หน้ายังเป็น Guest, `initialize()` ใน `setUp`, `emitSession` หลัง `pumpWidget` | [เปลี่ยน session หลัง pumpWidget แล้วจอไม่เปลี่ยน](widget-test-state-after-pump-not-shown.md) | วิธีเลี่ยงยืนยันแล้ว กลไกยังสันนิษฐาน 2026-12-03 |
 | ลดการเคลื่อนไหวแล้วเนื้อหาเดิมค้าง, สองขั้นซ้อนกัน, `AnimatedSwitcher`, `Duration.zero`, `disableAnimations` | [AnimatedSwitcher ค้างเนื้อหาเดิมหนึ่งเฟรม](animated-switcher-zero-duration-overlap.md) | แก้ในขั้นตอนลบบัญชี + automated regression 2026-12-03 |
 | `dart format` แก้ไฟล์ที่ไม่ได้แตะ, diff บวม, trailing comma หาย, tall style | [dart format แก้โค้ดเดิมทั้งไฟล์](dart-format-reformats-untouched-code.md) | ยืนยันอาการ + วิธีเลี่ยง 2026-12-03 |
+| เปิดแอปออฟไลน์แล้วขึ้น "ซิงก์ไม่สำเร็จ", `initialSession`, `ReplaySubject`, `AuthRetryableFetchException` unhandled, ไม่ได้รับ `tokenRefreshed` หลังเน็ตกลับ, auto-sync เริ่มก่อน refresh | [เปิดแอปออฟไลน์แล้วซิงก์ล้มและหยุดฟัง auth](offline-startup-sync-failure.md) | แก้ + automated regression + ตรวจบน Pixel AVD 2026-12-04 |
 
 ## วิธีใช้และบันทึกเคสใหม่
 

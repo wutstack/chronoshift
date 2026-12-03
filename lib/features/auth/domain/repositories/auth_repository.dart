@@ -7,6 +7,8 @@ abstract interface class AuthRepository {
 
   Future<AppAuthSession> restoreSession();
 
+  /// Session changes after [restoreSession], never the restored session
+  /// itself, and never an error: a network failure is not an identity change.
   Stream<AppAuthSession> watchSession();
 
   Future<AppAuthSession> refreshSession();
