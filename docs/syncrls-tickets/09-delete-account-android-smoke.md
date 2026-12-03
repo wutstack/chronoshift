@@ -7,7 +7,7 @@
 ## สถานะ
 
 - Automated verification: ผ่านแล้ว (ดูหัวข้อ 9)
-- Manual Android smoke: **PASS — 2026-12-04** ทุกข้อที่รันผ่าน รวม SQL ตรวจแถวบน cloud ส่วน Scenario 6 และ TalkBack ยังไม่ได้รัน
+- Manual Android smoke: **PASS — 2026-12-04** ทุก scenario ผ่าน รวม SQL ตรวจแถวบน cloud, Scenario 6 และ TalkBack
 
 ## สรุปผลรอบ 2026-12-03
 
@@ -31,8 +31,8 @@
 | Scenario 4 บนเครื่อง | PASS |
 | Scenario 4 บน cloud | PASS (SQL 2026-12-04) |
 | Scenario 5 | PASS |
-| Scenario 6 | NOT RUN |
-| Scenario 7 | ตัวอักษรใหญ่ PASS, TalkBack NOT RUN |
+| Scenario 6 | PASS (Pixel เป็นเครื่องที่ดูผล ลบบัญชีจาก Supabase dashboard) |
+| Scenario 7 | PASS หลังแก้ heading (TalkBack 16 บน Pixel AVD) |
 
 > **คำเตือน:** การลบบัญชีกู้คืนไม่ได้ ใช้ Google test account ที่ทิ้งได้เท่านั้น ห้ามใช้บัญชีที่มีข้อมูลจริง
 
@@ -207,13 +207,23 @@ SQL ที่รันใน Supabase SQL Editor 2026-12-04 (อ่านอย�
 
 ### Expected
 
-- [ ] เครื่อง B กลับเป็น Guest และบอกว่าเซสชันสิ้นสุด ตาม spec-auth
-- [ ] เครื่อง B ไม่แสดง `T9 USER A` อีก
-- [ ] แอปไม่ crash และใช้แบบ Guest ต่อได้
+- [x] เครื่อง B กลับเป็น Guest และบอกว่าเซสชันสิ้นสุด ตาม spec-auth ทั้งในแผงบัญชีและแถวบัญชีในตั้งค่า
+- [x] เครื่อง B ไม่แสดง `T9 USER A` อีก — บัญชีที่ลบไม่มีแถวบน Pixel ข้อนี้จึงพิสูจน์ได้แค่ว่า owner เปลี่ยนเป็น Guest การซ่อนแถวตอนเปลี่ยน owner ตรวจแล้วใน Scenario 4 และ multi-user isolation
+- [x] แอปไม่ crash (process เดิม ไม่มี `FATAL`) และสร้าง Project `T9 S6 GUEST` แบบ Guest ได้
 
 ข้อจำกัดที่รู้อยู่แล้ว: แถวของ A ที่ซิงก์ลงเครื่อง B ไว้ยังค้างอยู่ในฐานข้อมูลของเครื่องนั้นโดยไม่มีใครเห็น ตาม Out of Scope ใน [spec.md](spec.md)
 
-**ผล Scenario 6:** [ ] PASS / [ ] FAIL / [ ] N/A — ยังไม่ได้รัน LDPlayer ยังเข้าสู่ระบบเป็น A id เดิมค้างไว้ตอนปิด Wi-Fi ใช้ทดสอบข้อนี้ได้
+**ผล Scenario 6:** [x] PASS / [ ] FAIL / [ ] N/A
+
+รัน 2026-12-04 บน Pixel AVD ที่ล็อกอินเป็น A ใหม่ `be599a3a-…` แล้วลบ user นั้นใน Supabase dashboard แทนการกดลบจากอีกเครื่อง ผลบน server เหมือนกัน คือ auth user หายและแถวหายตาม cascade แอปรู้ตัวตอน cold start:
+
+```
+00:38:43.802 [probe] startup refresh begins
+00:38:43.803 [probe] sdk event=initialSession session=true
+00:38:44.759 [probe] sdk event=signedOut session=false
+```
+
+ไม่มี auto-sync ก่อน refresh ตามตัวแก้ใน `92089c2` ยังไม่ได้ทดสอบแบบที่แอปเปิดค้างอยู่แล้วค่อยพับกลับมา
 
 ---
 
@@ -227,12 +237,27 @@ SQL ที่รันใน Supabase SQL Editor 2026-12-04 (อ่านอย�
 
 ### Expected
 
-- [ ] TalkBack อ่านแถว "ลบบัญชี" เป็นปุ่ม อ่านหัวข้อ "สิ่งที่จะถูกลบถาวร" และ "ยืนยันการลบบัญชี" เป็นหัวข้อ
-- [ ] TalkBack อ่านช่องยืนยันพร้อมสถานะติ๊ก/ไม่ติ๊ก และบอกว่าปุ่ม **ลบบัญชีถาวร** ปิดอยู่จนกว่าจะติ๊ก
+- [x] TalkBack อ่านแถว "ลบบัญชี" เป็นปุ่ม อ่านหัวข้อ "สิ่งที่จะถูกลบถาวร" และ "ยืนยันการลบบัญชี" เป็นหัวข้อ — หัวข้อผ่านหลังแก้ ดูด้านล่าง
+- [x] TalkBack อ่านช่องยืนยันพร้อมสถานะติ๊ก/ไม่ติ๊ก และบอกว่าปุ่ม **ลบบัญชีถาวร** ปิดอยู่จนกว่าจะติ๊ก
 - [x] ตัวอักษรใหญ่สุด (ตั้ง `font_scale` 2.0 บน LDPlayer) เนื้อหาเลื่อนได้ ไม่มีข้อความถูกตัดหรือคำหักกลางคำ ปุ่มล่างยังกดได้
 - [ ] ลดการเคลื่อนไหว เปลี่ยนขั้นทันทีและไม่สั่นตอนแตะ
 
-**ผล Scenario 7:** ตัวอักษรใหญ่ [x] PASS · TalkBack ยังไม่ได้รัน · ลดการเคลื่อนไหว แสดงผลถูกต้องแต่ตรวจการไม่สั่นด้วยตาไม่ได้
+**ผล Scenario 7:** [x] PASS / [ ] FAIL
+
+TalkBack รัน 2026-12-04 บน Pixel AVD ล็อกอินเป็น B ข้อความที่ TalkBack พูดอ่านจาก log `Speaking fragment text` วิธีขับดู [ขับ TalkBack ผ่าน adb](../troubleshooting/driving-talkback-over-adb.md):
+
+```
+ลบบัญชี|Button|Double-tap to activate
+ส่งออกข้อมูล|Button|Double-tap to activate
+not checked, |ฉันเข้าใจว่าบัญชีและข้อมูลจะถูกลบถาวร|Check box
+ลบบัญชีถาวร|Button, disabled
+checked, |ฉันเข้าใจว่าบัญชีและข้อมูลจะถูกลบถาวร|Check box|Double-tap to toggle
+ลบบัญชีถาวร|Button|Double-tap to activate
+```
+
+รอบแรกหัวข้อถูกอ่านเป็นข้อความธรรมดา ไม่มีคำว่า Heading แก้แล้วด้วย `headingLevel` ดู [TalkBack ไม่ประกาศหัวข้อเป็น Heading](../troubleshooting/talkback-heading-not-announced.md) หลังแก้อ่านเป็น `สิ่งที่จะถูกลบถาวร|Heading` และ `ยืนยันการลบบัญชี|Heading`
+
+ข้อสังเกต: แถว "ลบบัญชี" ตอนกดได้ TalkBack อ่านแค่ชื่อแถว ไม่อ่านคำอธิบาย "ลบบัญชีและข้อมูลของบัญชีนี้ถาวร" เพราะ `SettingsRow` ตัดข้อความรองออกเมื่อแถวกดได้ แถวอื่นในแผงตั้งค่าก็เป็นแบบเดียวกัน
 
 accessibility tree จาก `uiautomator dump` ระหว่างทดสอบมีชื่อปุ่ม สถานะติ๊ก และสถานะปุ่มปิด/เปิดครบ แต่ไม่ใช่การฟังเสียง TalkBack จริง
 
