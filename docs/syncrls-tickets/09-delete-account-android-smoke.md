@@ -111,7 +111,7 @@ union all select 'subscriptions', count(*) from public.subscriptions where user_
 
 **ผล Scenario 1:** [x] PASS / [ ] FAIL
 
-ข้อสังเกตนอกขอบเขต ticket นี้: cold start ตอนออฟไลน์ แผงบัญชีขึ้น "ซิงก์ไม่สำเร็จ · ลองอีกครั้ง" ทันที logcat มี `[sync] stage=syncNow type=_ClientSocketException` ก่อน refresh session ล้มประมาณ 5 วินาที ขัดกับ Ticket 05 Scenario 6 ทำซ้ำบน build ของ `main` commit `0bad987` ได้ผลเหมือนกัน จึงมีมาก่อน ticket นี้
+ข้อสังเกตนอกขอบเขต ticket นี้: cold start ตอนออฟไลน์ แผงบัญชีขึ้น "ซิงก์ไม่สำเร็จ · ลองอีกครั้ง" ทันที logcat มี `[sync] stage=syncNow type=_ClientSocketException` ก่อน refresh session ล้มประมาณ 5 วินาที ขัดกับ Ticket 05 Scenario 6 ทำซ้ำบน build ของ `main` commit `0bad987` ได้ผลเหมือนกัน จึงมีมาก่อน ticket นี้ แก้แล้วใน `92089c2` ดู [เปิดแอปออฟไลน์แล้วซิงก์ล้มและหยุดฟัง auth](../troubleshooting/offline-startup-sync-failure.md)
 
 ---
 

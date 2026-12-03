@@ -245,6 +245,8 @@ A/B sign in User A, online และ baseline sync สำเร็จ ใช้�
 
 - [x] Scenario 6 PASS
 
+**2026-12-04:** Scenario 6 กลับมาล้มบน Pixel AVD กับ Supabase จริง เพราะ `initialSession` ที่ Supabase ส่งซ้ำทำให้ auto-sync เริ่มก่อน refresh แก้แล้วใน `92089c2` และตรวจซ้ำผ่านบนอุปกรณ์เดิม ดู [เปิดแอปออฟไลน์แล้วซิงก์ล้มและหยุดฟัง auth](../troubleshooting/offline-startup-sync-failure.md) automated regression ที่ระบุด้านล่างจับไม่ได้ เพราะ fake repository ไม่ส่ง event ที่ replay ตัวที่จับได้คือเทสต์ของ `SupabaseAuthRepository.watchSession()`
+
 ## 9. Scenario 7 — Guest ต้องไม่มี automatic sync
 
 ### เตรียม
