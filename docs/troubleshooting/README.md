@@ -24,6 +24,9 @@
 | อีเมลหักกลางคำ, `SelectableText` ลากไม่เลื่อน, `SelectionArea` | [อีเมลในแผงบัญชี](account-email-breaks-mid-word.md) | แก้ + automated regression 2026-11-07 |
 | คำไทยหักกลางคำ, `โปร/เจกต์`, `ราย/เดือน`, `100/%`, ตัวอักษรใหญ่จอแคบ, `singleLineWidth`, ปุ่ม toolbar เป็นกล่องสี่เหลี่ยมในภาพเทสต์ | [คำไทยหักกลางคำในช่องแคบ](thai-text-squeezed-beside-controls.md) | แก้ + automated regression 2026-11-07 |
 | exit code 0 ทั้งที่เทสต์ล้ม, `$LASTEXITCODE`, `fvm.bat`, สคริปต์รายงานว่าเทสต์ผ่าน | [`fvm flutter test` กลืน exit code](fvm-exit-code-hides-test-failure.md) | ยืนยันอาการ + วิธีเลี่ยง 2026-11-06 |
+| widget test จอไม่เปลี่ยนหลัง emit session, `cubit.state` เปลี่ยนแล้วแต่หน้ายังเป็น Guest, `initialize()` ใน `setUp`, `emitSession` หลัง `pumpWidget` | [เปลี่ยน session หลัง pumpWidget แล้วจอไม่เปลี่ยน](widget-test-state-after-pump-not-shown.md) | วิธีเลี่ยงยืนยันแล้ว กลไกยังสันนิษฐาน 2026-12-03 |
+| ลดการเคลื่อนไหวแล้วเนื้อหาเดิมค้าง, สองขั้นซ้อนกัน, `AnimatedSwitcher`, `Duration.zero`, `disableAnimations` | [AnimatedSwitcher ค้างเนื้อหาเดิมหนึ่งเฟรม](animated-switcher-zero-duration-overlap.md) | แก้ในขั้นตอนลบบัญชี + automated regression 2026-12-03 |
+| `dart format` แก้ไฟล์ที่ไม่ได้แตะ, diff บวม, trailing comma หาย, tall style | [dart format แก้โค้ดเดิมทั้งไฟล์](dart-format-reformats-untouched-code.md) | ยืนยันอาการ + วิธีเลี่ยง 2026-12-03 |
 
 ## วิธีใช้และบันทึกเคสใหม่
 
