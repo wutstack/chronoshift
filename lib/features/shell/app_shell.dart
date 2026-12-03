@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/widgets/settings_sheet.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
@@ -50,7 +51,12 @@ class AppShell extends StatelessWidget {
             Column(
               children: [
                 SafeArea(bottom: false, child: _Header(lens: _current)),
-                Expanded(child: navigationShell),
+                // Navigator ซ้อนของแต่ละสาขามี barrier ที่ซ่อน semantics
+                // ของทุกอย่างที่วาดก่อนหน้าในกล่องเดียวกัน ถ้าไม่กั้นไว้
+                // หัวจอทั้งแถบ รวมปุ่มตั้งค่า จะหายไปจาก screen reader
+                Expanded(
+                  child: Semantics(container: true, child: navigationShell),
+                ),
               ],
             ),
             Positioned(
@@ -61,7 +67,10 @@ class AppShell extends StatelessWidget {
                 lenses: visibleLenses,
                 current: _current,
                 onSelect: (lens) => _select(context, lens),
-                onAdd: () => openAddSheet(context, _current),
+                onAdd: () {
+                  hapticSelect(context);
+                  openAddSheet(context, _current);
+                },
               ),
             ),
           ],
@@ -80,79 +89,109 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final t = context.tokens;
+    // ต้นแบบกว้าง 390 จอแคบกว่านั้นปุ่มโปรเจกต์กับป้าย Lens จะบีบชื่อหน้าจนอ่าน
+    // ไม่ออก ป้ายซ้ำกับแถบล่างอยู่แล้วจึงถอยก่อน
+    final width = MediaQuery.sizeOf(context).width;
+    final scaler = MediaQuery.textScalerOf(context);
+    final roomy = width >= scaler.scale(390);
+    // แคบกว่านี้ชื่อหน้าถูกตัดแม้ป้ายจะถอยแล้ว ต้องลดปุ่มโปรเจกต์เหลือไอคอนด้วย
+    final compact = width < scaler.scale(320);
+    // Time มีสามมุมมองย่อย คำบรรยายจึงเปลี่ยนตามที่เปิดอยู่
+    // ไม่ใช่ค่าคงที่ของ Lens เหมือนอีกสองตัว
+    final subtitle = lens == Lens.time
+        ? context.watch<TimeViewCubit>().state.subtitle
+        : lens.subtitle;
+    final subtitleStyle = text.bodySmall!.copyWith(color: t.ink2);
+    final subtitleText = Text(
+      subtitle,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: subtitleStyle,
+    );
+    // ที่ว่างข้างหัวข้อ เมื่อหักระยะขอบ ปุ่มตั้งค่า และปุ่มโปรเจกต์แบบไอคอน
+    final besideTitle = width - 102 - (lens == Lens.space ? 48 : 0);
+    // บีบไว้ข้างหัวข้อ คำไทยจะหักกลางคำ จอแคบจึงให้ลงมาเต็มความกว้างแทน
+    final subtitleBelow =
+        compact &&
+        singleLineWidth(context, subtitle, subtitleStyle) > besideTitle;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Row(
-        children: [
-          Semantics(
-            button: true,
-            label: 'ตั้งค่า',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                hapticSelect(context);
-                unawaited(openSettingsSheet(context));
-              },
-              child: MinTapTarget(
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: t.surfaceOf(spaceAccent),
-                    border: Border.all(color: t.line),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.person_outline_rounded,
-                    size: 21,
-                    color: t.inkOf(spaceAccent),
-                  ),
+    final titleRow = Row(
+      children: [
+        Semantics(
+          button: true,
+          label: 'ตั้งค่า',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              hapticSelect(context);
+              unawaited(openSettingsSheet(context));
+            },
+            child: MinTapTarget(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: t.surfaceOf(spaceAccent),
+                  border: Border.all(color: t.line),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  size: 21,
+                  color: t.inkOf(spaceAccent),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 24px ใหญ่อยู่แล้ว ขยายเกินนี้ชื่อหน้าไม่พอวางบนจอแคบ
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: Text(
                   lens.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.titleLarge,
                 ),
+              ),
+              if (!subtitleBelow) ...[
                 const SizedBox(height: 1),
-                Text(
-                  // Time มีสองมุมมองย่อย คำบรรยายจึงเปลี่ยนตามที่เปิดอยู่
-                  // ไม่ใช่ค่าคงที่ของ Lens เหมือนอีกสองตัว
-                  lens == Lens.time
-                      ? context.watch<TimeViewCubit>().state.subtitle
-                      : lens.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall!.copyWith(color: t.ink2),
-                ),
+                subtitleText,
               ],
-            ),
+            ],
           ),
-          const SizedBox(width: 11),
-          if (lens == Lens.space) ...[
-            const _AddProjectChip(),
-            const SizedBox(width: 8),
-          ],
-          _LensBadge(lens: lens),
-        ],
-      ),
+        ),
+        const SizedBox(width: 11),
+        if (lens == Lens.space) _AddProjectChip(iconOnly: compact),
+        if (lens == Lens.space && roomy) const SizedBox(width: 8),
+        if (roomy || (lens != Lens.space && !compact)) _LensBadge(lens: lens),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: subtitleBelow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [titleRow, subtitleText],
+            )
+          : titleRow,
     );
   }
 }
 
 /// ปุ่มสร้างโปรเจกต์ โผล่เฉพาะตอนอยู่ Lens Space ตามดีไซน์
 class _AddProjectChip extends StatelessWidget {
-  const _AddProjectChip();
+  const _AddProjectChip({required this.iconOnly});
+
+  final bool iconOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -160,11 +199,15 @@ class _AddProjectChip extends StatelessWidget {
 
     return Semantics(
       button: true,
+      label: iconOnly ? 'เพิ่มโปรเจกต์' : null,
       child: GestureDetector(
-        onTap: () => openProjectSheet(context),
+        onTap: () {
+          hapticSelect(context);
+          unawaited(openProjectSheet(context));
+        },
         child: MinTapTarget(
           child: Container(
-            padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
+            padding: EdgeInsets.fromLTRB(9, 6, iconOnly ? 9 : 12, 6),
             decoration: BoxDecoration(
               color: t.surfaceOf(spaceAccent),
               borderRadius: BorderRadius.circular(radiusChip),
@@ -177,13 +220,15 @@ class _AddProjectChip extends StatelessWidget {
                   size: 14,
                   color: t.inkOf(spaceAccent),
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  'โปรเจกต์',
-                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                    color: t.inkOf(spaceAccent),
+                if (!iconOnly) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    'โปรเจกต์',
+                    style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                      color: t.inkOf(spaceAccent),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

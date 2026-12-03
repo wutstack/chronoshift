@@ -2,9 +2,11 @@ import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/date_status_chip.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
@@ -14,11 +16,13 @@ import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cu
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/project_picker.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -103,6 +107,26 @@ Future<void> addProject(WidgetTester tester, String name) async {
   await tester.pump();
   await tester.tap(find.text('บันทึก'));
   await tester.pumpAndSettle();
+}
+
+Finder get _titleField => find.byType(TextField).at(0);
+Finder get _detailField => find.byType(TextField).at(1);
+Finder get _noteField => find.byType(TextField).at(2);
+
+EditableText _editable(WidgetTester tester, Finder field) =>
+    tester.widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+
+bool _hasFocus(WidgetTester tester, Finder field) =>
+    _editable(tester, field).focusNode.hasFocus;
+
+/// จอสูงพอที่เห็นทุกช่องโดยไม่ต้องเลื่อน
+Future<void> _pumpTallTaskForm(WidgetTester tester, Widget form) {
+  tester.view.physicalSize = const Size(390, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  return pumpInApp(tester, form);
 }
 
 Future<void> pumpSpacePage(
@@ -281,6 +305,325 @@ void main() {
       await tester.pump();
       expect(saved, 0);
     });
+
+    appTestWidgets(
+      'แตะบันทึกตอนชื่อว่าง บอกเหตุผลและพาไปช่องชื่อ พิมพ์แล้วหาย',
+      (
+        tester,
+      ) async {
+        var saved = 0;
+        await pumpInApp(
+          tester,
+          TaskFormSheet(projects: const [], onSave: (_) => saved++),
+        );
+        await tester.pump();
+        expect(find.text('ใส่ชื่องานก่อนบันทึก'), findsNothing);
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+
+        await tester.tap(find.text('บันทึก'));
+        await tester.pump();
+
+        expect(saved, 0);
+        expect(find.text('ใส่ชื่องานก่อนบันทึก'), findsOneWidget);
+        expect(_hasFocus(tester, _titleField), isTrue);
+
+        await tester.enterText(_titleField, 'จองตั๋ว');
+        await tester.pumpAndSettle();
+        expect(find.text('ใส่ชื่องานก่อนบันทึก'), findsNothing);
+      },
+    );
+
+    appTestWidgets(
+      'ชื่องานไทยนับตามที่ฐานข้อมูลนับ 200 หน่วยผ่าน เกินแล้วเตือน',
+      (
+        tester,
+      ) async {
+        // "ที่" เห็นเป็นตัวเดียวแต่ฐานข้อมูลนับ 3 หน่วย
+        TaskDraft? draft;
+        await pumpInApp(
+          tester,
+          TaskFormSheet(projects: const [], onSave: (value) => draft = value),
+        );
+
+        await tester.enterText(_titleField, '${'ที่' * 66}กกก');
+        await tester.pump();
+        expect(find.text('ชื่องานยาวเกิน 200 ตัวอักษร'), findsOneWidget);
+        await tester.tap(find.text('บันทึก'));
+        await tester.pump();
+        expect(draft, isNull);
+
+        await tester.enterText(_titleField, '${'ที่' * 66}กก');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('บันทึก'));
+        await tester.pump();
+        expect(draft?.title.length, 200);
+      },
+    );
+
+    appTestWidgets(
+      'รายละเอียดกับหมายเหตุ พิมพ์หลายบรรทัดได้และบอกว่าไม่บังคับ',
+      (
+        tester,
+      ) async {
+        await _pumpTallTaskForm(
+          tester,
+          TaskFormSheet(projects: const [], onSave: (_) {}),
+        );
+
+        expect(find.text('รายละเอียดงาน'), findsOneWidget);
+        expect(find.text('หมายเหตุ'), findsOneWidget);
+        expect(find.text('ไม่บังคับ'), findsNWidgets(2));
+
+        for (final field in [_detailField, _noteField]) {
+          final editable = _editable(tester, field);
+          expect(editable.keyboardType, TextInputType.multiline);
+          expect(editable.textInputAction, TextInputAction.newline);
+          expect(editable.minLines, greaterThanOrEqualTo(2));
+        }
+        expect(
+          _editable(tester, _detailField).minLines,
+          greaterThan(_editable(tester, _noteField).minLines!),
+          reason: 'รายละเอียดเป็นช่องหลักจึงเริ่มสูงกว่า',
+        );
+      },
+    );
+
+    appTestWidgets('ช่องยาวขยายตามเนื้อหา แล้วหยุดที่เพดานไม่ดันฟอร์มหลุดจอ', (
+      tester,
+    ) async {
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(projects: const [], onSave: (_) {}),
+      );
+      final empty = tester.getSize(_detailField).height;
+
+      await tester.enterText(_detailField, List.filled(6, 'บรรทัด').join('\n'));
+      await tester.pump();
+      final six = tester.getSize(_detailField).height;
+      expect(six, greaterThan(empty));
+
+      await tester.enterText(
+        _detailField,
+        List.filled(30, 'บรรทัด').join('\n'),
+      );
+      await tester.pump();
+      final thirty = tester.getSize(_detailField).height;
+      expect(thirty, greaterThan(six));
+
+      await tester.enterText(
+        _detailField,
+        List.filled(60, 'บรรทัด').join('\n'),
+      );
+      await tester.pump();
+      expect(tester.getSize(_detailField).height, thirty);
+      expect(tester.takeException(), isNull);
+    });
+
+    appTestWidgets('ปุ่มล้างรายละเอียด โผล่เมื่อมีข้อความ และคงเคอร์เซอร์ไว้', (
+      tester,
+    ) async {
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(projects: const [], onSave: (_) {}),
+      );
+      final clear = find.bySemanticsLabel('ล้างรายละเอียดงาน');
+      expect(clear, findsNothing);
+
+      await tester.enterText(_detailField, 'ทำ hero section');
+      await tester.pump();
+      expect(clear, findsOneWidget);
+      expect(tester.getSize(clear).height, greaterThanOrEqualTo(48));
+
+      await tester.tap(clear);
+      await tester.pump();
+
+      expect(_editable(tester, _detailField).controller.text, isEmpty);
+      expect(clear, findsNothing);
+      expect(_hasFocus(tester, _detailField), isTrue);
+    });
+
+    appTestWidgets('มีแต่ช่องว่างในหมายเหตุ เตือนก่อน และบันทึกเป็นค่าว่าง', (
+      tester,
+    ) async {
+      TaskDraft? draft;
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(projects: const [], onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(_titleField, 'งาน');
+      await tester.enterText(_noteField, '  \n  ');
+      await tester.pump();
+      expect(find.text('มีแต่ช่องว่าง จะไม่ถูกบันทึก'), findsOneWidget);
+
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+      expect(draft?.note, isEmpty);
+    });
+
+    appTestWidgets('รายละเอียดหลายบรรทัดถูกบันทึกครบ ตัดแค่ช่องว่างหัวท้าย', (
+      tester,
+    ) async {
+      TaskDraft? draft;
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(projects: const [], onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(_titleField, 'งาน');
+      await tester.enterText(_detailField, '  ข้อแรก\nข้อสอง  ');
+      await tester.enterText(_noteField, 'รอไฟล์');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.detail, 'ข้อแรก\nข้อสอง');
+      expect(draft?.note, 'รอไฟล์');
+    });
+
+    appTestWidgets('พิมพ์ในช่องยาวแล้วแตะที่อื่น คีย์บอร์ดปิด ข้อความยังอยู่', (
+      tester,
+    ) async {
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(projects: const [], onSave: (_) {}),
+      );
+
+      await tester.enterText(_noteField, 'รอไฟล์');
+      await tester.pump();
+      expect(_hasFocus(tester, _noteField), isTrue);
+
+      await tester.tap(find.text('ชื่องาน'));
+      await tester.pump();
+
+      expect(_hasFocus(tester, _noteField), isFalse);
+      expect(_editable(tester, _noteField).controller.text, 'รอไฟล์');
+    });
+
+    appTestWidgets('ช่องยาวใช้กล่องและโฟกัสแบบเดียวกับช่องชื่อ', (
+      tester,
+    ) async {
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(projects: const [], onSave: (_) {}),
+      );
+
+      final decoration = tester
+          .widget<InputDecorator>(
+            find.descendant(
+              of: _detailField,
+              matching: find.byType(InputDecorator),
+            ),
+          )
+          .decoration;
+      expect(decoration.filled, isTrue);
+      expect(decoration.enabledBorder, isA<OutlineInputBorder>());
+      expect(decoration.focusedBorder?.borderSide.color, spaceAccent.hex);
+    });
+
+    appTestWidgets('กดลบต้องยืนยันก่อน', (tester) async {
+      var deleted = 0;
+      await pumpInApp(
+        tester,
+        TaskFormSheet(
+          projects: const [],
+          task: _task(),
+          onSave: (_) {},
+          onDelete: () => deleted++,
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('ลบ'));
+      await tester.pumpAndSettle();
+      expect(deleted, 0);
+      expect(find.text('ลบงานนี้?'), findsOneWidget);
+
+      await tester.tap(find.text('ลบงาน'));
+      await tester.pumpAndSettle();
+      expect(deleted, 1);
+    });
+
+    appTestWidgets(
+      'โฟกัสหมายเหตุล่างสุดตอนคีย์บอร์ดเปิด ช่องเลื่อนขึ้นมาให้เห็น',
+      (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(360, 700);
+        tester.view.devicePixelRatio = 1;
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+        addTearDown(tester.view.reset);
+
+        await pumpInApp(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAppSheet<void>(
+                context: context,
+                builder: (_) => TaskFormSheet(
+                  projects: [_project()],
+                  onSave: (_) {},
+                  onCancel: () {},
+                ),
+              ),
+              child: const Text('เปิด'),
+            ),
+          ),
+        );
+        await tester.tap(find.text('เปิด'));
+        await tester.pumpAndSettle();
+
+        await tester.showKeyboard(_noteField);
+        await tester.pumpAndSettle();
+
+        expect(_hasFocus(tester, _noteField), isTrue);
+        final saveBarTop = tester.getTopLeft(find.text('บันทึก')).dy;
+        expect(
+          tester.getTopLeft(_noteField).dy,
+          lessThan(saveBarTop),
+          reason: 'ต้องเห็นช่องที่กำลังพิมพ์ ไม่ถูกแถบปุ่มหรือคีย์บอร์ดบัง',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    appTestWidgets('จอ 320 ตัวอักษร 1.3 เท่า คีย์บอร์ดเปิด ฟอร์มงานไม่ล้น', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await pumpInApp(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAppSheet<void>(
+              context: context,
+              builder: (_) => TaskFormSheet(
+                projects: [_project()],
+                task: _task(detail: 'ทำ hero section', note: 'รอไฟล์'),
+                onSave: (_) {},
+                onCancel: () {},
+                onDelete: () {},
+              ),
+            ),
+            child: const Text('เปิด'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('เปิด'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getBottomLeft(find.text('บันทึกการแก้ไข')).dy,
+        lessThan(568 - 200),
+      );
+    });
   });
 
   group('TaskCard', () {
@@ -349,7 +692,7 @@ void main() {
       // เห็นของค้างที่ไม่มีอยู่จริง
       expect(chipColor(tester), isNot(live));
       final tokens = buildLightTheme().extension<AppTokens>()!;
-      expect(chipColor(tester), tokens.ink3);
+      expect(chipColor(tester), tokens.ink2);
     });
 
     appTestWidgets('รายละเอียดยาวถูกตัดท้ายบรรทัดเดียว', (tester) async {
@@ -433,7 +776,8 @@ void main() {
 
       final title = tester.widget<Text>(find.text('ร่างโครงเว็บใหม่'));
       expect(title.style?.decoration, TextDecoration.lineThrough);
-      expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, lessThan(1));
+      // บอกด้วยสีรองแทนการหรี่ทั้งแถว ไม่งั้น contrast ตกเกณฑ์
+      expect(find.byType(Opacity), findsNothing);
     });
 
     appTestWidgets('ชิปแสดงช่วงวันที่และ semantics ของสถานะ', (tester) async {
@@ -519,7 +863,8 @@ void main() {
 
       await addTask(tester, 'จองตั๋วเครื่องบิน');
 
-      expect(find.text('กล่องเข้า'), findsOneWidget);
+      // แท็บกรองหนึ่ง + หัวกลุ่มหนึ่ง
+      expect(find.text('กล่องเข้า'), findsNWidgets(2));
       expect(find.text('จองตั๋วเครื่องบิน'), findsOneWidget);
       expect(find.text('ยังไม่มีงาน'), findsNothing);
     });
@@ -617,6 +962,9 @@ void main() {
         lessThan(tester.getTopLeft(doneBar).dy),
       );
 
+      // การ์ดสรุปดันแถบลงไปอยู่ใต้แถบล่างของแอปบนจอทดสอบ ต้องเลื่อนขึ้นมาก่อน
+      await tester.ensureVisible(doneBar);
+      await tester.pumpAndSettle();
       await tester.tap(doneBar);
       await tester.pumpAndSettle();
 
@@ -657,7 +1005,154 @@ void main() {
       await addTask(tester, 'ซ่อมก๊อกน้ำ');
 
       expect(find.text('ซ่อมก๊อกน้ำ'), findsOneWidget);
-      expect(find.text('กล่องเข้า'), findsNothing);
+      // เหลือแค่แท็บกรอง ไม่มีหัวกลุ่มกล่องเข้า
+      expect(find.text('กล่องเข้า'), findsOneWidget);
+    });
+
+    appTestWidgets('แท็บกล่องเข้า: เห็นเฉพาะงานไม่มีโปรเจกต์ และแก้ไม่ได้', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      await addProject(tester, 'งานบ้าน');
+      await tester.tap(find.text('งานบ้าน'));
+      await tester.pumpAndSettle();
+      await addTask(tester, 'ซ่อมก๊อกน้ำ');
+
+      await tester.tap(find.text('กล่องเข้า'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ซ่อมก๊อกน้ำ'), findsNothing);
+      expect(find.textContaining('ยังไม่มีงานในกล่องเข้า'), findsOneWidget);
+      expect(
+        find.byIcon(Icons.edit_outlined),
+        findsNothing,
+        reason: 'กล่องเข้าไม่ใช่โปรเจกต์ จึงแก้ไขหรือลบไม่ได้',
+      );
+
+      // ตัวกรองกล่องเข้าไม่ใช่ id โปรเจกต์ ห้ามถูกส่งเข้าฟอร์มเป็นค่าตั้งต้น
+      await addTask(tester, 'จองตั๋ว');
+
+      expect(find.text('จองตั๋ว'), findsOneWidget);
+      expect(find.textContaining('ยังไม่มีงานในกล่องเข้า'), findsNothing);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    });
+
+    appTestWidgets('ตัวกรองค้างเป็นโปรเจกต์ที่ไม่มีแล้ว งานใหม่ต้องไม่หาย', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      // เช่น โปรเจกต์ถูกลบจากอีกเครื่องผ่าน sync หรือเพิ่งสลับบัญชี
+      getIt<ProjectFilterCubit>().select('โปรเจกต์ที่ไม่มีแล้ว');
+      await tester.pumpAndSettle();
+
+      await addTask(tester, 'งานที่ต้องไม่หาย');
+
+      expect(find.text('งานที่ต้องไม่หาย'), findsOneWidget);
+    });
+
+    appTestWidgets('ย้ายงานข้ามโปรเจกต์ แล้วย้ายกลับกล่องเข้าผ่านฟอร์ม', (
+      tester,
+    ) async {
+      Finder inPicker(String label) => find.descendant(
+        of: find.byType(ProjectPicker),
+        matching: find.text(label),
+      );
+
+      await pumpToSpace(tester);
+      await addProject(tester, 'งานบ้าน');
+      await addProject(tester, 'สุขภาพ');
+      await tester.tap(find.text('งานบ้าน'));
+      await tester.pumpAndSettle();
+      await addTask(tester, 'งานที่ถูกย้าย');
+
+      await tester.tap(find.byType(TaskCard));
+      await tester.pumpAndSettle();
+      await tester.tap(inPicker('สุขภาพ'));
+      await tester.pump();
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('งานที่ถูกย้าย'), findsNothing);
+      expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsOneWidget);
+
+      await tester.tap(find.text('สุขภาพ'));
+      await tester.pumpAndSettle();
+      expect(find.text('งานที่ถูกย้าย'), findsOneWidget);
+
+      await tester.tap(find.byType(TaskCard));
+      await tester.pumpAndSettle();
+      await tester.tap(inPicker('กล่องเข้า'));
+      await tester.pump();
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('งานที่ถูกย้าย'), findsNothing);
+
+      await tester.tap(find.text('กล่องเข้า'));
+      await tester.pumpAndSettle();
+      expect(find.text('งานที่ถูกย้าย'), findsOneWidget);
+    });
+
+    appTestWidgets('จอแคบกว่าต้นแบบ ป้าย Lens บนหัวจอถอยให้ชื่อหน้า', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      // ป้ายบนหัวจอหนึ่ง + ปุ่มในแถบล่างหนึ่ง
+      expect(find.text(Lens.space.label), findsNWidgets(2));
+
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpAndSettle();
+
+      expect(find.text(Lens.space.label), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    appTestWidgets('จุดแตะหลักของ Space สั่นเบา ๆ เหมือน Lens อื่น', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      await addProject(tester, 'งานบ้าน');
+      await tester.tap(find.text('งานบ้าน'));
+      await tester.pumpAndSettle();
+
+      final calls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            calls.add(call.arguments as String? ?? '');
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+
+      Future<void> tapAndDismiss(Finder target) async {
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+      }
+
+      await tapAndDismiss(find.text('โปรเจกต์'));
+      expect(calls, hasLength(1), reason: 'ปุ่มสร้างโปรเจกต์');
+      await tapAndDismiss(find.byIcon(Icons.edit_outlined));
+      expect(calls, hasLength(2), reason: 'ดินสอแก้โปรเจกต์');
+      await tapAndDismiss(
+        find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.byIcon(Icons.add_rounded),
+        ),
+      );
+      expect(calls, hasLength(3), reason: 'ปุ่ม +');
     });
 
     appTestWidgets('แตะการ์ดแล้วแก้ชื่อ รายการเปลี่ยนตามทันที', (tester) async {
@@ -683,8 +1178,57 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.delete_outline_rounded));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('ลบงาน'));
+      await tester.pumpAndSettle();
 
       expect(find.text('ลบฉัน'), findsNothing);
+      expect(find.text('ยังไม่มีงาน'), findsOneWidget);
+    });
+
+    appTestWidgets('กดลบงานแล้วเปลี่ยนใจ งานยังอยู่ ฟอร์มยังเปิดค้าง', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      await addTask(tester, 'ยังไม่ลบ');
+
+      await tester.tap(find.byType(TaskCard));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('ลบงานนี้?'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('ยกเลิก'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('แก้ไขงาน'), findsOneWidget);
+
+      await tester.tap(find.text('ยกเลิก'));
+      await tester.pumpAndSettle();
+      expect(find.text('แก้ไขงาน'), findsNothing);
+      expect(find.text('ยังไม่ลบ'), findsOneWidget);
+    });
+
+    appTestWidgets('แตะยกเลิกในฟอร์มงาน ไม่มีงานใหม่เกิดขึ้น', (tester) async {
+      await pumpToSpace(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.byIcon(Icons.add_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'เปลี่ยนใจ');
+      await tester.pump();
+
+      await tester.tap(find.text('ยกเลิก'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('งานใหม่'), findsNothing);
+      expect(find.text('เปลี่ยนใจ'), findsNothing);
       expect(find.text('ยังไม่มีงาน'), findsOneWidget);
     });
 
@@ -701,9 +1245,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.delete_outline_rounded));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('ลบโปรเจกต์'));
+      await tester.pumpAndSettle();
 
       expect(find.text('ร่างโครงเว็บใหม่'), findsOneWidget);
-      expect(find.text('กล่องเข้า'), findsOneWidget);
+      // แท็บกรองหนึ่ง + หัวกลุ่มหนึ่ง
+      expect(find.text('กล่องเข้า'), findsNWidgets(2));
       expect(find.text('รีแบรนด์'), findsNothing);
     });
   });

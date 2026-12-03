@@ -48,6 +48,7 @@ Future<void> openProjectSheet(BuildContext context, {Project? project}) {
         Navigator.of(sheetContext).pop();
         save(draft);
       },
+      onCancel: () => Navigator.of(sheetContext).pop(),
       onDelete: project == null
           ? null
           : () {

@@ -39,16 +39,9 @@ class ProjectDot extends StatelessWidget {
 PaletteColor paletteColorOf(String? value) {
   if (value == null) return inboxColor;
 
-  if (value.startsWith('#')) {
-    final parsed = int.tryParse(value.substring(1), radix: 16);
-    if (parsed == null || value.length != 7) return inboxColor;
-    final hex = Color(0xFF000000 | parsed);
-    return PaletteColor(
-      id: value,
-      name: 'กำหนดเอง',
-      hex: hex,
-      soft: hex.withValues(alpha: 0.13),
-    );
+  if (isCustomColor(value)) {
+    final rgb = int.parse(value.substring(1), radix: 16);
+    return customPaletteColor(value, Color(0xFF000000 | rgb));
   }
 
   for (final color in projectColors) {

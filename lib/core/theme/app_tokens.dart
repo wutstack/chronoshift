@@ -82,7 +82,28 @@ class AppTokens extends ThemeExtension<AppTokens> {
       dark ? color.hex.withValues(alpha: 0.14) : color.soft;
 
   /// สีตัวอักษร/ไอคอนที่วางบน [surfaceOf] ของสีเดียวกัน
-  Color inkOf(PaletteColor color) => dark ? color.hex : color.deep;
+  ///
+  /// ผ่าน 4.5:1 เสมอ เพราะสีหมวดหมู่บางสีอ่อนเกินจะเป็นตัวอักษร
+  /// ธีมมืดเทียบกับพื้นอ่อนบน [sunk] ซึ่งสว่างสุด จึงอ่านออกบนพื้นชั้นอื่นด้วย
+  Color inkOf(PaletteColor color) => dark
+      ? readableOn(
+          Color.alphaBlend(color.hex.withValues(alpha: 0.14), sunk),
+          color.light,
+          step: 0.02,
+        )
+      : readableOn(
+          Color.alphaBlend(color.soft, surface),
+          color.deep,
+          step: -0.02,
+        );
+
+  /// สีตัวอักษรบนพื้นทึบที่เป็นสีอะไรก็ได้ เช่น แถบงานบนไทม์ไลน์
+  ///
+  /// สีกลาง ๆ ตัวขาวอ่านไม่ออก จึงสลับเป็นดำ ซึ่งการันตีได้ 4.5:1 เสมอ
+  Color inkOnFill(Color fill) =>
+      contrastRatio(inkOnAccent, fill) >= minTextContrast
+      ? inkOnAccent
+      : const Color(0xFF000000);
 
   /// สีข้อความ/ไอคอนบนการ์ดสรุปของ Lens Sub
   ///
@@ -116,7 +137,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
       dark ? timeAccent.hex.withValues(alpha: 0.14) : const Color(0xFFE9EFFC);
 
   /// สีตัวอักษรชิปสถานะที่ยังอยู่ในช่วงทำงาน
-  Color get statusActiveFg => dark ? timeAccent.hex : const Color(0xFF2F57BC);
+  Color get statusActiveFg =>
+      dark ? const Color(0xFF7D9BEB) : const Color(0xFF2F57BC);
 
   /// สีพื้นชิปสถานะเลยกำหนด
   Color get statusOverdueBg =>
@@ -126,22 +148,29 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get statusOverdueBorder =>
       dark ? _overdue.withValues(alpha: 0.35) : const Color(0xFFEFC9C2);
 
-  /// สีตัวอักษรชิปและปุ่มลบของสถานะเลยกำหนด
-  Color get statusOverdueFg => _overdue;
+  /// สีตัวอักษรและไอคอนของสถานะเลยกำหนด
+  ///
+  /// ต่างจาก [statusOverdueFill] เพราะสีทึบตัวเดียวกันเป็นตัวอักษรได้แค่ 3.6:1
+  /// บนพื้นมืด และ 3.9:1 บนพื้นชิปของธีมสว่าง
+  Color get statusOverdueFg =>
+      dark ? const Color(0xFFEC7566) : const Color(0xFFB93A2B);
+
+  /// พื้นทึบของปุ่มอันตรายและชิปเวลาชน ใช้คู่กับ [inkOnAccent] ทั้งสองธีม
+  Color get statusOverdueFill => _overdue;
 
   /// สีพื้นชิปสถานะอนาคต
   Color get statusFutureBg =>
       dark ? _future.withValues(alpha: 0.14) : const Color(0xFFF7EFD8);
 
   /// สีตัวอักษรชิปสถานะอนาคต
-  Color get statusFutureFg => dark ? _future : const Color(0xFFA9791C);
+  Color get statusFutureFg => dark ? _future : const Color(0xFF8A6112);
 
   /// สีพื้นชิปที่ไม่มีวันที่
   Color get statusNoneBg =>
       dark ? inboxColor.hex.withValues(alpha: 0.14) : const Color(0xFFF0EEE9);
 
   /// สีตัวอักษรชิปที่ไม่มีวันที่
-  Color get statusNoneFg => dark ? ink2 : const Color(0xFF8A8780);
+  Color get statusNoneFg => ink2;
 
   /// คู่สีของชิปสถานะตามธีมปัจจุบัน
   ({Color background, Color foreground}) statusChipColors(DateStatus status) =>

@@ -16,13 +16,18 @@ class MinTapTarget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      child: Align(
-        alignment: alignment,
-        widthFactor: 1,
-        heightFactor: 1,
-        child: child,
+    // Align ไม่รับการแตะบนพื้นที่ว่างรอบ child ถ้าไม่ทึบตรงนี้ GestureDetector
+    // ชั้นนอกจะรับแตะได้แค่บนตัววาด และการแตะพลาดจะทะลุไปถึงการ์ดข้างหลัง
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Align(
+          alignment: alignment,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: child,
+        ),
       ),
     );
   }

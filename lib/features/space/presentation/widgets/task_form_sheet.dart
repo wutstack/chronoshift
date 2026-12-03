@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/domain/date_range.dart';
+import 'package:chronoshifts/core/domain/name_rules.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
@@ -27,7 +30,9 @@ class TaskFormSheet extends StatefulWidget {
     required this.onSave,
     this.task,
     this.defaultProjectId,
+    this.defaultDate,
     this.onDelete,
+    this.onCancel,
     super.key,
   });
 
@@ -38,8 +43,14 @@ class TaskFormSheet extends StatefulWidget {
 
   /// โปรเจกต์ที่ Space กรองอยู่ ใช้เป็นค่าตั้งต้นตอนสร้างงานใหม่
   final String? defaultProjectId;
+
+  /// วันตั้งต้นของงานใหม่ `null` = วันนี้
+  final DateTime? defaultDate;
   final ValueChanged<TaskDraft> onSave;
+
+  /// เรียกหลังผู้ใช้ยืนยันแล้วเท่านั้น
   final VoidCallback? onDelete;
+  final VoidCallback? onCancel;
 
   @override
   State<TaskFormSheet> createState() => _TaskFormSheetState();
@@ -55,6 +66,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
   late final TextEditingController _note = TextEditingController(
     text: widget.task?.note ?? '',
   );
+  final _titleFocus = FocusNode();
 
   // ค่าตั้งต้นมีไว้สำหรับงานใหม่เท่านั้น ห้ามใช้ `??` ตรงนี้ — งานเดิมที่อยู่
   // กล่องเข้ามี projectId เป็น null อยู่แล้ว มันจะตกไปกินตัวกรองแล้วถูกย้าย
@@ -64,21 +76,64 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
       : widget.defaultProjectId;
   // งานใหม่ตั้งต้นเป็น "วันนี้ถึงวันนี้" ตามต้นแบบ
   // ผู้ใช้ล้างทิ้งได้ถ้างานนั้นไม่มีกำหนด
-  late DateTime? _start = _isEditing ? widget.task!.startDate : today();
-  late DateTime? _end = _isEditing ? widget.task!.endDate : today();
+  late DateTime? _start = _isEditing
+      ? widget.task!.startDate
+      : widget.defaultDate ?? today();
+  late DateTime? _end = _isEditing
+      ? widget.task!.endDate
+      : widget.defaultDate ?? today();
+
+  /// ฟอร์มที่เพิ่งเปิดยังไม่ควรแดง รอให้ผู้ใช้แตะต้องช่องชื่อหรือกดบันทึกก่อน
+  bool _titleTouched = false;
+  bool _submitAttempted = false;
 
   bool get _isEditing => widget.task != null;
 
   DateRangeError? get _rangeError => validateDateRange(_start, _end);
 
-  bool get _canSave => _title.text.trim().isNotEmpty && _rangeError == null;
+  NameError? get _titleRule =>
+      validateName(_title.text, maxLength: taskTitleMaxLength);
+
+  String? get _titleError => switch (_titleRule) {
+    NameError.tooLong => 'ชื่องานยาวเกิน $taskTitleMaxLength ตัวอักษร',
+    NameError.empty when _titleTouched || _submitAttempted =>
+      'ใส่ชื่องานก่อนบันทึก',
+    _ => null,
+  };
+
+  bool get _canSave => _titleRule == null && _rangeError == null;
 
   @override
   void dispose() {
     _title.dispose();
     _detail.dispose();
     _note.dispose();
+    _titleFocus.dispose();
     super.dispose();
+  }
+
+  /// แตะบันทึกตอนยังบันทึกไม่ได้ — บอกว่าขาดอะไรแล้วพาไปช่องนั้น
+  void _revealErrors() {
+    setState(() => _submitAttempted = true);
+    if (_titleRule != null) _titleFocus.requestFocus();
+  }
+
+  void _clearTitle() {
+    setState(() {
+      _title.clear();
+      _titleTouched = true;
+    });
+    _titleFocus.requestFocus();
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await confirmSheetDelete(
+      context,
+      title: 'ลบงานนี้?',
+      message: 'งาน รายละเอียด และหมายเหตุจะหายไปจากรายการ',
+      confirmLabel: 'ลบงาน',
+    );
+    if (confirmed && mounted) widget.onDelete?.call();
   }
 
   void _submit() {
@@ -94,88 +149,67 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SheetShell(
-      title: _isEditing ? 'แก้ไขงาน' : 'งานใหม่',
-      accent: spaceAccent,
-      bottomBar: SheetSaveBar(
-        label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
-        onSave: _canSave ? _submit : null,
-        onDelete: widget.onDelete,
-      ),
-      children: [
-        SheetField(
-          label: 'ชื่องาน',
-          child: TextField(
-            controller: _title,
-            autofocus: !_isEditing,
-            onChanged: (_) => setState(() {}),
-            // ตรงกับ withLength(max: 200) ของคอลัมน์ title — ถ้าไม่กันตรงนี้
-            // drift จะโยนตอน insert ใน unawaited() แล้วงานหายเงียบ ๆ
-            maxLength: 200,
-            decoration: const InputDecoration(
+    return Theme(
+      data: sheetFieldTheme(context),
+      child: SheetShell(
+        title: _isEditing ? 'แก้ไขงาน' : 'งานใหม่',
+        accent: spaceAccent,
+        bottomBar: SheetSaveBar(
+          label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
+          onSave: _canSave ? _submit : null,
+          onDisabledTap: _revealErrors,
+          onCancel: widget.onCancel,
+          onDelete: widget.onDelete == null
+              ? null
+              : () => unawaited(_confirmDelete()),
+        ),
+        children: [
+          SheetField(
+            label: 'ชื่องาน',
+            child: SheetNameField(
+              controller: _title,
+              focusNode: _titleFocus,
+              autofocus: !_isEditing,
               hintText: 'เช่น ออกแบบหน้าแรก',
-              counterText: '',
+              maxLength: taskTitleMaxLength,
+              errorText: _titleError,
+              clearLabel: 'ล้างชื่องาน',
+              onChanged: (_) => setState(() => _titleTouched = true),
+              onClear: _clearTitle,
             ),
           ),
-        ),
-        SheetField(
-          label: 'โปรเจกต์',
-          child: ProjectPicker(
-            projects: widget.projects,
-            selectedId: _projectId,
-            onSelect: (id) => setState(() => _projectId = id),
+          SheetField(
+            label: 'โปรเจกต์',
+            child: ProjectPicker(
+              projects: widget.projects,
+              selectedId: _projectId,
+              onSelect: (id) => setState(() => _projectId = id),
+            ),
           ),
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: SheetField(
-                label: 'วันเริ่ม',
-                child: AppDateField(
-                  value: _start,
-                  clearable: true,
-                  onChanged: (value) => setState(() => _start = value),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: SheetField(
-                label: 'วันจบ',
-                child: AppDateField(
-                  value: _end,
-                  clearable: true,
-                  onChanged: (value) => setState(() => _end = value),
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (_rangeError != null) const SheetError('วันจบต้องไม่มาก่อนวันเริ่ม'),
-        SheetField(
-          label: 'รายละเอียดงาน',
-          child: TextField(
+          AppDateRangeFields(
+            start: _start,
+            end: _end,
+            onStartChanged: (value) => setState(() => _start = value),
+            onEndChanged: (value) => setState(() => _end = value),
+          ),
+          if (_rangeError != null)
+            const SheetError('วันจบต้องไม่มาก่อนวันเริ่ม'),
+          SheetLongTextField(
             controller: _detail,
-            minLines: 2,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'สิ่งที่ต้องทำในงานนี้…',
-            ),
+            label: 'รายละเอียดงาน',
+            hintText: 'สิ่งที่ต้องทำ ขั้นตอน หรือเกณฑ์ว่างานนี้เสร็จเมื่อไหร่',
+            clearLabel: 'ล้างรายละเอียดงาน',
+            minLines: 3,
           ),
-        ),
-        SheetField(
-          label: 'หมายเหตุ',
-          child: TextField(
+          SheetLongTextField(
             controller: _note,
+            label: 'หมายเหตุ',
+            hintText: 'โน้ตเพิ่มเติม เช่น สิ่งที่ต้องรอ หรือลิงก์อ้างอิง',
+            clearLabel: 'ล้างหมายเหตุ',
             minLines: 2,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'โน้ตเพิ่มเติม เช่น สิ่งที่ต้องรอ หรือลิงก์อ้างอิง',
-            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

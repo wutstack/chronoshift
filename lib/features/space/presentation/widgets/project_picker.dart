@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
@@ -29,7 +30,7 @@ class ProjectPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Wrap(
       spacing: 8,
-      runSpacing: 8,
+      // เป้าแตะสูง 48 แต่ชิปสูงแค่ 36 มีช่องไฟแนวตั้งอยู่แล้ว
       children: [
         if (includeInbox)
           _Option(
@@ -79,7 +80,10 @@ class _Option extends StatelessWidget {
         button: true,
         selected: selected,
         child: GestureDetector(
-          onTap: onTap,
+          onTap: () {
+            hapticSelect(context);
+            onTap();
+          },
           child: MinTapTarget(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
@@ -99,11 +103,15 @@ class _Option extends StatelessWidget {
                   else
                     ProjectDot(color: color, size: 8),
                   const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall!.copyWith(color: foreground),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall!.copyWith(color: foreground),
+                    ),
                   ),
                 ],
               ),

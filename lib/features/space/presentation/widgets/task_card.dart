@@ -6,13 +6,17 @@ import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:flutter/material.dart';
 
-/// การ์ดงานหนึ่งใบในรายการของ Space
+/// งานหนึ่งแถวในการ์ดกลุ่มของ Space
+///
+/// ไม่มีกรอบของตัวเอง กรอบเป็นของ `TaskGroupCard` รายการยาว ๆ จะได้ไม่เต็มไป
+/// ด้วยเส้นขอบกับเงาซ้อนกัน
 class TaskCard extends StatelessWidget {
   const TaskCard({
     required this.task,
     required this.onTap,
     required this.onToggleDone,
     required this.today,
+    this.accent = spaceAccent,
     super.key,
   });
 
@@ -24,34 +28,40 @@ class TaskCard extends StatelessWidget {
   /// จะคิดคนละเวลาตอนแอปถูกเปิดค้างคร่อมเที่ยงคืน
   final DateTime today;
 
+  /// สีของโปรเจกต์ที่งานสังกัด ใช้กับช่องติ๊ก
+  final PaletteColor accent;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
     final detail = task.detail.trim();
 
-    final card = Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-      decoration: BoxDecoration(
-        color: t.surface,
-        border: Border.all(color: t.line),
-        borderRadius: BorderRadius.circular(radiusCard),
-        boxShadow: task.done ? null : t.shadowCard,
-      ),
-      child: Row(
-        children: [
-          _DoneBox(done: task.done, onToggle: onToggleDone),
-          const SizedBox(width: 12),
-          Expanded(
+    final content = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: _DoneBox(
+            done: task.done,
+            accent: accent,
+            onToggle: onToggleDone,
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            // บนสุด 14 ให้บรรทัดแรกอยู่แนวเดียวกับกลางช่องติ๊ก
+            padding: const EdgeInsets.fromLTRB(2, 14, 14, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   task.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: text.bodyMedium!.copyWith(
-                    color: task.done ? t.ink3 : null,
+                    color: task.done ? t.ink2 : null,
                     decoration: task.done ? TextDecoration.lineThrough : null,
                   ),
                 ),
@@ -62,33 +72,39 @@ class TaskCard extends StatelessWidget {
                       detail,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: text.labelMedium!.copyWith(color: t.ink2),
+                      style: text.bodySmall!.copyWith(color: t.ink2),
                     ),
                   ),
+                const SizedBox(height: 5),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    DateStatusChip(
+                      start: task.startDate,
+                      end: task.endDate,
+                      today: today,
+                      dim: task.done,
+                    ),
+                    if (task.note.trim().isNotEmpty) _NoteBadge(color: t.ink2),
+                  ],
+                ),
               ],
             ),
           ),
-          if (task.note.trim().isNotEmpty) ...[
-            const SizedBox(width: 10),
-            _NoteBadge(color: t.ink3),
-          ],
-          const SizedBox(width: 8),
-          DateStatusChip(
-            start: task.startDate,
-            end: task.endDate,
-            today: today,
-            dim: task.done,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
 
     return Semantics(
       button: true,
-      child: GestureDetector(
+      child: InkWell(
         onTap: onTap,
-        // งานที่เสร็จแล้วหรี่ลงทั้งใบตามต้นแบบ แต่ยังกดเข้าไปแก้ได้อยู่
-        child: task.done ? Opacity(opacity: 0.62, child: card) : card,
+        highlightColor: t.inset,
+        // งานที่เสร็จแล้วบอกด้วยสีรองและขีดฆ่า
+        // ถ้าหรี่ทั้งแถว contrast จะตกเกณฑ์ ทั้งที่ยังต้องอ่านออกและกดแก้ได้
+        child: content,
       ),
     );
   }
@@ -96,9 +112,14 @@ class TaskCard extends StatelessWidget {
 
 /// ช่องติ๊กว่าเสร็จ — กดแล้วสั่นเบา ๆ และบอกสถานะให้ screen reader
 class _DoneBox extends StatelessWidget {
-  const _DoneBox({required this.done, required this.onToggle});
+  const _DoneBox({
+    required this.done,
+    required this.accent,
+    required this.onToggle,
+  });
 
   final bool done;
+  final PaletteColor accent;
   final VoidCallback onToggle;
 
   void _tap(BuildContext context) {
@@ -109,6 +130,9 @@ class _DoneBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
     return Semantics(
       checked: done,
@@ -117,21 +141,27 @@ class _DoneBox extends StatelessWidget {
         onTap: () => _tap(context),
         child: MinTapTarget(
           child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 180),
-            width: 23,
-            height: 23,
+            duration: duration,
+            width: 24,
+            height: 24,
             decoration: BoxDecoration(
-              color: done ? spaceAccent.hex : t.surface,
+              shape: BoxShape.circle,
+              color: done ? accent.hex : t.surface,
+              // สีหลักบางสีต่ำกว่า 3:1 บนพื้นการ์ด ขอบช่องติ๊กต้องเห็นว่ากดได้
               border: done
                   ? null
-                  : Border.all(color: t.controlBorder, width: 2),
-              borderRadius: BorderRadius.circular(8),
+                  : Border.all(color: t.inkOf(accent), width: 2),
             ),
-            child: done
-                ? Icon(Icons.check_rounded, size: 14, color: t.inkOnAccent)
-                : null,
+            child: AnimatedScale(
+              scale: done ? 1 : 0,
+              duration: duration,
+              curve: Curves.easeOutBack,
+              child: Icon(
+                Icons.check_rounded,
+                size: 15,
+                color: t.inkOnFill(accent.hex),
+              ),
+            ),
           ),
         ),
       ),
@@ -150,13 +180,17 @@ class _NoteBadge extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.sticky_note_2_outlined, size: 12, color: color),
-        const SizedBox(width: 3),
-        Text(
-          'หมายเหตุ',
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall!.copyWith(color: color),
+        Icon(Icons.sticky_note_2_outlined, size: 13, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            'หมายเหตุ',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall!.copyWith(color: color),
+          ),
         ),
       ],
     );

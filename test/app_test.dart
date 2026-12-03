@@ -274,6 +274,8 @@ void main() {
 
         await tester.tap(find.byIcon(Icons.person_outline_rounded));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byType(Switch));
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(Switch));
         await tester.pumpAndSettle();
 
@@ -336,7 +338,11 @@ void main() {
 
       expect(dark.surfaceOf(spaceAccent), isNot(spaceAccent.soft));
       expect(dark.surfaceOf(spaceAccent).a, closeTo(0.14, 0.01));
-      expect(dark.inkOf(spaceAccent), spaceAccent.hex);
+      // ธีมมืดสว่างกว่าสีหลัก เพราะสีหลักบนพื้นอ่อนได้แค่ 4:1
+      expect(
+        dark.inkOf(spaceAccent).computeLuminance(),
+        greaterThan(spaceAccent.hex.computeLuminance()),
+      );
     });
 
     test('lerp สลับที่ครึ่งทาง ไม่ค้างอยู่ธีมเดิม', () {

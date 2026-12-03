@@ -16,7 +16,7 @@
 3. `CONTEXT.md` — glossary ใช้คำตามนี้ทั้งในโค้ดและบนจอ
 4. `docs/adr/` — เหตุผลของ decision หลัก รวมทั้ง offline-first และ Auth/Guest boundary
 5. `docs/tickets/` — ticket v1 ทั้ง 14 ใบ; `docs/auth-tickets/` — ticket Auth/Account ทำตามลำดับ blocked-by; `docs/syncrls-tickets/` — ticket Phase 2 foundation (Sync/RLS → Export/Import → Delete Account)
-6. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget
+6. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget (ยกเว้นหน้าตาของ Space ดู ADR-0006)
 
 ## กติกาที่ห้ามแหก
 

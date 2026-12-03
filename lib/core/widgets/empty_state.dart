@@ -1,6 +1,31 @@
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:flutter/material.dart';
+
+/// ปุ่มหลักของจอว่าง ใช้กับ [EmptyState.action]
+class EmptyStateAction extends StatelessWidget {
+  const EmptyStateAction({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: () {
+        hapticSelect(context);
+        onPressed();
+      },
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: Text(label),
+    );
+  }
+}
 
 /// หน้าจอว่างที่ชวนให้ผู้ใช้เริ่มต้น ใช้ร่วมกันทุก Lens
 class EmptyState extends StatelessWidget {
@@ -9,6 +34,7 @@ class EmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     required this.accent,
+    this.action,
     super.key,
   });
 
@@ -17,13 +43,17 @@ class EmptyState extends StatelessWidget {
   final String message;
   final PaletteColor accent;
 
+  /// ปุ่มเริ่มต้นใต้ข้อความ
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
 
     return Center(
-      child: Padding(
+      // จอเตี้ยหรือตัวอักษรใหญ่ เนื้อหาต้องเลื่อนได้ ไม่ล้น
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(30, 0, 30, 90),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -49,6 +79,10 @@ class EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: text.bodyMedium!.copyWith(color: t.ink2, height: 1.5),
             ),
+            if (action != null) ...[
+              const SizedBox(height: 18),
+              action!,
+            ],
           ],
         ),
       ),

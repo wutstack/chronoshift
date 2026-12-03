@@ -40,17 +40,34 @@ class DateStatusChip extends StatelessWidget {
       container: true,
       label: semanticLabel,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: dim ? t.inset : colors.background,
           borderRadius: BorderRadius.circular(radiusStatusChip),
         ),
         child: ExcludeSemantics(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.labelSmall!.copyWith(
-              color: dim ? t.ink3 : colors.foreground,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ไอคอนกำกับเพราะเลยกำหนดเป็นเรื่องเดียวที่ต้องรีบ
+              // ผู้ที่แยกสีแดงไม่ออกต้องเห็นเหมือนกัน
+              if (!dim && status == DateStatus.overdue) ...[
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 12,
+                  color: colors.foreground,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                    color: dim ? t.ink2 : colors.foreground,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
