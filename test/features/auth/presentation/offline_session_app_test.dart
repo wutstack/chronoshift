@@ -54,6 +54,12 @@ class _OfflineAuthRepository implements AuthRepository {
     _changes.add(session);
   }
 
+  @override
+  Future<void> deleteAccount() async {
+    session = const AppAuthSession.revoked();
+    _changes.add(session);
+  }
+
   Future<void> close() => _changes.close();
 }
 

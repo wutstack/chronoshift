@@ -417,4 +417,89 @@ void main() {
     expect(session.status, AppAuthSessionStatus.revoked);
     expect(identityCache.value, isNull);
   });
+
+  group('deleteAccount', () {
+    late int rpcCalls;
+    late Exception? rpcError;
+
+    SupabaseAuthRepository deleting() => SupabaseAuthRepository(
+      client: client,
+      googleSignIn: google,
+      identityCache: identityCache,
+      googleWebClientId: 'test-web-client',
+      deleteMyAccount: () async {
+        rpcCalls++;
+        final error = rpcError;
+        if (error != null) throw error;
+      },
+    );
+
+    setUp(() {
+      rpcCalls = 0;
+      rpcError = null;
+      identityCache.value = _appUser;
+      when(() => auth.currentSession).thenReturn(_session());
+      when(() => auth.signOut()).thenAnswer((_) async {});
+      when(() => google.signOut()).thenAnswer((_) async {});
+    });
+
+    test('server confirms → clears the local session and identity', () async {
+      final repository = deleting();
+      await repository.signInWithGoogle();
+
+      await repository.deleteAccount();
+
+      expect(rpcCalls, 1);
+      verify(() => auth.signOut()).called(1);
+      verify(() => google.signOut()).called(1);
+      expect(identityCache.value, isNull);
+    });
+
+    test('server rejects → session and identity stay untouched', () async {
+      rpcError = const PostgrestException(message: 'boom', code: '500');
+      final repository = deleting();
+
+      await expectLater(
+        repository.deleteAccount(),
+        throwsA(isA<PostgrestException>()),
+      );
+
+      verifyNever(() => auth.signOut());
+      expect(identityCache.value?.id, 'user-a');
+      expect(logs.join('\n'), isNot(contains('boom')));
+    });
+
+    test('network failure → session and identity stay untouched', () async {
+      rpcError = const SocketException('offline');
+      final repository = deleting();
+
+      await expectLater(
+        repository.deleteAccount(),
+        throwsA(isA<SocketException>()),
+      );
+
+      verifyNever(() => auth.signOut());
+      expect(identityCache.clears, 0);
+    });
+
+    test('local cleanup failure after the server deleted the account still '
+        'reports success', () async {
+      when(() => auth.signOut()).thenThrow(const AuthException('gone'));
+      when(() => google.signOut()).thenThrow(Exception('google'));
+      final repository = deleting();
+      await repository.signInWithGoogle();
+
+      await repository.deleteAccount();
+
+      expect(rpcCalls, 1);
+      expect(identityCache.value, isNull);
+    });
+
+    test('Guest-only builds have no account to delete', () async {
+      await expectLater(
+        const GuestOnlyAuthRepository().deleteAccount(),
+        throwsA(isA<StateError>()),
+      );
+    });
+  });
 }

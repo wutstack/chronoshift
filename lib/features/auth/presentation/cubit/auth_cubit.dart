@@ -6,6 +6,7 @@ import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
+import 'package:chronoshifts/features/auth/domain/repositories/local_account_data_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -18,6 +19,7 @@ enum AuthActionStatus {
   claimPending,
   claiming,
   signingOut,
+  deletingAccount,
 }
 
 class AuthState {
@@ -42,6 +44,20 @@ class AuthState {
       user != null && sessionStatus == AppAuthSessionStatus.offline;
   bool get hasPendingGuestData => guestData?.hasData ?? false;
   bool get needsGuestDecision => user != null && guestDecisionPending;
+  bool get isDeletingAccount => status == AuthActionStatus.deletingAccount;
+
+  /// ลบบัญชีได้เมื่อ session ยืนยันกับ server แล้วเท่านั้น
+  /// ออฟไลน์ลบไม่ได้ เพราะจะไม่รู้ว่าบัญชีบน cloud หายจริงหรือยัง
+  bool get canDeleteAccount =>
+      user != null &&
+      !needsGuestDecision &&
+      sessionStatus == AppAuthSessionStatus.authenticated &&
+      switch (status) {
+        AuthActionStatus.idle ||
+        AuthActionStatus.error ||
+        AuthActionStatus.cancelled => true,
+        _ => false,
+      };
 
   AuthState copyWith({
     AppAuthUser? user,
@@ -70,16 +86,28 @@ class AuthCubit extends Cubit<AuthState> {
     this._repository,
     this._activeOwner,
     this._guestDataClaims,
-    this._guestClaimDecisions,
-  ) : super(const AuthState());
+    this._guestClaimDecisions, {
+    this._localAccountData,
+    this._waitForSyncIdle,
+  }) : super(const AuthState());
 
   final AuthRepository _repository;
   final ActiveOwner _activeOwner;
   final GuestDataClaimRepository _guestDataClaims;
   final GuestClaimDecisionStore _guestClaimDecisions;
+
+  /// `null` = build นี้ลบบัญชีไม่ได้ ห้ามลบบน server ถ้าล้างในเครื่องไม่ได้
+  final LocalAccountDataRepository? _localAccountData;
+
+  /// รอซิงก์รอบที่วิ่งอยู่ให้จบ จะได้ไม่มีอะไรเขียนข้อมูลของบัญชีระหว่างลบ
+  final Future<void> Function()? _waitForSyncIdle;
   StreamSubscription<AppAuthSession>? _subscription;
   bool _awaitingInteractiveSignIn = false;
   bool _explicitSignOutInProgress = false;
+  bool _deletingAccount = false;
+
+  /// ลบบัญชีเสร็จแล้ว session event ที่ตามมาทีหลังห้ามเปลี่ยนเป็นเซสชันหมดอายุ
+  bool _ignoreRevokeAfterDeletion = false;
   String? _pendingResolutionUserId;
   int _identityRevision = 0;
 
@@ -121,6 +149,7 @@ class AuthCubit extends Cubit<AuthState> {
     if (state.status == AuthActionStatus.signingIn ||
         state.status == AuthActionStatus.signingOut ||
         state.status == AuthActionStatus.claiming ||
+        state.isDeletingAccount ||
         state.needsGuestDecision) {
       return;
     }
@@ -144,9 +173,11 @@ class AuthCubit extends Cubit<AuthState> {
     if (state.status == AuthActionStatus.signingIn ||
         state.status == AuthActionStatus.checkingGuestData ||
         state.status == AuthActionStatus.claiming ||
+        state.isDeletingAccount ||
         state.needsGuestDecision) {
       return;
     }
+    _ignoreRevokeAfterDeletion = false;
     _awaitingInteractiveSignIn = true;
     _pendingResolutionUserId = null;
     emit(
@@ -298,7 +329,8 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> signOut() async {
     if (state.status == AuthActionStatus.signingOut ||
-        state.status == AuthActionStatus.claiming) {
+        state.status == AuthActionStatus.claiming ||
+        state.isDeletingAccount) {
       return;
     }
     _identityRevision++;
@@ -326,6 +358,85 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  /// ลบบัญชีที่เข้าสู่ระบบอยู่ ทั้งบน cloud และแถวของบัญชีนี้บนเครื่อง
+  ///
+  /// ลำดับ: หยุดซิงก์ → ลบบน server → ลบแถวบนเครื่อง → กลับเป็น Guest
+  /// server ไม่ยืนยัน = ไม่แตะทั้งข้อมูลและ session ผู้ใช้ลองใหม่ได้
+  Future<void> deleteAccount() async {
+    final user = state.user;
+    final localData = _localAccountData;
+    if (user == null || !state.canDeleteAccount) return;
+    if (localData == null) {
+      emit(
+        state.copyWith(
+          status: AuthActionStatus.error,
+          message: 'ลบบัญชีในเวอร์ชันนี้ไม่ได้',
+        ),
+      );
+      return;
+    }
+
+    _deletingAccount = true;
+    // auto-sync หยุดเมื่อเห็นสถานะนี้ จึงไม่มีรอบใหม่เริ่มระหว่างรอ
+    emit(
+      state.copyWith(
+        status: AuthActionStatus.deletingAccount,
+        clearMessage: true,
+      ),
+    );
+    try {
+      await _waitForSyncIdle?.call();
+      await _repository.deleteAccount();
+    } on Object catch (error) {
+      _deletingAccount = false;
+      if (kDebugMode) {
+        debugPrint(
+          '[auth] action=deleteAccount type=${error.runtimeType} '
+          'message=Server did not confirm; local data and session kept.',
+        );
+      }
+      emit(
+        state.copyWith(
+          status: AuthActionStatus.error,
+          message:
+              // WORD JOINER กันคำว่าตรวจสอบหักกลางคำในช่องแคบ
+              'ลบบัญชีไม่สำเร็จ บัญชีและข้อมูลยังอยู่ครบ '
+              'กรุณาตรวจ\u2060สอบอินเทอร์เน็ตแล้วลองอีกครั้ง',
+        ),
+      );
+      return;
+    }
+
+    _ignoreRevokeAfterDeletion = true;
+    var localDataCleared = true;
+    try {
+      await localData.deleteAllOf(user.id);
+    } on Object catch (error) {
+      // บัญชีหายจาก server แล้ว ต้องกลับเป็น Guest ต่อ แถวที่ค้างเป็นของ
+      // User ที่ไม่มีอยู่จริง Guest และบัญชีอื่นมองไม่เห็น
+      localDataCleared = false;
+      if (kDebugMode) {
+        debugPrint(
+          '[auth] action=deleteLocalAccountData type=${error.runtimeType} '
+          'message=Account deleted; some local rows remain orphaned.',
+        );
+      }
+    }
+    _deletingAccount = false;
+    _awaitingInteractiveSignIn = false;
+    _identityRevision++;
+    _pendingResolutionUserId = null;
+    _activeOwner.setUserId(null);
+    emit(
+      AuthState(
+        message: localDataCleared
+            ? 'ลบบัญชีแล้ว ตอนนี้ใช้แอปแบบ Guest'
+            : 'ลบบัญชีแล้ว แต่ล้างข้อมูลของบัญชีนี้บนเครื่องได้ไม่ครบ '
+                  'ข้อมูลที่ค้างจะไม่แสดงให้ใครเห็น',
+      ),
+    );
+  }
+
   void clearFeedback() {
     emit(
       state.copyWith(
@@ -338,6 +449,14 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> _handleSession(AppAuthSession session) async {
+    // ระหว่างลบบัญชี ผลสุดท้ายกำหนดโดย deleteAccount เท่านั้น
+    if (_deletingAccount) return;
+    if (session.status == AppAuthSessionStatus.revoked &&
+        _ignoreRevokeAfterDeletion &&
+        state.user == null) {
+      return;
+    }
+    if (session.user != null) _ignoreRevokeAfterDeletion = false;
     switch (session.status) {
       case AppAuthSessionStatus.signedOut:
         _awaitingInteractiveSignIn = false;

@@ -27,6 +27,9 @@ class _FakeAuthRepository implements AuthRepository {
   Exception? signInError;
   Exception? signOutError;
   int signOutCalls = 0;
+  Exception? deleteAccountError;
+  Completer<void>? deleteAccountCompleter;
+  int deleteAccountCalls = 0;
   final _changes = StreamController<AppAuthSession>.broadcast(sync: true);
 
   @override
@@ -71,6 +74,15 @@ class _FakeAuthRepository implements AuthRepository {
     final error = signOutError;
     if (error != null) throw error;
     emitSession(const AppAuthSession.signedOut());
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    deleteAccountCalls++;
+    await deleteAccountCompleter?.future;
+    final error = deleteAccountError;
+    if (error != null) throw error;
+    emitSession(const AppAuthSession.revoked());
   }
 
   Future<void> close() => _changes.close();

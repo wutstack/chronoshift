@@ -7,6 +7,7 @@ import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
+import 'package:chronoshifts/features/auth/domain/repositories/local_account_data_repository.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/space/data/repositories/project_repository_impl.dart';
 import 'package:drift/native.dart';
@@ -24,6 +25,9 @@ class _FakeAuthRepository implements AuthRepository {
   int refreshCalls = 0;
   int signInCalls = 0;
   int signOutCalls = 0;
+  Object? deleteAccountError;
+  Completer<void>? deleteAccountCompleter;
+  int deleteAccountCalls = 0;
   final _changes = StreamController<AppAuthSession>.broadcast();
 
   AppAuthUser? get user => session.user;
@@ -86,6 +90,18 @@ class _FakeAuthRepository implements AuthRepository {
     final error = signOutError;
     if (error != null) throw error;
     emitSession(const AppAuthSession.signedOut());
+  }
+
+  /// เหมือนของจริง: server ลบแล้ว ล้าง session แล้ว Supabase แจ้ง signedOut
+  /// ซึ่ง repository แปลงเป็น revoked
+  @override
+  Future<void> deleteAccount() async {
+    deleteAccountCalls++;
+    await deleteAccountCompleter?.future;
+    final error = deleteAccountError;
+    if (error is Exception) throw error;
+    if (error is Error) throw error;
+    emitSession(const AppAuthSession.revoked());
   }
 
   Future<void> close() => _changes.close();
@@ -159,6 +175,18 @@ class _FakeGuestDataClaims implements GuestDataClaimRepository {
     final error = claimError;
     if (error is Exception) throw error;
     if (error is Error) throw error;
+  }
+}
+
+class _FakeLocalAccountData implements LocalAccountDataRepository {
+  final deleted = <String>[];
+  Exception? error;
+
+  @override
+  Future<void> deleteAllOf(String userId) async {
+    final failure = error;
+    if (failure != null) throw failure;
+    deleted.add(userId);
   }
 }
 
@@ -814,4 +842,188 @@ void main() {
       expect(cubit.state.message, isNull);
     },
   );
+  group('deleteAccount', () {
+    late _FakeLocalAccountData localData;
+    late AuthCubit deleting;
+
+    Future<void> signedIn(AppAuthSession session) async {
+      repository.session = session;
+      await deleting.initialize();
+    }
+
+    setUp(() {
+      localData = _FakeLocalAccountData();
+      deleting = AuthCubit(
+        repository,
+        owner,
+        claims,
+        decisions,
+        localAccountData: localData,
+      );
+    });
+
+    tearDown(() => deleting.close());
+
+    test(
+      'server ลบแล้ว ลบแถวของบัญชีนี้บนเครื่อง แล้วกลับเป็น Guest',
+      () async {
+        await signedIn(const AppAuthSession.authenticated(_userA));
+        expect(deleting.state.canDeleteAccount, isTrue);
+
+        await deleting.deleteAccount();
+
+        expect(repository.deleteAccountCalls, 1);
+        expect(localData.deleted, ['user-a']);
+        expect(owner.isGuest, isTrue);
+        expect(deleting.state.user, isNull);
+        expect(deleting.state.status, AuthActionStatus.idle);
+        expect(deleting.state.sessionStatus, AppAuthSessionStatus.signedOut);
+        expect(deleting.state.message, 'ลบบัญชีแล้ว ตอนนี้ใช้แอปแบบ Guest');
+      },
+    );
+
+    test('session event ที่มาช้าหลังลบ ไม่เปลี่ยนเป็นเซสชันหมดอายุ', () async {
+      await signedIn(const AppAuthSession.authenticated(_userA));
+      await deleting.deleteAccount();
+
+      repository.emitSession(const AppAuthSession.revoked());
+      await pumpEventQueue();
+
+      expect(deleting.state.sessionStatus, AppAuthSessionStatus.signedOut);
+      expect(deleting.state.message, 'ลบบัญชีแล้ว ตอนนี้ใช้แอปแบบ Guest');
+    });
+
+    test('ระหว่างรอ server สถานะเป็นกำลังลบ และ event อื่นไม่แทรก', () async {
+      final gate = Completer<void>();
+      repository.deleteAccountCompleter = gate;
+      await signedIn(const AppAuthSession.authenticated(_userA));
+
+      final running = deleting.deleteAccount();
+      await pumpEventQueue();
+      expect(deleting.state.isDeletingAccount, isTrue);
+      expect(deleting.state.canDeleteAccount, isFalse);
+
+      repository.emitSession(const AppAuthSession.authenticated(_userA));
+      await deleting.refreshSession();
+      await deleting.signOut();
+      await deleting.deleteAccount();
+      await pumpEventQueue();
+      expect(deleting.state.isDeletingAccount, isTrue);
+      expect(repository.refreshCalls, 0);
+      expect(repository.signOutCalls, 0);
+      expect(repository.deleteAccountCalls, 1);
+
+      gate.complete();
+      await running;
+      expect(owner.isGuest, isTrue);
+      expect(deleting.state.user, isNull);
+    });
+
+    for (final (label, error) in [
+      ('เครือข่ายล้ม', Exception('SocketException: offline')),
+      ('server error', Exception('PostgrestException: 500')),
+    ]) {
+      test('$label ข้อมูลและ session อยู่ครบ แล้วลองใหม่ได้', () async {
+        repository.deleteAccountError = error;
+        await signedIn(const AppAuthSession.authenticated(_userA));
+
+        await deleting.deleteAccount();
+
+        expect(localData.deleted, isEmpty);
+        expect(owner.userId, 'user-a');
+        expect(deleting.state.user?.id, 'user-a');
+        expect(deleting.state.status, AuthActionStatus.error);
+        expect(deleting.state.message, startsWith('ลบบัญชีไม่สำเร็จ'));
+        expect(deleting.state.message, isNot(contains('Exception')));
+        expect(deleting.state.canDeleteAccount, isTrue);
+
+        repository.deleteAccountError = null;
+        await deleting.deleteAccount();
+
+        expect(repository.deleteAccountCalls, 2);
+        expect(localData.deleted, ['user-a']);
+        expect(owner.isGuest, isTrue);
+      });
+    }
+
+    test(
+      'ล้างแถวบนเครื่องไม่สำเร็จ บัญชีหายแล้วจึงยังกลับเป็น Guest',
+      () async {
+        localData.error = Exception('disk full');
+        await signedIn(const AppAuthSession.authenticated(_userA));
+
+        await deleting.deleteAccount();
+
+        expect(repository.deleteAccountCalls, 1);
+        expect(owner.isGuest, isTrue);
+        expect(deleting.state.user, isNull);
+        expect(
+          deleting.state.message,
+          contains('ล้างข้อมูลของบัญชีนี้บนเครื่องได้ไม่ครบ'),
+        );
+      },
+    );
+
+    test('ออฟไลน์ ลบไม่ได้และไม่เรียก server', () async {
+      await signedIn(const AppAuthSession.offline(_userA));
+
+      expect(deleting.state.canDeleteAccount, isFalse);
+      await deleting.deleteAccount();
+
+      expect(repository.deleteAccountCalls, 0);
+      expect(owner.userId, 'user-a');
+    });
+
+    test('Guest ไม่มีบัญชีให้ลบ', () async {
+      await signedIn(const AppAuthSession.signedOut());
+
+      expect(deleting.state.canDeleteAccount, isFalse);
+      await deleting.deleteAccount();
+
+      expect(repository.deleteAccountCalls, 0);
+    });
+
+    test('ยังไม่ได้ตัดสินใจเรื่องข้อมูล Guest ลบไม่ได้', () async {
+      claims.summary = const GuestDataSummary(
+        projects: 1,
+        tasks: 0,
+        events: 0,
+        subscriptions: 0,
+      );
+      await signedIn(const AppAuthSession.authenticated(_userA));
+      expect(deleting.state.needsGuestDecision, isTrue);
+
+      await deleting.deleteAccount();
+
+      expect(repository.deleteAccountCalls, 0);
+    });
+
+    test('build ที่ไม่มีที่ล้างข้อมูลบนเครื่อง ไม่ลบบน server', () async {
+      repository.user = _userA;
+      await cubit.initialize();
+
+      await cubit.deleteAccount();
+
+      expect(repository.deleteAccountCalls, 0);
+      expect(owner.userId, 'user-a');
+      expect(cubit.state.status, AuthActionStatus.error);
+    });
+
+    test(
+      'เข้าสู่ระบบใหม่หลังลบ เซสชันหมดอายุของบัญชีใหม่ยังแจ้งตามปกติ',
+      () async {
+        await signedIn(const AppAuthSession.authenticated(_userA));
+        await deleting.deleteAccount();
+
+        await deleting.signInWithGoogle();
+        repository.emitUser(_userA);
+        await pumpEventQueue();
+        expect(owner.userId, 'user-a');
+
+        repository.emitSession(const AppAuthSession.revoked());
+        await pumpEventQueue();
+        expect(deleting.state.sessionStatus, AppAuthSessionStatus.revoked);
+      },
+    );
+  });
 }

@@ -16,14 +16,19 @@ class SupabaseAuthRepository implements AuthRepository {
     SupabaseClient? client,
     GoogleSignIn? googleSignIn,
     AuthIdentityCache? identityCache,
+    Future<void> Function()? deleteMyAccount,
     this.googleWebClientId = AuthConfig.googleWebClientId,
   }) : _client = client ?? Supabase.instance.client,
        _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
-       _identityCache = identityCache ?? SharedPreferencesAuthIdentityCache();
+       _identityCache = identityCache ?? SharedPreferencesAuthIdentityCache(),
+       _deleteMyAccountOverride = deleteMyAccount;
 
   final SupabaseClient _client;
   final GoogleSignIn _googleSignIn;
   final AuthIdentityCache _identityCache;
+
+  /// เทสต์แทนการเรียก RPC ได้ เพราะ builder ของ Postgrest จำลองยาก
+  final Future<void> Function()? _deleteMyAccountOverride;
   final String googleWebClientId;
   bool _googleInitialized = false;
   AppAuthUser? _lastKnownUser;
@@ -197,6 +202,31 @@ class SupabaseAuthRepository implements AuthRepository {
     await _forgetUser();
   }
 
+  @override
+  Future<void> deleteAccount() async {
+    try {
+      // ลบ auth.users ของผู้เรียก แถวข้อมูลบน cloud หายตามด้วย cascade
+      await (_deleteMyAccountOverride?.call() ??
+          _client.rpc<void>('delete_my_account'));
+    } on Object catch (error) {
+      logAuthFailure('deleteAccount', error);
+      rethrow;
+    }
+    // บัญชีหายจาก server แล้ว ห้ามโยน error หลังจากนี้ ไม่งั้นผู้เรียกจะคิดว่า
+    // ยังลบไม่สำเร็จแล้วเก็บข้อมูลของบัญชีที่ไม่มีอยู่จริงไว้ต่อ
+    await _forgetUser();
+    if (_googleInitialized) {
+      try {
+        // ให้ครั้งหน้าที่เข้าสู่ระบบได้เลือกบัญชี Google ใหม่
+        await _googleSignIn.signOut();
+      } on Object {
+        // ไม่กระทบสิ่งที่ลบไปแล้ว
+      }
+    }
+    // ล้าง session บนเครื่อง การ sign out ฝั่ง server จะล้มเพราะ User ไม่มีแล้ว
+    await _clearLocalSession();
+  }
+
   Future<void> _remember(AppAuthUser user) async {
     _lastKnownUser = user;
     await _identityCache.write(user);
@@ -272,4 +302,9 @@ class GuestOnlyAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> deleteAccount() => Future<void>.error(
+    StateError('Guest-only builds have no account to delete.'),
+  );
 }

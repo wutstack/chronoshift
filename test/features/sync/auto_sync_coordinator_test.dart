@@ -7,6 +7,7 @@ import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
+import 'package:chronoshifts/features/auth/domain/repositories/local_account_data_repository.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/sync/application/auto_sync_coordinator.dart';
 import 'package:chronoshifts/features/sync/data/project_sync_service.dart';
@@ -41,6 +42,17 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     session = const AppAuthSession.signedOut();
+    changes.add(session);
+  }
+
+  /// สถานะซิงก์ตอนที่ server ถูกสั่งลบบัญชี
+  final syncStatusAtDelete = <SyncStatus>[];
+  SyncStatus Function()? readSyncStatus;
+
+  @override
+  Future<void> deleteAccount() async {
+    syncStatusAtDelete.add(readSyncStatus!());
+    session = const AppAuthSession.revoked();
     changes.add(session);
   }
 
@@ -87,6 +99,13 @@ class _NoGuestData implements GuestDataClaimRepository {
   );
 }
 
+class _LocalData implements LocalAccountDataRepository {
+  final deleted = <String>[];
+
+  @override
+  Future<void> deleteAllOf(String userId) async => deleted.add(userId);
+}
+
 class _Decisions implements GuestClaimDecisionStore {
   @override
   Future<String?> readDeclinedFingerprint(String userId) async => null;
@@ -108,12 +127,22 @@ void main() {
   late SyncCubit sync;
   late AutoSyncCoordinator coordinator;
   late int calls;
+  late _LocalData localData;
   Completer<ProjectSyncResult>? blocker;
 
   Future<void> build(AppAuthSession initial) async {
     owner = ActiveOwner();
     repository = _FakeAuthRepository(initial);
-    auth = AuthCubit(repository, owner, _NoGuestData(), _Decisions());
+    localData = _LocalData();
+    auth = AuthCubit(
+      repository,
+      owner,
+      _NoGuestData(),
+      _Decisions(),
+      localAccountData: localData,
+      waitForSyncIdle: () => sync.whenIdle(),
+    );
+    repository.readSyncStatus = () => sync.state.status;
     await auth.initialize();
     writes = SyncWriteNotifier();
     calls = 0;
@@ -329,4 +358,38 @@ void main() {
     expect(owner.userId, 'user-b');
     expect(calls, 2);
   });
+
+  test(
+    'ลบบัญชี รอซิงก์ที่วิ่งอยู่จบก่อนเรียก server และไม่มีซิงก์ใหม่หลังลบ',
+    () async {
+      blocker = Completer<ProjectSyncResult>();
+      addTearDown(() => blocker = null);
+      await build(const AppAuthSession.authenticated(_userA));
+      coordinator.start();
+      await _flush();
+      expect(calls, 1);
+      expect(sync.state.status, SyncStatus.syncing);
+
+      final deleting = auth.deleteAccount();
+      await _flush();
+      // ระหว่างรอ ทริกเกอร์อื่นต้องไม่เริ่มซิงก์รอบใหม่
+      writes.notify('user-a');
+      coordinator.onResume();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(repository.syncStatusAtDelete, isEmpty);
+      expect(calls, 1);
+
+      blocker!.complete(const ProjectSyncResult(rejected: 0, skippedOwner: 0));
+      await deleting;
+
+      expect(repository.syncStatusAtDelete, [SyncStatus.idle]);
+      expect(localData.deleted, ['user-a']);
+      expect(owner.isGuest, isTrue);
+
+      writes.notify('user-a');
+      coordinator.onResume();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(calls, 1);
+    },
+  );
 }

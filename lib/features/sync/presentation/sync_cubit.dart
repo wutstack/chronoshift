@@ -24,9 +24,30 @@ class SyncCubit extends Cubit<SyncState> {
   SyncCubit.forTest(this._syncNow) : super(const SyncState());
 
   final Future<ProjectSyncResult> Function() _syncNow;
+  Future<void>? _running;
 
   Future<void> syncNow() async {
     if (state.status == SyncStatus.syncing) return;
+    final run = _run();
+    _running = run;
+    try {
+      await run;
+    } finally {
+      if (identical(_running, run)) _running = null;
+    }
+  }
+
+  /// รอให้ซิงก์รอบที่กำลังวิ่งจบ ไม่มีรอบไหนวิ่งอยู่ก็คืนทันที
+  ///
+  /// ผู้เรียกต้องกันไม่ให้รอบใหม่เริ่มเอง เช่นลบบัญชีปิด auto-sync ก่อนรอ
+  Future<void> whenIdle() async {
+    // รอบที่จบอาจมีรอบตามหลังที่ถูกสั่งไว้ระหว่างนั้น
+    while (_running != null) {
+      await _running;
+    }
+  }
+
+  Future<void> _run() async {
     emit(
       SyncState(status: SyncStatus.syncing, lastSuccessAt: state.lastSuccessAt),
     );

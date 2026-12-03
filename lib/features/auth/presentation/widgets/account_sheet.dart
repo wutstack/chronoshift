@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/settings_row.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:chronoshifts/features/auth/presentation/widgets/delete_account_sheet.dart';
 import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -96,17 +99,47 @@ class AccountSheet extends StatelessWidget {
               ],
               if (state.needsGuestDecision)
                 _GuestClaimDecision(state: state)
-              else
+              else ...[
                 Text(
                   'ข้อมูลบัญชีเป็นแบบอ่านอย่างเดียวในเวอร์ชันนี้',
                   style: Theme.of(context).textTheme.bodySmall!.copyWith(
                     color: context.tokens.ink2,
                   ),
                 ),
+                const SizedBox(height: 18),
+                _DeleteAccountRow(state: state),
+              ],
             ],
           ],
         );
       },
+    );
+  }
+}
+
+class _DeleteAccountRow extends StatelessWidget {
+  const _DeleteAccountRow({required this.state});
+
+  final AuthState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final deleting = state.isDeletingAccount;
+    return SettingsRow(
+      icon: Icons.delete_forever_outlined,
+      label: 'ลบบัญชี',
+      // ใช้ไม่ได้ต้องบอกเหตุผลบนแถวเลย ไม่ใช่ให้กดแล้วค่อยรู้
+      subtitle: state.isOffline
+          ? 'ออฟไลน์อยู่ ต้องเชื่อมต่ออินเทอร์เน็ตก่อนจึงจะลบบัญชีได้'
+          : 'ลบบัญชีและข้อมูลของบัญชีนี้ถาวร',
+      danger: true,
+      busy: deleting,
+      onTap: state.canDeleteAccount
+          ? () {
+              hapticSelect(context);
+              unawaited(openDeleteAccountSheet(context));
+            }
+          : null,
     );
   }
 }
