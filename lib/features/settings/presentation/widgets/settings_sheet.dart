@@ -129,6 +129,9 @@ class _SectionLabel extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
           child: Semantics(
             header: true,
+            // Android ประกาศ heading จาก headingLevel เท่านั้น
+            // flag header ใช้กับ iOS
+            headingLevel: 2,
             child: Text(
               text,
               style: Theme.of(

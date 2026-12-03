@@ -28,6 +28,8 @@
 | ลดการเคลื่อนไหวแล้วเนื้อหาเดิมค้าง, สองขั้นซ้อนกัน, `AnimatedSwitcher`, `Duration.zero`, `disableAnimations` | [AnimatedSwitcher ค้างเนื้อหาเดิมหนึ่งเฟรม](animated-switcher-zero-duration-overlap.md) | แก้ในขั้นตอนลบบัญชี + automated regression 2026-12-03 |
 | `dart format` แก้ไฟล์ที่ไม่ได้แตะ, diff บวม, trailing comma หาย, tall style | [dart format แก้โค้ดเดิมทั้งไฟล์](dart-format-reformats-untouched-code.md) | ยืนยันอาการ + วิธีเลี่ยง 2026-12-03 |
 | เปิดแอปออฟไลน์แล้วขึ้น "ซิงก์ไม่สำเร็จ", `initialSession`, `ReplaySubject`, `AuthRetryableFetchException` unhandled, ไม่ได้รับ `tokenRefreshed` หลังเน็ตกลับ, auto-sync เริ่มก่อน refresh | [เปิดแอปออฟไลน์แล้วซิงก์ล้มและหยุดฟัง auth](offline-startup-sync-failure.md) | แก้ + automated regression + ตรวจบน Pixel AVD 2026-12-04 |
+| TalkBack ไม่พูด "Heading", `Semantics(header: true)`, `headingLevel`, `isHeader` ผ่านใน test แต่ Android ไม่ประกาศ, `role=ROLE_NONE` | [TalkBack ไม่ประกาศหัวข้อเป็น Heading](talkback-heading-not-announced.md) | แก้ + automated regression + ตรวจด้วย TalkBack 2026-12-04 |
+| ทดสอบ TalkBack ผ่าน adb, `input tap` กดปุ่มจริงแทนการอ่าน, `adb emu event send`, `Speaking fragment text`, `sendevent` Permission denied | [ขับ TalkBack ผ่าน adb](driving-talkback-over-adb.md) | ยืนยันอาการ + วิธีที่ใช้ได้ 2026-12-04 |
 
 ## วิธีใช้และบันทึกเคสใหม่
 

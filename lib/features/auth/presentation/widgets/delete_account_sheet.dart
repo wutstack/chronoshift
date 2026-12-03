@@ -191,6 +191,9 @@ class _FactList extends StatelessWidget {
       children: [
         Semantics(
           header: true,
+          // Android ประกาศ heading จาก headingLevel เท่านั้น
+          // flag header ใช้กับ iOS
+          headingLevel: 2,
           child: Text(
             title,
             style: text.titleMedium!.copyWith(
@@ -326,6 +329,7 @@ class _Confirmation extends StatelessWidget {
       children: [
         Semantics(
           header: true,
+          headingLevel: 2,
           child: Text('ยืนยันการลบบัญชี', style: text.titleMedium),
         ),
         const SizedBox(height: 6),
