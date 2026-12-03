@@ -7,9 +7,18 @@ analyzer:
     - "**/*.freezed.dart"
     - "**/*.drift.dart"
     - "**/generated/**"
+  language:
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    # Allow having @JsonKey on constructor parameters for Freezed
+    invalid_annotation_target: ignore
 
 linter:
   rules:
     # แอปนี้ไม่ใช่แพ็กเกจสาธารณะ การบังคับ doc comment ทุกสมาชิก public
     # ทำให้ไฟล์ widget เต็มไปด้วยคอมเมนต์ที่ไม่ได้บอกอะไรเพิ่ม
     public_member_api_docs: false
+
+formatter:
+  trailing_commas: automate
