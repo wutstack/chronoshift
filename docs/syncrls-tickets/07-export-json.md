@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Soft delete + sync_pending + migration v7
 
-**Status:** verification-needed
+**Status:** done
 
 - [x] เพิ่ม dependency `file_picker` ตัวเดียว (อนุมัติแล้วใน spec)
 - [x] ไฟล์มี `format`, `version`, `exportedAt` และ projects / tasks / events / subscriptions
@@ -15,5 +15,5 @@
 - [x] เทสต์ repository บน drift จริง: เนื้อหาครบ, owner isolation, ไม่มี `user_id`
 - [x] widget tests: สำเร็จ, ยกเลิก, ล้มเหลว + semantics/ตัวอักษรใหญ่
 - [x] ปิด standalone Manual Android smoke ของ Ticket 07: [07-export-json-android-smoke.md](07-export-json-android-smoke.md) — ไม่รันแยก; ย้ายไปทดสอบพร้อม Ticket 08 เป็น combined Export → Import round-trip smoke
-- [ ] Combined Ticket 07 + Ticket 08 Android smoke — ต้องครอบ export ไฟล์จริง, เปิดไฟล์, owner isolation, cancel, large text และ round-trip import ก่อนปิด verification ของ Ticket 07
+- [x] Combined Ticket 07 + Ticket 08 Android smoke ผ่านตาม [08-import-json-android-smoke.md](08-import-json-android-smoke.md) เมื่อ 2026-10-06 — ครอบ export ไฟล์จริง, เปิดไฟล์, owner isolation, cancel, large text และ round-trip import
 - [x] `flutter analyze` สะอาด · tests ผ่าน · coverage ≥ 80%

@@ -10,7 +10,7 @@
 - Standalone Manual Android smoke ของ Ticket 07: **ปิดโดยไม่รันแยก**
 - Manual verification ของ Export จะไปรัน **พร้อม Ticket 08 — Import JSON** เป็น combined Export → Import round-trip smoke บน Android จริง
 - Checklist ด้านล่างคงไว้เป็น requirement/reference ของฝั่ง Export เพื่อให้ Ticket 08 combined smoke ต้องครอบสิ่งเหล่านี้ครบ
-- Ticket 07 คงสถานะ `verification-needed` จน combined Ticket 07 + Ticket 08 Android smoke ผ่าน
+- Combined Ticket 07 + Ticket 08 Android smoke: **PASS — 2026-10-06** ผลอยู่ใน [08-import-json-android-smoke.md](08-import-json-android-smoke.md) Ticket 07 จึงปิดเป็น `done`
 
 ---
 
