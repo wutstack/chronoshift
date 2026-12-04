@@ -1,90 +1,131 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-09-12 · HEAD ตอนเขียน: `73a4900`
+อัปเดตล่าสุด: 2026-12-04 · HEAD ตอนเขียน: `debad20`
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
-## สถานะ v1
+## สรุปสั้น
 
-**โค้ดครบแล้ว** — ticket ทั้ง 14 ใบ commit แล้ว บวก migration safety net, migration refactor,
-ticket docs audit และ index ของ Events
+ticket ที่วางแผนไว้ **ปิดครบทุกใบ** ยังไม่มีแผนสำหรับเฟสถัดไป รอตัดสินใจตาม `docs/PRD.md` ข้อ 11
 
-Definition of Done ใน `spec-v1.md` มี 5 ข้อ:
+| ชุดงาน | ticket | สถานะ |
+|---|---|---|
+| v1 — สาม Lens, ตั้งค่า, a11y | `docs/tickets/` 14 ใบ | โค้ดครบ · DoD บนเครื่องจริงยังไม่ครบ (ดูด้านล่าง) |
+| Auth/Account | `docs/auth-tickets/` 01–06 | done ทุกใบ |
+| Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
+
+งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
+(`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),
+ให้ TalkBack อ่านหัวข้อเป็นหัวข้อ (`3d0b22c`), ร่าง PRD (`48bf3de`)
+
+## ด่วน — CI บน `main` แดงมาตั้งแต่ 2026-09-29
+
+workflow `ci` มีสอง job:
+
+- `analyze-and-test` **ผ่าน** — 964 เทสต์ผ่าน ข้าม 2, coverage 95.2% (run `47171862142` ที่ `debad20`)
+- `database-tests` **ล้มทุกรอบ** ตั้งแต่ `d8ccae6` (syncrls ticket 03) จนถึง HEAD
+  pgTAP ผ่าน แต่ step `Run SyncRemote contract against local Supabase` ล้มทั้ง 2 เทสต์ใน
+  `test/features/sync/supabase_sync_remote_contract_test.dart`:
+
+  ```
+  'package:gotrue/src/gotrue_client.dart': Failed assertion: line 478 pos 7: '_asyncStorage != null':
+  You need to provide asyncStorage to perform pkce flow.
+  GoTrueClient.signUp  ←  _authenticate (supabase_sync_remote_contract_test.dart:12)
+  ```
+
+**ยืนยันแล้ว:** ล้มด้วย assertion เดียวกันทั้ง 3 รอบที่สุ่มเปิดดู (`d8ccae6`, `09cedf1`, `0bad987`)
+
+**ข้อสันนิษฐาน (ยังไม่ได้ลอง):** เทสต์สร้าง `SupabaseClient(_url, _anonKey)` ตรง ๆ โดยไม่ส่ง
+`asyncStorage` ขณะที่ gotrue ใช้ PKCE เป็นค่าเริ่มต้น จึงไปสะดุด assertion ตอน `signUp`
+ทางที่น่าลองคือให้ client ในเทสต์ใช้ implicit flow
+(`authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit)`)
+
+**ผลกระทบ:** เอกสาร smoke ของ syncrls ticket 03 และ 04 อ้างว่า contract test นี้พิสูจน์ batch fallback
+และการ reject รายแถวบน Supabase จริง แต่ใน CI เทสต์นี้ยังไม่เคยผ่านเลย ยังไม่รู้ว่าเคยรันผ่านในเครื่องหรือไม่
+แก้แล้วให้บันทึกเคสลง `docs/troubleshooting/`
+
+ตรวจซ้ำ:
+
+```
+gh run list --limit 5
+gh run view <run-id> --log-failed
+```
+
+รันในเครื่องผ่าน Git Bash (ต้องเปิด Docker Desktop) ใช้คำสั่งเดียวกับ step ใน `.github/workflows/ci.yml`:
+
+```
+npx --yes supabase start
+eval "$(npx --yes supabase status -o env)"
+flutter test test/features/sync/supabase_sync_remote_contract_test.dart \
+  --dart-define=SUPABASE_TEST_URL="$API_URL" --dart-define=SUPABASE_TEST_ANON_KEY="$ANON_KEY"
+```
+
+## Definition of Done ของ v1 — ยังปิดไม่ครบ
 
 | ข้อ | สถานะ |
 |---|---|
-| `flutter analyze` สะอาด + coverage ≥ 80% ใน CI | ✅ พิสูจน์แล้ว (438+ เทสต์, 97.5%) |
-| ติดตั้งบน Android เครื่องจริง ใช้ได้ทั้งวันแบบออฟไลน์ ข้อมูลอยู่ครบ | ❌ ยังไม่พิสูจน์ |
-| สาม Lens อ่านข้อมูลชุดเดียวกันและอัปเดตตามกัน | ⚠️ มีเทสต์ แต่ยังไม่ยืนยันบนเครื่องจริง |
-| ไม่มี overflow ที่ตัวอักษร 1.0 และ 1.3 เท่า | ⚠️ มี `test/accessibility_polish_test.dart` แต่ยังไม่ยืนยันบนเครื่องจริง |
-| ธีมสว่าง/มืดถูกทั้งสองโหมด และจำค่าข้ามการเปิดแอป | ⚠️ มีเทสต์ แต่ยังไม่ยืนยันบนเครื่องจริง |
+| `flutter analyze` สะอาด + coverage ≥ 80% ใน CI | ✅ job `analyze-and-test` ผ่าน (964 เทสต์, 95.2%) — แต่ workflow ทั้งตัวแดงเพราะ `database-tests` |
+| ติดตั้งบน Android เครื่องจริง ใช้ได้ทั้งวันแบบออฟไลน์ ข้อมูลอยู่ครบ | ❌ ยังไม่มีบันทึกผล — smoke ของ Auth/Sync ใช้ APK โหมด release บนเครื่องจริงก็จริง แต่ตรวจแค่ flow ของแต่ละ ticket ไม่ใช่การใช้จริงทั้งวัน |
+| สาม Lens อ่านข้อมูลชุดเดียวกันและอัปเดตตามกัน | ⚠️ มีเทสต์ ยังไม่มีบันทึกการยืนยันบนเครื่องจริง |
+| ไม่มี overflow ที่ตัวอักษร 1.0 และ 1.3 เท่า | ⚠️ บนเครื่องจริงตรวจแล้วเฉพาะหน้า Auth (auth ticket 06 Scenario 9) ฝั่งสาม Lens มี automated regression หลายเคสใน `docs/troubleshooting/` แต่ยังไม่มีบันทึกบนเครื่องจริง |
+| ธีมสว่าง/มืดถูกทั้งสองโหมด และจำค่าข้ามการเปิดแอป | ⚠️ มีเทสต์ ยังไม่มีบันทึกการยืนยันบนเครื่องจริง |
 
-## ขั้นต่อไป — มีอย่างเดียว
+## ขั้นต่อไป — ตามลำดับ
 
-```
-flutter build apk --release
-```
+1. **ทำ CI ให้เขียว** (หัวข้อด่วนด้านบน) — ตราบใดที่ CI แดงอยู่ตลอด regression ใหม่จะจมหายไปกับความแดงเดิม
+2. **ปิด DoD v1 บนเครื่องจริง**
 
-แล้วลงเครื่องจริง ใช้จดงานจริงสักวัน
+   ```
+   flutter build apk --release
+   ```
 
-ตัว release ที่ค้างใน `build/` เป็นของ **24 ส.ค.** คือก่อน ticket 10-14 ทั้งหมด
-ยังไม่เคยเห็น Lens Sub, หน้าตั้งค่า, งาน a11y หรือ migration v5
+   ลงเครื่องจริง แล้วใช้จดงานจริงสักวัน ทั้งตอนเป็น Guest และ User ตอนออฟไลน์ด้วย
+   เหตุผลที่คุ้ม: บั๊กหลายตัวที่ผ่านมา (`90d7a36` นัดหมายไม่โผล่ในมุมมองวัน, `701d744` ชิปใน picker เพี้ยน,
+   `92089c2` เปิดแอปออฟไลน์แล้วซิงก์ล้ม) เจอจากการใช้จริงหรือจาก smoke ทั้งหมด เทสต์ทั้งชุดจับไม่ได้
+   **เจอบั๊ก → แก้และอัปเดต ticket ที่เกี่ยวกับบั๊กนั้น · ไม่เจอ → v1 จบ**
+3. **ตัดสินใจ 4 ข้อใน `docs/PRD.md` ข้อ 11** — เป้าหมายรอบหน้า (คุณภาพ MVP บน Android หรือซิงก์ข้ามเครื่อง),
+   แจ้งเตือนทำเลยหรือรอ, ชื่อบนสโตร์, onboarding หรือแค่ empty state
+4. **เขียน spec และ ticket ของเฟสถัดไป** ใช้รูปแบบเดียวกับ `spec-v1.md` / `syncrls-tickets/spec.md`
+   (Problem Statement, User Stories, Implementation Decisions, Testing Decisions, Out of Scope)
+   แล้วแตกเป็น ticket ที่มี `Blocked by` กระบวนการนี้ใช้ได้ผลมาแล้ว 29 ใบ
+   ทำข้อ 2 ก่อน — ถ้าใช้จริงแล้วเจอว่าดีไซน์บางอย่างไม่เวิร์ค สิ่งที่ควรอยู่ในเฟสถัดไปก็จะเปลี่ยนตาม
 
-เหตุผลที่ข้อนี้คุ้ม: fix สองตัวก่อนหน้า (`90d7a36` นัดหมายไม่โผล่ในมุมมองวัน,
-`701d744` ชิปใน picker เพี้ยน) มาจากการใช้จริงทั้งคู่ เทสต์ทั้งชุดจับไม่ได้
+## ทำก่อนปล่อยให้คนอื่นใช้ / ขึ้น Play Store
 
-**เจอบั๊ก → แก้ · ไม่เจอ → v1 จบ**
-
-## ทำตอนจะปล่อยให้คนอื่นใช้ (ยังไม่ต้องตอนนี้)
-
-- **release ยังเซ็นด้วย debug key** — `android/app/build.gradle.kts:30` ยังเป็น TODO
-  อัปขึ้น Play Store ไม่ได้ และถ้าเปลี่ยนไปใช้ key จริงทีหลัง เครื่องที่ลงตัวเก่าไว้
-  ต้องถอนแล้วลงใหม่ = ข้อมูลหาย ทำก่อนแจกครั้งแรก
-- **CI ไม่บิลด์ APK** — `.github/workflows/ci.yml` รันแค่ analyze/test/coverage
-  แปลว่าโค้ดที่คอมไพล์เป็นแอปไม่ได้ยังผ่าน CI ได้ เพิ่ม `flutter build apk --debug` ปิดช่องนี้
+- **release ยังเซ็นด้วย debug key** — `android/app/build.gradle.kts:34` ยังมี TODO ค้างอยู่
+  อัปขึ้น Play Store ไม่ได้ ถ้าเปลี่ยนไปใช้ key จริงทีหลัง เครื่องที่ลงตัวเก่าไว้ต้องถอนแล้วลงใหม่ ข้อมูลในเครื่องจะหาย
+  และต้องอัปเดต SHA-1 ใน Google Android OAuth client ให้ตรงกับ key ใหม่ ไม่งั้น Google sign-in จะใช้ไม่ได้
+  (ดู `docs/auth-tickets/06-auth-accessibility-release-verification-android-smoke.md`)
+- **Terms/Privacy ยังไม่มีปลายทางจริง** และยังไม่มี **web URL สำหรับขอลบบัญชี** ซึ่ง Play policy บังคับ
+  (Out of Scope ของ `docs/spec-auth.md` และ `docs/syncrls-tickets/spec.md`)
+- **CI ไม่บิลด์ APK** — `.github/workflows/ci.yml` มีแค่ analyze/test/coverage และ database tests
+  โค้ดที่คอมไพล์เป็นแอปไม่ได้จึงยังผ่าน CI ได้ ควรเพิ่ม `flutter build apk --debug`
 - **`kotlin.incremental=false`** — `android/gradle.properties:12` ใส่ไว้แก้ `compileDebugKotlin`
-  ล้มทุกครั้ง ลองเอาออกเป็นระยะดูว่า Kotlin แก้ให้หรือยัง (แค่ความเร็วบิลด์)
+  ที่ล้มทุกครั้ง ลองเอาออกเป็นระยะว่า Kotlin แก้ปัญหาแล้วหรือยัง (กระทบแค่ความเร็วบิลด์)
+
+## เลื่อนออกไปโดยตั้งใจ
+
+ยังไม่มี spec รวมของเฟสถัดไป มีแต่รายการที่ถูกเลื่อนกระจายอยู่ตามเอกสารต่าง ๆ:
+
+- `docs/spec-v1.md` หัวข้อ **Out of Scope** ที่ยังไม่ได้ทำ — แจ้งเตือน, iOS, หลายสกุลเงิน, ลาก Gantt, voice input, หลายภาษา
+- `docs/syncrls-tickets/spec.md` หัวข้อ **Out of Scope** — Supabase Realtime, sync สำหรับ Guest,
+  ล้าง tombstone, keep-alive กัน Supabase free tier pause, export แบบ CSV และ backup อัตโนมัติ, iOS/Web/desktop
+- `docs/spec-auth.md` — Google Auth บน iOS/Web/macOS/Windows
+- `docs/adr/0003` แจ้งเตือน
+- `docs/PRD.md` ข้อ 8 — ข้อเสนอลำดับเฟส (Phase 0–3) สำหรับรายการเหล่านี้
 
 ## กติกาที่ต้องจำถ้าแก้ฐานข้อมูล
 
-ตั้งแต่ `7d6d6d8` เป็นต้นมา ทุกครั้งที่ bump `schemaVersion` **ต้องมาพร้อม**:
+**Drift (ในเครื่อง)** — ตอนนี้ `schemaVersion` = 7 ตั้งแต่ `7d6d6d8` เป็นต้นมา ทุกครั้งที่ bump `schemaVersion` **ต้องมาพร้อม**:
 
 1. snapshot ใหม่ใน `drift_schemas/` (ดูวิธีใน `drift_schemas/README.md`)
 2. regenerate `test/core/database/generated_migrations/`
 3. migration test ที่พิสูจน์ว่าข้อมูลเดิมรอด
-4. พิสูจน์ว่าเทสต์กัดจริง — ถอด migration step ออกแล้วต้องแดง
+4. พิสูจน์ว่าเทสต์จับได้จริง — ถอด migration step ออกแล้วเทสต์ต้องแดง
 
 `onUpgrade` เป็น explicit mapping (`if (from < N)`) ไม่ใช่ loop `allTables` แล้ว
 จึงรองรับ `addColumn` / `createIndex` ได้ ไม่ใช่แค่เพิ่มตารางใหม่
 
-## Auth / Account phase
-
-Auth/Account มี spec และ tickets แล้วที่ `docs/spec-auth.md` และ `docs/auth-tickets/` โดย Ticket 01-05 ทำ ownership, Google sign-in, Guest claim, offline session และ multi-user isolation แล้ว Ticket 06 ปิดงาน accessibility + release verification
-
-ขอบเขต Auth รอบนี้ยัง **ไม่รวม** remote application-data Sync/RLS rollout, Delete Account, Google Auth สำหรับ iOS/Web/macOS/Windows และ Terms/Privacy destinations จริง ดู Android verification runbook ที่ `docs/auth-tickets/06-auth-accessibility-release-verification-android-smoke.md`
-
-## Phase 2 foundation — Sync/RLS → Export/Import → Delete Account
-
-มี spec และ ticket แล้ว (2026-09-28) ที่ [`docs/syncrls-tickets/`](syncrls-tickets/spec.md) ยังไม่เริ่มโค้ด
-ticket ที่เริ่มได้ทันที: **01** (soft delete + migration v7) และ **02** (Supabase schema + RLS + pgTAP) ทำคู่ขนานกันได้
-เหตุผลเรื่องกลไก sync อยู่ที่ `docs/adr/0005-sync-soft-delete-lww-server-cursor.md`
-
-## phase 2 เดิม — งานอื่นที่ยังไม่มี spec รวม
-
-ไม่มี `spec-v2.md` มีแต่ "รายการที่เลื่อนไป" กระจายอยู่:
-
-- `docs/spec-v1.md` หัวข้อ **Out of Scope** — sync, auth, แจ้งเตือน, iOS, หลายสกุลเงิน,
-  ลาก Gantt, export/backup, voice input, หลายภาษา
-- `docs/adr/0001` sync กลับมาพร้อมกันใน phase 2 · `0002` auth · `0003` แจ้งเตือน
-- `supabase/migrations/` — schema ฝั่ง Postgres ที่ version และ deploy ด้วย Supabase CLI; Drift v7 เป็น canonical model
-
-ถ้าจะทำต่อ ของที่ขาดคือ `docs/spec-v2.md` รูปแบบเดียวกับ v1 (Problem Statement,
-User Stories, Implementation Decisions, Definition of Done) แล้วแตกเป็น ticket ที่มี
-`Blocked by` เพราะกระบวนการนี้ใช้ได้ผลมาแล้ว 14 ใบ
-
-**แต่อย่าเพิ่งเขียนก่อนได้ใช้ v1 จริง** — ถ้าใช้แล้วเจอว่าบางอย่างในดีไซน์ไม่เวิร์ค
-มันจะเปลี่ยนสิ่งที่ควรอยู่ใน v2 ด้วย เขียนแผนก่อนใช้ของจริงคือเดา
-
-## ค้างอยู่เรื่องเดียว
-
-`docs/tickets/` ทุกใบ audit แล้ว ยกเว้นถ้าเจอบั๊กจากการใช้จริงแล้วแก้ ควรอัปเดตใบที่เกี่ยวด้วย
+**Supabase (cloud)** — schema อยู่ใน `supabase/migrations/` เทสต์ pgTAP อยู่ใน `supabase/tests/database/`
+Drift v7 ยังเป็น canonical model วิธีตรวจในเครื่องและ deploy อยู่ที่ `docs/supabase-deployment.md`
+เหตุผลของกลไก sync (soft delete, LWW, server cursor) อยู่ที่ `docs/adr/0005-sync-soft-delete-lww-server-cursor.md`
