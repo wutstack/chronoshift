@@ -1,10 +1,14 @@
 # ChronoShift
 
-แอปจัดการงานและเวลาส่วนตัว (ภาษาไทย) — ข้อมูลชุดเดียว มองผ่านสามมุม:
+แอปจัดการงานและเวลาส่วนตัว (ภาษาไทย) — ข้อมูลชุดเดียว เปิดมาเจอ **Today**
+(งาน นัดหมาย และค่าบริการของวันนี้) แล้วมองต่อผ่านสามมุม:
 **Space** (งานตามโปรเจกต์) · **Time** (ไทม์ไลน์กับรายวัน) · **Sub** (ค่าบริการรายรอบ)
 
-v1 ทำงานบนเครื่องล้วน ไม่ต้องต่อเน็ต ไม่มีระบบล็อกอิน — เหตุผลอยู่ใน
-[`docs/adr/`](docs/adr) และขอบเขตทั้งหมดอยู่ใน [`docs/spec-v1.md`](docs/spec-v1.md)
+ทำงานบนเครื่องเป็นหลัก ไม่ต่อเน็ตก็ใช้ได้ครบ เริ่มใช้แบบ Guest ได้ทันที
+เข้าสู่ระบบด้วย Google เพื่อซิงก์ข้ามเครื่องได้ตามต้องการ — เหตุผลอยู่ใน [`docs/adr/`](docs/adr)
+ขอบเขตอยู่ใน [`docs/spec-v1.md`](docs/spec-v1.md), [`docs/spec-auth.md`](docs/spec-auth.md),
+[`docs/done-tickets/syncrls-tickets/spec.md`](docs/done-tickets/syncrls-tickets/spec.md)
+และ [`docs/today-tickets/spec.md`](docs/today-tickets/spec.md)
 
 ## เริ่มต้น
 
@@ -56,9 +60,13 @@ dart run tool/check_coverage.dart      # บอกว่าผ่านไหม
 ไฟล์ที่ codegen สร้าง (`*.g.dart`, `*.freezed.dart`, `*.drift.dart`)
 ไม่ได้ commit ลง git จึงต้องให้ CI สร้างเองก่อน analyze เสมอ
 
+อีก job คือ `database-tests` รันเทสต์ pgTAP และ contract test ของการซิงก์กับ Supabase
+ที่เปิดในเครื่องของ CI (ตอนนี้แดงอยู่ ดู [`docs/NEXT.md`](docs/NEXT.md))
+
 ## แผนงาน
 
 ตั๋วงานที่ปิดแล้วอยู่ใน [`docs/done-tickets/`](docs/done-tickets) (v1, Auth/Account, Phase 2 foundation)
+ตั๋วที่กำลังทำอยู่ใน [`docs/today-tickets/`](docs/today-tickets) (หน้า Today + ปรับหน้าตา)
 สถานะล่าสุดและขั้นต่อไปอยู่ใน [`docs/NEXT.md`](docs/NEXT.md)
 กติกาสำหรับ agent ที่มาทำต่ออยู่ใน [`AGENTS.md`](AGENTS.md) และคำศัพท์ของโดเมน
 อยู่ใน [`CONTEXT.md`](CONTEXT.md)
