@@ -52,6 +52,7 @@ Future<void> _pumpApp(WidgetTester tester) async {
   await tester.pumpWidget(const ChronoShiftApp());
   await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
   await tester.pumpAndSettle();
+  await tapLens(tester, Lens.space);
 }
 
 Future<void> _switchOwner(

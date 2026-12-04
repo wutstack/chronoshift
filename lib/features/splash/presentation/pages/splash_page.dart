@@ -55,7 +55,7 @@ class _SplashPageState extends State<SplashPage>
 
   void _leave() {
     if (!mounted) return;
-    context.go(Lens.space.path);
+    context.go(Lens.today.path);
   }
 
   @override

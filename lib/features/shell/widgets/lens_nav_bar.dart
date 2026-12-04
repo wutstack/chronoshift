@@ -6,6 +6,8 @@ import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:flutter/material.dart';
 
 /// แถบล่าง: ปุ่มสลับ Lens แบบ pill กับปุ่ม + ที่เปลี่ยนสีตาม Lens
+///
+/// แต่ละช่องเป็นไอคอนเหนือชื่อ สี่ช่องจึงพอบนจอกว้าง 320 ที่ตัวอักษร 1.3 เท่า
 class LensNavBar extends StatelessWidget {
   const LensNavBar({
     required this.lenses,
@@ -15,7 +17,7 @@ class LensNavBar extends StatelessWidget {
     super.key,
   });
 
-  /// Lens ที่แสดงจริงในแถบ (ticket 13 จะซ่อน Sub ได้)
+  /// Lens ที่แสดงจริงในแถบ (ซ่อน Sub ได้จากตั้งค่า)
   final List<Lens> lenses;
   final Lens current;
   final ValueChanged<Lens> onSelect;
@@ -24,14 +26,17 @@ class LensNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final accent = current.accent;
+    // Today ไม่มีสีข้อมูลประจำ Lens ปุ่ม + จึงใช้พื้นทึบของธีม (ADR-0008)
+    final neutral = current == Lens.today;
+    final fab = neutral ? t.solid : current.accent.hex;
+    final fabInk = neutral ? t.solidFg : t.inkOnAccent;
     final media = MediaQuery.of(context);
     final bottomSystemInset = math.max(
       media.viewPadding.bottom,
       media.systemGestureInsets.bottom,
     );
 
-    // ปุ่มสามอันแบ่งความกว้างคงที่ ตัวใหญ่กว่านี้ชื่อ Lens จะเหลือตัวเดียว
+    // ช่องแบ่งความกว้างเท่ากัน ตัวใหญ่กว่านี้ชื่อ Lens จะเหลือตัวเดียว
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
       child: Container(
@@ -56,20 +61,25 @@ class LensNavBar extends StatelessWidget {
             const SizedBox(width: 11),
             Semantics(
               button: true,
-              label: 'เพิ่ม${current.label}',
+              // ticket 03 จะเปลี่ยนปุ่ม + ของ Today เป็นตัวเลือกหลายชนิด
+              label: neutral ? 'เพิ่มงาน' : 'เพิ่ม${current.label}',
               child: Container(
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: accent.hex,
+                  color: fab,
                   borderRadius: BorderRadius.circular(19),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.hex.withValues(alpha: 0.33),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+                  // เงาสีเดียวกับปุ่มใช้ได้กับสี Lens แต่พื้นทึบของ Today
+                  // ในธีมมืดเป็นสีสว่าง เงาจะกลายเป็นแสงฟุ้ง จึงใช้เงาของธีม
+                  boxShadow: neutral
+                      ? t.shadowCard
+                      : [
+                          BoxShadow(
+                            color: fab.withValues(alpha: 0.33),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                 ),
                 child: Material(
                   type: MaterialType.transparency,
@@ -79,7 +89,7 @@ class LensNavBar extends StatelessWidget {
                     child: Icon(
                       Icons.add_rounded,
                       size: 26,
-                      color: context.tokens.inkOnAccent,
+                      color: fabInk,
                     ),
                   ),
                 ),
@@ -172,7 +182,8 @@ class _Segment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final label = Theme.of(context).textTheme.labelLarge!;
+    final label = Theme.of(context).textTheme.labelSmall!;
+    final color = selected ? t.inkOf(lens.accent) : t.ink2;
 
     return Semantics(
       button: true,
@@ -182,27 +193,20 @@ class _Segment extends StatelessWidget {
         onTap: onTap,
         child: MinTapTarget(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected ? lens.accent.hex : t.dotIdle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    lens.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: label.copyWith(
-                      color: selected ? t.inkOf(lens.accent) : t.ink2,
-                    ),
+                // ไอคอนไม่ได้แทนคำ ชื่อ Lens ข้างล่างคือสิ่งที่ถูกอ่านออกเสียง
+                Icon(lens.icon, size: 20, color: color),
+                const SizedBox(height: 2),
+                Text(
+                  lens.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: label.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],

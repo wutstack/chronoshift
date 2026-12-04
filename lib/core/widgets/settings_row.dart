@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:flutter/material.dart';
 
 /// แถวในแผงตั้งค่า: ไอคอน ชื่อ คำอธิบาย และของท้ายแถว
@@ -47,7 +48,7 @@ class SettingsRow extends StatelessWidget {
     final showIcon =
         trailing == null ||
         MediaQuery.sizeOf(context).width >=
-            MediaQuery.textScalerOf(context).scale(_iconWithTrailingMinWidth);
+            scaledLength(context, _iconWithTrailingMinWidth);
 
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),

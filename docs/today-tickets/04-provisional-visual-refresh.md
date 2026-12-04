@@ -6,7 +6,7 @@
 
 **Status:** todo
 
-- [ ] หัวจอ: เอา `_LensBadge` ออก ปุ่มตั้งค่าย้ายไปขวาสุด กติกาจอแคบของปุ่มโปรเจกต์ยังผ่าน (`docs/troubleshooting/space-narrow-screen-layout.md`, `thai-text-squeezed-beside-controls.md`)
+- [ ] หัวจอ: เอา `_LensBadge` ออก ปุ่มตั้งค่าย้ายไปขวาสุด กติกาจอแคบของปุ่มโปรเจกต์ยังผ่าน (`docs/troubleshooting/space-narrow-screen-layout.md`, `thai-text-squeezed-beside-controls.md`) เกณฑ์ความกว้างใช้ `scaledLength` หรือวัดด้วย `singleLineWidth` ห้ามใช้ `TextScaler.scale(ความยาว)` (`nonlinear-font-scale-layout-thresholds.md`)
 - [ ] แถบล่าง: พื้น pill โปร่งแสงพร้อม `BackdropFilter` (ไม่เพิ่มแพ็กเกจ) และ contrast ของชื่อช่องยังผ่านบนพื้นที่เนื้อหาเลื่อนผ่าน
 - [ ] token: `radiusCard` 22, `shadowCard` ใหม่ทั้งสองธีม, token พื้นไล่เฉดของการ์ด "ถัดไป" ที่ตัวอักษรขาวผ่าน 4.5:1 ทั้งแผ่น ทุกค่าอยู่ใน `core/theme`
 - [ ] การเคลื่อนไหว: ช่องติ๊กและการยุบงานที่ติ๊กใน Today ใช้ `Duration.zero` เมื่อ `disableAnimations` (`docs/troubleshooting/animated-switcher-zero-duration-overlap.md`)

@@ -42,7 +42,7 @@ class TaskCard extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 6),
-          child: _DoneBox(
+          child: TaskDoneBox(
             done: task.done,
             accent: accent,
             onToggle: onToggleDone,
@@ -111,16 +111,27 @@ class TaskCard extends StatelessWidget {
 }
 
 /// ช่องติ๊กว่าเสร็จ — กดแล้วสั่นเบา ๆ และบอกสถานะให้ screen reader
-class _DoneBox extends StatelessWidget {
-  const _DoneBox({
+///
+/// Today ใช้ตัวเดียวกันนี้ ติ๊กงานจากหน้าไหนก็ต้องหน้าตาและเสียงเหมือนกัน
+class TaskDoneBox extends StatelessWidget {
+  const TaskDoneBox({
     required this.done,
     required this.accent,
     required this.onToggle,
+    this.taskTitle,
+    super.key,
   });
 
   final bool done;
   final PaletteColor accent;
   final VoidCallback onToggle;
+
+  /// ชื่องานที่ screen reader อ่านคู่กับสถานะ
+  ///
+  /// ใน Space แถวของงานอยู่ใต้หัวกลุ่มเสมอ ไล่ฟังตามลำดับก็รู้ว่าเป็นช่องของ
+  /// งานไหน แต่ Today ผสมงานจากทุกโปรเจกต์ไว้ในรายการเดียว ช่องติ๊กจึงต้อง
+  /// บอกชื่องานเอง
+  final String? taskTitle;
 
   void _tap(BuildContext context) {
     hapticSelect(context);
@@ -136,7 +147,7 @@ class _DoneBox extends StatelessWidget {
 
     return Semantics(
       checked: done,
-      label: done ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ',
+      label: [?taskTitle, if (done) 'เสร็จแล้ว' else 'ยังไม่เสร็จ'].join(' '),
       child: GestureDetector(
         onTap: () => _tap(context),
         child: MinTapTarget(

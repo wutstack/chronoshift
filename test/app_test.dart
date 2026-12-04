@@ -11,6 +11,7 @@ import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart
 import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
+import 'package:chronoshifts/features/today/presentation/pages/today_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,11 +19,12 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'helpers/app_widget_fixture.dart';
 
-/// เปิดแอปแล้วรอจน splash พาเข้า Space
+/// เปิดแอปแล้วรอจน splash พาเข้า Today แล้วไป Space
 Future<void> pumpToSpace(WidgetTester tester) async {
   await tester.pumpWidget(const ChronoShiftApp());
   await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 500));
+  await tapLens(tester, Lens.space);
 }
 
 Color? decorationColorOf(WidgetTester tester, Finder icon) {
@@ -47,23 +49,23 @@ void main() {
   });
 
   group('การเปิดแอป', () {
-    appTestWidgets('เริ่มที่ splash แล้วเข้า Space เองเมื่อครบเวลา', (
+    appTestWidgets('เริ่มที่ splash แล้วเข้า Today เองเมื่อครบเวลา', (
       tester,
     ) async {
       await tester.pumpWidget(const ChronoShiftApp());
 
       expect(find.byType(SplashPage), findsOneWidget);
-      expect(find.byType(SpacePage), findsNothing);
+      expect(find.byType(TodayPage), findsNothing);
 
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.byType(SplashPage), findsNothing);
-      expect(find.byType(SpacePage), findsOneWidget);
-      expect(find.text(Lens.space.title), findsOneWidget);
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(find.byType(SpacePage), findsNothing);
     });
 
-    appTestWidgets('ปิดอนิเมชันไว้ ก็ยังเข้า Space ได้', (tester) async {
+    appTestWidgets('ปิดอนิเมชันไว้ ก็ยังเข้า Today ได้', (tester) async {
       tester.view.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
       addTearDown(
@@ -76,7 +78,7 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      expect(find.byType(SpacePage), findsOneWidget);
+      expect(find.byType(TodayPage), findsOneWidget);
     });
   });
 
@@ -279,7 +281,7 @@ void main() {
     );
 
     appTestWidgets(
-      'อยู่ที่ Sub แล้วซ่อนแท็บ ต้องกลับ Space และแถบล่างเหลือสอง Lens',
+      'อยู่ที่ Sub แล้วซ่อนแท็บ ต้องกลับ Today และแถบล่างเหลือสาม Lens',
       (
         tester,
       ) async {
@@ -296,7 +298,16 @@ void main() {
         await tester.tap(find.byType(Switch));
         await tester.pumpAndSettle();
 
-        expect(find.text(Lens.space.title), findsOneWidget);
+        expect(find.byType(TodayPage), findsOneWidget);
+        for (final lens in [Lens.today, Lens.space, Lens.time]) {
+          expect(
+            find.descendant(
+              of: find.byType(LensNavBar),
+              matching: find.text(lens.label),
+            ),
+            findsOneWidget,
+          );
+        }
         expect(
           find.descendant(
             of: find.byType(LensNavBar),

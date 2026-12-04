@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
@@ -12,6 +13,8 @@ import 'package:chronoshifts/features/shell/add_dispatch.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
+import 'package:chronoshifts/features/today/domain/today_digest.dart';
+import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -36,13 +39,15 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hideSub = context.watch<SubVisibilityCubit>().state;
-    final visibleLenses = hideSub ? const [Lens.space, Lens.time] : Lens.values;
+    final visibleLenses = hideSub
+        ? const [Lens.today, Lens.space, Lens.time]
+        : Lens.values;
 
     return BlocListener<SubVisibilityCubit, bool>(
       listenWhen: (previous, current) => !previous && current,
       listener: (context, hidden) {
         if (hidden && navigationShell.currentIndex == Lens.sub.index) {
-          navigationShell.goBranch(Lens.space.index);
+          navigationShell.goBranch(Lens.today.index);
         }
       },
       child: Scaffold(
@@ -92,15 +97,21 @@ class _Header extends StatelessWidget {
     // ต้นแบบกว้าง 390 จอแคบกว่านั้นปุ่มโปรเจกต์กับป้าย Lens จะบีบชื่อหน้าจนอ่าน
     // ไม่ออก ป้ายซ้ำกับแถบล่างอยู่แล้วจึงถอยก่อน
     final width = MediaQuery.sizeOf(context).width;
-    final scaler = MediaQuery.textScalerOf(context);
-    final roomy = width >= scaler.scale(390);
+    final roomy = width >= scaledLength(context, 390);
     // แคบกว่านี้ชื่อหน้าถูกตัดแม้ป้ายจะถอยแล้ว ต้องลดปุ่มโปรเจกต์เหลือไอคอนด้วย
-    final compact = width < scaler.scale(320);
-    // Time มีสามมุมมองย่อย คำบรรยายจึงเปลี่ยนตามที่เปิดอยู่
-    // ไม่ใช่ค่าคงที่ของ Lens เหมือนอีกสองตัว
-    final subtitle = lens == Lens.time
-        ? context.watch<TimeViewCubit>().state.subtitle
-        : lens.subtitle;
+    final compact = width < scaledLength(context, 320);
+    // Today เป็นวันนี้เสมอ หัวข้อจึงเป็นวันที่ คำบรรยายเป็นวันในสัปดาห์
+    // กับคำทักทาย
+    // ส่วน Time มีสามมุมมองย่อย คำบรรยายเปลี่ยนตามที่เปิดอยู่
+    final now = lens == Lens.today
+        ? context.watch<TodayCubit>().state.now
+        : null;
+    final title = now == null ? lens.title : thaiFullDate(now);
+    final subtitle = switch (lens) {
+      Lens.today => '${thaiWeekday(now!)} · ${todayGreeting(now)}',
+      Lens.time => context.watch<TimeViewCubit>().state.subtitle,
+      _ => lens.subtitle,
+    };
     final subtitleStyle = text.bodySmall!.copyWith(color: t.ink2);
     final subtitleText = Text(
       subtitle,
@@ -154,7 +165,7 @@ class _Header extends StatelessWidget {
               MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.3,
                 child: Text(
-                  lens.title,
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.titleLarge,

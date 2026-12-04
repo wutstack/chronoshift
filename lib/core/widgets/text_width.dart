@@ -15,3 +15,20 @@ double singleLineWidth(BuildContext context, String text, TextStyle style) {
   painter.dispose();
   return width;
 }
+
+/// ขนาดตัวอักษรของเนื้อหาที่ใช้เป็นตัวแทนอัตราขยายของทั้งจอ
+const _bodyFontSize = 14.0;
+
+/// ความยาวที่ขยายตามตัวอักษรของเนื้อหา ใช้เป็นเกณฑ์ว่า "จอกว้างพอไหม"
+///
+/// ห้ามใช้ `TextScaler.scale(ความยาว)` แทน — Android 14 ขึ้นไปขยายตัวอักษร
+/// แบบไม่เป็นเส้นตรง ขนาดใหญ่ขยายน้อยกว่าขนาดเล็ก `scale(390)` จึงถูกอ่านเป็น
+/// ตัวอักษรขนาด 390 ซึ่งแทบไม่ขยาย ทั้งที่ข้อความบนจอขยายเกือบเต็มอัตรา
+/// เกณฑ์จึงไม่เคยถูกข้าม ตัวอักษรขยายแบบเส้นตรงได้ค่าเท่าเดิม
+/// (docs/troubleshooting/nonlinear-font-scale-layout-thresholds.md)
+double scaledLength(BuildContext context, double length) =>
+    textScaleOf(MediaQuery.textScalerOf(context)) * length;
+
+/// อัตราขยายของ [scaler] ที่ขนาดตัวอักษรของเนื้อหา
+double textScaleOf(TextScaler scaler) =>
+    scaler.scale(_bodyFontSize) / _bodyFontSize;

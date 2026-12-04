@@ -49,6 +49,7 @@ import 'package:chronoshifts/features/time/domain/repositories/event_repository.
 import 'package:chronoshifts/features/time/domain/usecases/event_usecases.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
+import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
@@ -318,6 +319,15 @@ void configureDependencies({
         updateSubscription: getIt<UpdateSubscription>(),
         deleteSubscription: getIt<DeleteSubscription>(),
         toggleSubscriptionAutoRenew: getIt<ToggleSubscriptionAutoRenew>(),
+      ),
+      dispose: (cubit) => cubit.close(),
+    )
+    // ระดับ shell เพราะหัวจอของ shell ต้องอ่านวันที่กับคำทักทายของ Today
+    ..registerLazySingleton<TodayCubit>(
+      () => TodayCubit(
+        watchTasks: getIt<WatchTasks>(),
+        watchEventsByDate: getIt<WatchEventsByDate>(),
+        watchSubscriptions: getIt<WatchSubscriptions>(),
       ),
       dispose: (cubit) => cubit.close(),
     );

@@ -39,6 +39,8 @@ import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.da
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
+import 'package:chronoshifts/features/today/domain/today_digest.dart';
+import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -830,10 +832,12 @@ void main() {
       configureDependencies(database: AppDatabase(NativeDatabase.memory()));
     });
 
+    /// เปิดแอปแล้วไป Space — หัวจอของ Space มีของให้บีบมากที่สุด
     Future<void> pumpShell(WidgetTester tester) async {
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 500));
+      await tapLens(tester, Lens.space);
     }
 
     Future<void> go(WidgetTester tester, Lens lens) async {
@@ -888,6 +892,10 @@ void main() {
                 .toSet()
                 .length;
 
+            await go(tester, Lens.today);
+            final now = getIt<TodayCubit>().state.now;
+            expect(lines('${thaiWeekday(now)} · ${todayGreeting(now)}'), 1);
+            expect(lines(thaiFullDate(now)), 1);
             await go(tester, Lens.space);
             expect(lines(Lens.space.subtitle), 1);
             await go(tester, Lens.time);

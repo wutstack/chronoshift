@@ -2,6 +2,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:flutter/material.dart';
 
@@ -34,7 +35,7 @@ class TimeViewToggle extends StatelessWidget {
           final segmentWidth = constraints.maxWidth / TimeView.values.length;
           // จอแคบหรือตัวอักษรใหญ่ ไอคอนจะเบียดชื่อมุมมองจนถูกตัด ชื่อสำคัญกว่า
           final showIcons =
-              segmentWidth >= MediaQuery.textScalerOf(context).scale(84);
+              segmentWidth >= scaledLength(context, 84);
 
           return Stack(
             children: [

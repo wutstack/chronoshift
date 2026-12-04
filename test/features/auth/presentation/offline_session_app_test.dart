@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/features/auth/domain/auth_session.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
@@ -122,6 +123,7 @@ void main() {
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 500));
+      await tapLens(tester, Lens.space);
 
       expect(find.byType(SpacePage), findsOneWidget);
       expect(find.text('T4 USER A ONLY'), findsOneWidget);
@@ -152,6 +154,7 @@ void main() {
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 500));
+      await tapLens(tester, Lens.space);
 
       expect(find.byType(SpacePage), findsOneWidget);
       expect(find.text('OFFLINE USER PROJECT'), findsOneWidget);

@@ -83,6 +83,7 @@ Future<void> pumpToSpace(WidgetTester tester) async {
   await tester.pumpWidget(const ChronoShiftApp());
   await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
   await tester.pumpAndSettle();
+  await tapLens(tester, Lens.space);
 }
 
 /// กดปุ่ม + ที่แถบล่าง (คนละปุ่มกับ "+ โปรเจกต์" บนหัวจอ) แล้วบันทึกงานหนึ่งใบ

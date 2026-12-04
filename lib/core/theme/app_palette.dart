@@ -35,7 +35,20 @@ class PaletteColor {
   final Color light;
 }
 
-// ── accent ของสาม Lens ────────────────────────────────────────
+// ── accent ของ Lens  ────────────────────────────────────────
+/// Today ไม่มีข้อมูลของตัวเอง จึงไม่มีสีข้อมูลประจำ Lens (ADR-0008)
+///
+/// เป็นสีกลางของหมึก ให้แถบล่างหยิบพื้นอ่อนกับตัวอักษรผ่าน `AppTokens` ได้
+/// ทางเดียวกับ Lens อื่น ส่วนปุ่ม + ของ Today ใช้พื้นทึบ `solid` ของธีมแทน
+const todayAccent = PaletteColor(
+  id: 'today',
+  name: 'Today',
+  hex: Color(0xFF8A867C),
+  soft: Color(0xFFEFEDE7),
+  deep: Color(0xFF23211C),
+  light: Color(0xFFF2EFE8),
+);
+
 const spaceAccent = PaletteColor(
   id: 'space',
   name: 'Space',

@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -204,8 +205,7 @@ class AppDateRangeFields extends StatelessWidget {
       builder: (context, constraints) {
         final fieldWidth = (constraints.maxWidth - _gap) / 2;
         final fits =
-            fieldWidth >=
-            MediaQuery.textScalerOf(context).scale(_minFieldWidth);
+            fieldWidth >= scaledLength(context, _minFieldWidth);
         if (!fits) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

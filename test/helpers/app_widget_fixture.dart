@@ -1,4 +1,6 @@
 import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,4 +22,19 @@ void appTestWidgets(String description, WidgetTesterCallback callback) {
     });
     await callback(tester);
   });
+}
+
+/// แตะช่องของ [lens] บนแถบล่าง
+///
+/// แอปเปิดมาที่ Today (ADR-0008) เทสต์ที่ต้องเริ่มจาก Lens อื่นเรียกตัวนี้
+/// หลัง splash ใช้ `pump` แทน `pumpAndSettle` เพราะบางจอมีวงหมุนไม่หยุด
+Future<void> tapLens(WidgetTester tester, Lens lens) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(LensNavBar),
+      matching: find.text(lens.label),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
 }

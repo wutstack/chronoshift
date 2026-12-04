@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
-import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
@@ -17,11 +16,11 @@ import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.da
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/join_meeting.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Lens Time — ไทม์ไลน์ (ticket 07) และมุมมองรายวัน (ticket 08)
 class TimePage extends StatefulWidget {
@@ -158,21 +157,7 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
       // มุมมองงานจึงต้องมีทางสร้างงานของตัวเอง
       onAddTask: () =>
           unawaited(openTaskSheet(context, defaultDate: day.state.date)),
-      onJoinMeeting: (uri) => unawaited(_joinMeeting(uri)),
+      onJoinMeeting: (uri) => unawaited(joinMeeting(context, uri)),
     );
-  }
-
-  /// ออกนอกแอปไปให้แอปประชุมจับลิงก์ ไม่ใช่เปิด webview ในแอป
-  Future<void> _joinMeeting(Uri uri) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } on Object {
-      // บางแพลตฟอร์มโยนแทนการคืน false เมื่อไม่มีแอปรับลิงก์
-      // ผลต่อผู้ใช้เหมือนกัน
-    }
-    if (opened || !mounted) return;
-
-    showAppMessage(ScaffoldMessenger.of(context), 'เปิดลิงก์ประชุมไม่ได้');
   }
 }

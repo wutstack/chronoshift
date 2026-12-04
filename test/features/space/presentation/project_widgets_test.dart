@@ -1,6 +1,7 @@
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
@@ -835,6 +836,7 @@ void main() {
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
+      await tapLens(tester, Lens.space);
 
       await tester.tap(find.text('โปรเจกต์'));
       await tester.pumpAndSettle();
@@ -859,6 +861,7 @@ void main() {
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
+      await tapLens(tester, Lens.space);
 
       await tester.tap(find.text('โปรเจกต์'));
       await tester.pumpAndSettle();
@@ -954,6 +957,7 @@ void main() {
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
+      await tapLens(tester, Lens.space);
 
       await tester.tap(find.text('โปรเจกต์'));
       await tester.pumpAndSettle();
@@ -972,6 +976,7 @@ void main() {
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
+      await tapLens(tester, Lens.space);
       await tester.tap(find.text('โปรเจกต์'));
       await tester.pumpAndSettle();
 
@@ -1002,6 +1007,7 @@ Future<void> pumpAppWithProject(WidgetTester tester, String name) async {
   await tester.pumpWidget(const ChronoShiftApp());
   await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
   await tester.pumpAndSettle();
+  await tapLens(tester, Lens.space);
 
   await tester.tap(find.text('โปรเจกต์'));
   await tester.pumpAndSettle();

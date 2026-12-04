@@ -53,3 +53,11 @@ fvm flutter test test/ui_regression_test.dart --plain-name "หัวจอไ�
 ```
 
 `androidTapTargetGuideline` กับ `labeledTapTargetGuideline` ไม่จับอาการ 1 และ 2 เพราะมันตรวจเฉพาะโหนดที่มี action แตะอยู่แล้ว ต้องไล่หาโหนดที่เป็นปุ่มแต่ไม่มี action แตะเอง
+
+## อาการ 3: ปุ่มเล็กในแถวหัวข้อได้กรอบทั้งแถว (2026-12-04)
+
+พบใน Android smoke ของ Today: ปุ่ม "ดูทั้งหมด" ท้ายหัวหมวดเป็น `Semantics(button: true, label: 'เปิด Space')` โดยไม่มี `container` ป้ายและ action แตะจึงไปรวมกับโหนดของแถวหัวหมวดทั้งแถว `uiautomator dump` ได้กรอบ `[48,1248][1232,1440]` ทั้งที่ปุ่มกว้างแค่ ~230px TalkBack ไฮไลต์ทั้งแถว และแตะกลางกรอบนั้นแล้วไม่โดนปุ่ม
+
+แก้: ใส่ `container: true` ให้ปุ่ม กรอบเหลือ `[1004,1290][1232,1434]` และ TalkBack อ่าน "เปิด Space, Button, Double-tap to activate" ส่วนหัวหมวดยังอ่าน "งานวันนี้ 3 รายการ, Heading"
+
+Regression: `today_page_test.dart` ตรวจว่ากรอบของ "เปิด Space/Time/Sub" กว้างน้อยกว่า 200 ถอด `container` ออกแล้วเทสต์ล้ม (กว้าง 368)

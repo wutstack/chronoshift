@@ -83,8 +83,7 @@ class SubscriptionCard extends StatelessWidget {
                             priceStyle,
                           );
                       final stacked =
-                          nameRoom <
-                          MediaQuery.textScalerOf(context).scale(_minNameWidth);
+                          nameRoom < scaledLength(context, _minNameWidth);
                       final identity = Row(
                         children: [
                           Container(
@@ -465,7 +464,7 @@ class BillingCountdownChip extends StatelessWidget {
 /// ปุ่มสลับต่ออายุอัตโนมัติ — กดจากการ์ดได้เลยโดยไม่ต้องเปิดฟอร์ม
 ///
 /// เป็น `GestureDetector` แยกซ้อนอยู่ในการ์ดที่ก็แตะแล้วเปิดฟอร์มได้เหมือนกัน
-/// รูปแบบเดียวกับ `_DoneBox` ใน `TaskCard` ของ Space — วงแขนของท่าทางจะให้
+/// รูปแบบเดียวกับ `TaskDoneBox` ใน `TaskCard` ของ Space — วงแขนของท่าทางจะให้
 /// ตัวที่อยู่ในสุดกินคลิกไปเอง ไม่ต้องหยุดการลามของอีเวนต์เอง
 class _AutoRenewToggle extends StatelessWidget {
   const _AutoRenewToggle({required this.autoRenew, required this.onTap});

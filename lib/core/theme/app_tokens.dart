@@ -117,9 +117,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// — ตัวที่เปลี่ยนตามธีมคือพื้นอ่อน ไม่ใช่พื้นทึบ
   Color get inkOnAccent => const Color(0xFFFFFFFF);
 
-  /// สีของจุดบอกสถานะที่ยังไม่ถูกเลือกในแถบล่าง
-  Color get dotIdle => dark ? const Color(0xFF5C584F) : const Color(0xFFC7C3B9);
-
   /// เส้นขอบของตัวควบคุมที่ยังไม่ถูกเลือก เช่น ช่องติ๊กที่ยังไม่ติ๊ก
   ///
   /// เข้มกว่า [line] เพราะเป็นขอบของสิ่งที่กดได้ ไม่ใช่เส้นแบ่งเฉย ๆ

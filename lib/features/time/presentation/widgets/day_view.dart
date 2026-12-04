@@ -14,6 +14,7 @@ import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/day_agenda.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/event_kind_style.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/join_meeting.dart';
 import 'package:flutter/material.dart';
 
 /// เนื้อหาที่หน้า Day แสดง โดยยังใช้ตัวเลือกวันที่และ layout เดิมร่วมกัน
@@ -633,7 +634,7 @@ class _EventCard extends StatelessWidget {
                 conflicting: conflictWith != null,
               ),
               if (meetingUri != null)
-                _JoinButton(onTap: () => onJoinMeeting(meetingUri)),
+                JoinMeetingButton(onTap: () => onJoinMeeting(meetingUri)),
             ],
           ),
           // บอกด้วยไอคอนและข้อความว่าชนกับนัดไหน ไม่ใช่สื่อด้วยสีอย่างเดียว
@@ -771,56 +772,6 @@ class _TimeChip extends StatelessWidget {
             ).textTheme.labelSmall!.copyWith(color: foreground),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _JoinButton extends StatelessWidget {
-  const _JoinButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-
-    return Semantics(
-      button: true,
-      label: 'เข้าประชุม',
-      child: GestureDetector(
-        // แตะปุ่มนี้ต้องไม่เปิดฟอร์มแก้ไขข้างหลังไปด้วย — GestureDetector
-        // ตัวในชนะการชิงท่าทางอยู่แล้ว แต่ต้องเป็น opaque ไม่ใช่ปล่อยผ่าน
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: MinTapTarget(
-          child: ExcludeSemantics(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: timeAccent.deep,
-                borderRadius: BorderRadius.circular(radiusStatusChip),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.videocam_rounded,
-                    size: 13,
-                    color: t.inkOnAccent,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    'เข้าประชุม',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall!.copyWith(color: t.inkOnAccent),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
