@@ -11,21 +11,21 @@
 ## อ่านก่อนเริ่มทุก ticket
 
 1. `docs/spec-v1.md` — spec ของ v1 เป็นเอกสารหลัก **แทนที่** `spec/CONTEXT.md` ที่เป็นเอกสารส่งมอบจากดีไซน์
-2. ถ้าทำ Auth/Account phase ให้อ่าน `docs/spec-auth.md` เพิ่ม และใช้ `docs/auth-tickets/` แทน `docs/tickets/` สำหรับลำดับงาน Auth
-   ถ้าทำ Sync/RLS, Export/Import หรือ Delete Account ให้อ่าน `docs/syncrls-tickets/spec.md` และทำ ticket ใน `docs/syncrls-tickets/` ตามลำดับ blocked-by
+2. ถ้าแตะงาน Auth/Account ให้อ่าน `docs/spec-auth.md` เพิ่ม
+   ถ้าแตะงาน Sync/RLS, Export/Import หรือ Delete Account ให้อ่าน `docs/done-tickets/syncrls-tickets/spec.md` เพิ่ม
 3. `CONTEXT.md` — glossary ใช้คำตามนี้ทั้งในโค้ดและบนจอ
 4. `docs/adr/` — เหตุผลของ decision หลัก รวมทั้ง offline-first และ Auth/Guest boundary
-5. `docs/tickets/` — ticket v1 ทั้ง 14 ใบ; `docs/auth-tickets/` — ticket Auth/Account ทำตามลำดับ blocked-by; `docs/syncrls-tickets/` — ticket Phase 2 foundation (Sync/RLS → Export/Import → Delete Account)
+5. `docs/done-tickets/` — ticket ที่ปิดแล้ว พร้อมผล Android smoke: `tickets/` (v1 ทั้ง 14 ใบ), `auth-tickets/` (Auth/Account), `syncrls-tickets/` (Phase 2 foundation: Sync/RLS → Export/Import → Delete Account) ใช้ดูเหตุผลและหลักฐานของพฤติกรรมที่มีอยู่แล้ว
 6. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget (ยกเว้นหน้าตาของ Space ดู ADR-0006)
 
 ## กติกาที่ห้ามแหก
 
-- งาน v1 **ไม่เพิ่ม dependency** นอกรายการใน `docs/spec-v1.md` โดยไม่ถามก่อน; งาน Auth/Account เพิ่มได้เฉพาะ dependency ที่จำเป็นต่อ provider/config ตาม `docs/spec-auth.md` และ ticket ที่กำลังทำ ห้ามพ่วงของที่ไม่เกี่ยว; งาน `docs/syncrls-tickets/` เพิ่มได้เฉพาะ `file_picker` (ticket 07) นอกนั้นถามก่อน
+- งาน v1 **ไม่เพิ่ม dependency** นอกรายการใน `docs/spec-v1.md` โดยไม่ถามก่อน; งาน Auth/Account เพิ่มได้เฉพาะ dependency ที่จำเป็นต่อ provider/config ตาม `docs/spec-auth.md` และ ticket ที่กำลังทำ ห้ามพ่วงของที่ไม่เกี่ยว; งาน `docs/done-tickets/syncrls-tickets/` เพิ่มได้เฉพาะ `file_picker` (ticket 07) นอกนั้นถามก่อน
 - **ไม่ hardcode สีหรือขนาดตัวอักษรใน widget** ทุกอย่างมาจาก `AppTheme` / จานสีใน `core/theme`
 - **กติกาโดเมนอยู่ในชั้น domain เป็น Dart ล้วน** ไม่ใช่ในวิดเจ็ต และรับ "วันนี้" เป็นพารามิเตอร์เสมอ
 - **repository อ่านข้อมูลคืนเป็น `Stream`** จาก `watch()` ของ drift ไม่ใช่ `Future`
 - **ห้าม cache "วันนี้" ไว้ในตัวแปรระดับโมดูล**
-- **v1 เดิมไม่มีแนวคิด "ผู้ใช้"** ตาม ADR-0002; เมื่อทำ `docs/auth-tickets/` ให้ใช้ model `Guest` / `User` / `Account` จาก `CONTEXT.md` และ `docs/spec-auth.md` แทน
+- **v1 เดิมไม่มีแนวคิด "ผู้ใช้"** ตาม ADR-0002; เมื่อแตะงาน Auth/Account ให้ใช้ model `Guest` / `User` / `Account` จาก `CONTEXT.md` และ `docs/spec-auth.md` แทน
 - ทุก ticket ต้องมาพร้อมเทสต์ CI บังคับ coverage 80%
 
 ## คำสั่งที่ใช้บ่อย

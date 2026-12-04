@@ -58,6 +58,7 @@ dart run tool/check_coverage.dart      # บอกว่าผ่านไหม
 
 ## แผนงาน
 
-ตั๋วงานทั้ง 14 ใบอยู่ใน [`docs/tickets/`](docs/tickets) เรียงตามลำดับ blocked-by
+ตั๋วงานที่ปิดแล้วอยู่ใน [`docs/done-tickets/`](docs/done-tickets) (v1, Auth/Account, Phase 2 foundation)
+สถานะล่าสุดและขั้นต่อไปอยู่ใน [`docs/NEXT.md`](docs/NEXT.md)
 กติกาสำหรับ agent ที่มาทำต่ออยู่ใน [`AGENTS.md`](AGENTS.md) และคำศัพท์ของโดเมน
 อยู่ใน [`CONTEXT.md`](CONTEXT.md)

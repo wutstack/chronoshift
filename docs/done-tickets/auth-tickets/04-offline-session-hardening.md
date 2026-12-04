@@ -18,6 +18,6 @@
 - [x] router/shell tests ยืนยันว่าไม่มี login gate และ dataset ไม่เปลี่ยนเพราะ transient network state
 - [x] Manual Android smoke ตาม `04-offline-session-hardening-android-smoke.md` ผ่านครบ
 
-**Manual smoke checklist:** `docs/auth-tickets/04-offline-session-hardening-android-smoke.md`
+**Manual smoke checklist:** `docs/done-tickets/auth-tickets/04-offline-session-hardening-android-smoke.md`
 
 **เสร็จเมื่อ:** offline-first ยังเป็นจริงหลังเพิ่ม Auth · transient failure ไม่ทำให้ User หลุด dataset · confirmed revoke ปลอดภัย · analyze/test ผ่าน · coverage ยัง ≥ 80% · manual Android smoke ผ่าน

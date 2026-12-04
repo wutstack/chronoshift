@@ -20,6 +20,6 @@
 - [x] มี presentation test ยืนยันว่า owner/dataset ไม่เปลี่ยนก่อน flow claim/decline จบชัดเจน
 - [x] มี manual Android smoke-test สำหรับ claim/decline/restart/multi-user และทดสอบผ่านบนเครื่องจริงหรือ tester build
 
-**Manual smoke checklist:** `docs/auth-tickets/03-claim-guest-data-android-smoke.md`
+**Manual smoke checklist:** `docs/done-tickets/auth-tickets/03-claim-guest-data-android-smoke.md`
 
 **เสร็จเมื่อ:** claim มี atomicity ครบทั้ง 4 ตาราง · decline/retry ปลอดภัย · ไม่มีข้อมูลข้าม User · analyze/test ผ่าน · coverage ยัง ≥ 80% · manual Android smoke ผ่าน

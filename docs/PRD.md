@@ -274,7 +274,7 @@ ChronoShift รวมสามอย่างนี้ในแอปเดี�
 - คำศัพท์: `CONTEXT.md`  
 - สเปกพฤติกรรม v1: `docs/spec-v1.md`  
 - สเปกบัญชี: `docs/spec-auth.md`  
-- กติกา agent / ตั๋ว: `AGENTS.md`, `docs/tickets/`  
+- กติกา agent / ตั๋ว: `AGENTS.md`, `docs/done-tickets/tickets/`  
 - รันโปรเจกต์: Flutter **3.44.0** (fvm) → `pub get` → `build_runner` → `flutter run`
 
 ---

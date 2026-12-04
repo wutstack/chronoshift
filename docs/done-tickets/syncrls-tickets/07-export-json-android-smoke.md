@@ -2,7 +2,7 @@
 
 เอกสารนี้ใช้ตรวจ Ticket 07 บน Android เครื่องจริง หลัง code review และ automated verification ผ่านแล้ว โดยเน้นสิ่งที่ CI/widget test พิสูจน์แทน Android platform จริงไม่ได้: การเปิด system save picker, เลือกตำแหน่งบันทึก, ได้ไฟล์จริง, เปิดไฟล์จาก Android ได้, JSON ที่ออกมาถูก scope ตาม active identity และยังใช้งานได้เมื่อสลับ Guest/User
 
-> Source of truth: [07-export-json.md](07-export-json.md), ส่วน Export / Import ใน [spec.md](spec.md), และ ownership boundary ใน [../spec-auth.md](../spec-auth.md)
+> Source of truth: [07-export-json.md](07-export-json.md), ส่วน Export / Import ใน [spec.md](spec.md), และ ownership boundary ใน [../spec-auth.md](../../spec-auth.md)
 
 ## สถานะ
 

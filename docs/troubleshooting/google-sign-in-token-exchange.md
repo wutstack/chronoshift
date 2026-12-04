@@ -73,8 +73,8 @@ fvm dart run tool/check_coverage.dart
 fvm flutter build apk --debug
 ```
 
-รอบแก้: targeted auth **23 ผ่าน**, full suite **481 ผ่าน**, coverage **96.2%** ≥ 80%, analyze **ไม่มี issue** APK build result บันทึกใน [smoke checklist](../auth-tickets/02-google-signin-android-smoke.md)
+รอบแก้: targeted auth **23 ผ่าน**, full suite **481 ผ่าน**, coverage **96.2%** ≥ 80%, analyze **ไม่มี issue** APK build result บันทึกใน [smoke checklist](../done-tickets/auth-tickets/02-google-signin-android-smoke.md)
 
 Regression อยู่ใน [repository tests](../../test/features/auth/data/supabase_auth_repository_test.dart), [log privacy tests](../../test/features/auth/data/auth_diagnostics_test.dart) และ [Cubit tests](../../test/features/auth/presentation/auth_cubit_test.dart) ทั้งหมด offline/fake SDK ไม่ติดต่อ Google/Supabase จริง จึงยังแทน manual smoke ไม่ได้
 
-Manual result: ผู้ใช้ยืนยัน login ผ่านแล้วเมื่อ 2026-09-15; ยังไม่ได้รายงานรุ่นอุปกรณ์/Android, build SHA หรือ log เพิ่มเติม การยืนยันนี้ครอบคลุม login เท่านั้น ก่อนปิด Ticket 02 ให้ตรวจ profile, Guest data, cancel/error, session restore และ logout ให้ครบใน [Android smoke](../auth-tickets/02-google-signin-android-smoke.md) ไม่มีการ commit จากรอบแก้หรือรอบบันทึกผลนี้
+Manual result: ผู้ใช้ยืนยัน login ผ่านแล้วเมื่อ 2026-09-15; ยังไม่ได้รายงานรุ่นอุปกรณ์/Android, build SHA หรือ log เพิ่มเติม การยืนยันนี้ครอบคลุม login เท่านั้น ก่อนปิด Ticket 02 ให้ตรวจ profile, Guest data, cancel/error, session restore และ logout ให้ครบใน [Android smoke](../done-tickets/auth-tickets/02-google-signin-android-smoke.md) ไม่มีการ commit จากรอบแก้หรือรอบบันทึกผลนี้

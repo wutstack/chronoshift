@@ -95,7 +95,7 @@ Actual: <null>
 
 - `lib/features/sync/data/project_sync_service.dart`
 - `test/features/sync/all_tables_sync_test.dart`
-- `docs/syncrls-tickets/06-sync-two-device-android-smoke-checklist.md`
+- `docs/done-tickets/syncrls-tickets/06-sync-two-device-android-smoke-checklist.md`
 
 ## ผลตรวจ automated
 

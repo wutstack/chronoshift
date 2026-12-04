@@ -2,7 +2,7 @@
 
 เอกสารนี้ใช้ตรวจ Ticket 09 บน Android จริงกับ Supabase project จริง หลัง automated verification ผ่านแล้ว สิ่งที่เทสต์อัตโนมัติพิสูจน์แทนไม่ได้คือ RPC `delete_my_account()` บน server จริง, cascade ของแถวบน cloud, Google/Supabase session หลังบัญชีหาย และการเข้าสู่ระบบด้วย Google เดิมอีกครั้ง
 
-> Source of truth: [09-delete-account.md](09-delete-account.md), ส่วน Delete Account ใน [spec.md](spec.md), ownership boundary ใน [../spec-auth.md](../spec-auth.md)
+> Source of truth: [09-delete-account.md](09-delete-account.md), ส่วน Delete Account ใน [spec.md](spec.md), ownership boundary ใน [../spec-auth.md](../../spec-auth.md)
 
 ## สถานะ
 
@@ -111,7 +111,7 @@ union all select 'subscriptions', count(*) from public.subscriptions where user_
 
 **ผล Scenario 1:** [x] PASS / [ ] FAIL
 
-ข้อสังเกตนอกขอบเขต ticket นี้: cold start ตอนออฟไลน์ แผงบัญชีขึ้น "ซิงก์ไม่สำเร็จ · ลองอีกครั้ง" ทันที logcat มี `[sync] stage=syncNow type=_ClientSocketException` ก่อน refresh session ล้มประมาณ 5 วินาที ขัดกับ Ticket 05 Scenario 6 ทำซ้ำบน build ของ `main` commit `0bad987` ได้ผลเหมือนกัน จึงมีมาก่อน ticket นี้ แก้แล้วใน `92089c2` ดู [เปิดแอปออฟไลน์แล้วซิงก์ล้มและหยุดฟัง auth](../troubleshooting/offline-startup-sync-failure.md)
+ข้อสังเกตนอกขอบเขต ticket นี้: cold start ตอนออฟไลน์ แผงบัญชีขึ้น "ซิงก์ไม่สำเร็จ · ลองอีกครั้ง" ทันที logcat มี `[sync] stage=syncNow type=_ClientSocketException` ก่อน refresh session ล้มประมาณ 5 วินาที ขัดกับ Ticket 05 Scenario 6 ทำซ้ำบน build ของ `main` commit `0bad987` ได้ผลเหมือนกัน จึงมีมาก่อน ticket นี้ แก้แล้วใน `92089c2` ดู [เปิดแอปออฟไลน์แล้วซิงก์ล้มและหยุดฟัง auth](../../troubleshooting/offline-startup-sync-failure.md)
 
 ---
 
@@ -244,7 +244,7 @@ SQL ที่รันใน Supabase SQL Editor 2026-12-04 (อ่านอย�
 
 **ผล Scenario 7:** [x] PASS / [ ] FAIL
 
-TalkBack รัน 2026-12-04 บน Pixel AVD ล็อกอินเป็น B ข้อความที่ TalkBack พูดอ่านจาก log `Speaking fragment text` วิธีขับดู [ขับ TalkBack ผ่าน adb](../troubleshooting/driving-talkback-over-adb.md):
+TalkBack รัน 2026-12-04 บน Pixel AVD ล็อกอินเป็น B ข้อความที่ TalkBack พูดอ่านจาก log `Speaking fragment text` วิธีขับดู [ขับ TalkBack ผ่าน adb](../../troubleshooting/driving-talkback-over-adb.md):
 
 ```
 ลบบัญชี|Button|Double-tap to activate
@@ -255,7 +255,7 @@ checked, |ฉันเข้าใจว่าบัญชีและข้อ�
 ลบบัญชีถาวร|Button|Double-tap to activate
 ```
 
-รอบแรกหัวข้อถูกอ่านเป็นข้อความธรรมดา ไม่มีคำว่า Heading แก้แล้วด้วย `headingLevel` ดู [TalkBack ไม่ประกาศหัวข้อเป็น Heading](../troubleshooting/talkback-heading-not-announced.md) หลังแก้อ่านเป็น `สิ่งที่จะถูกลบถาวร|Heading` และ `ยืนยันการลบบัญชี|Heading`
+รอบแรกหัวข้อถูกอ่านเป็นข้อความธรรมดา ไม่มีคำว่า Heading แก้แล้วด้วย `headingLevel` ดู [TalkBack ไม่ประกาศหัวข้อเป็น Heading](../../troubleshooting/talkback-heading-not-announced.md) หลังแก้อ่านเป็น `สิ่งที่จะถูกลบถาวร|Heading` และ `ยืนยันการลบบัญชี|Heading`
 
 ข้อสังเกต: แถว "ลบบัญชี" ตอนกดได้ TalkBack อ่านแค่ชื่อแถว ไม่อ่านคำอธิบาย "ลบบัญชีและข้อมูลของบัญชีนี้ถาวร" เพราะ `SettingsRow` ตัดข้อความรองออกเมื่อแถวกดได้ แถวอื่นในแผงตั้งค่าก็เป็นแบบเดียวกัน
 

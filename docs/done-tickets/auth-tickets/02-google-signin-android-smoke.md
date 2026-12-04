@@ -5,7 +5,7 @@
 ## รอบแก้ 2026-09-15 — manual smoke ผ่านครบ
 
 - อาการเดิม: เลือกบัญชีแล้วได้ generic sign-in error ยังไม่มี log พิสูจน์ exception จริง
-- แก้: ยกเลิกการบังคับ Google API access token จาก `authorizationForScopes([])` ใช้ native ID tokenส่ง Supabase และเพิ่ม safe debug diagnostics ดู [บันทึกสาเหตุ/API/วิธีอ่าน log](../troubleshooting/google-sign-in-token-exchange.md)
+- แก้: ยกเลิกการบังคับ Google API access token จาก `authorizationForScopes([])` ใช้ native ID tokenส่ง Supabase และเพิ่ม safe debug diagnostics ดู [บันทึกสาเหตุ/API/วิธีอ่าน log](../../troubleshooting/google-sign-in-token-exchange.md)
 - Automated: auth 23 tests, full suite 481 tests ผ่าน; coverage 96.2%; analyze ผ่าน
 - Debug APK: `flutter build apk --debug` ผ่าน ได้ `build/app/outputs/flutter-apk/app-debug.apk`; build นี้ไม่ใส่ dart-defines ใช้ตรวจ compilation เท่านั้น ต้องรันด้วย config จริงสำหรับ smoke
 - Manual Android smoke: ผู้ใช้ยืนยันเมื่อ 2026-09-15 ว่าทดสอบ checklist ด้านล่างครบทุกข้อและผ่านทั้งหมด

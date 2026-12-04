@@ -2,7 +2,7 @@
 
 เอกสารนี้ใช้ตรวจ Ticket 08 บน Android เครื่องจริงหลัง code review และ automated verification ผ่านแล้ว และเป็น **combined Ticket 07 + Ticket 08 Export → Import verification** ตามที่ Ticket 07 ย้าย manual smoke มารวมไว้ที่ Ticket 08
 
-> Source of truth: [08-import-json.md](08-import-json.md), ส่วน Export / Import ใน [spec.md](spec.md), ownership boundary ใน [../spec-auth.md](../spec-auth.md), และ requirement ฝั่ง Export ที่ย้ายมารวมใน [07-export-json-android-smoke.md](07-export-json-android-smoke.md)
+> Source of truth: [08-import-json.md](08-import-json.md), ส่วน Export / Import ใน [spec.md](spec.md), ownership boundary ใน [../spec-auth.md](../../spec-auth.md), และ requirement ฝั่ง Export ที่ย้ายมารวมใน [07-export-json-android-smoke.md](07-export-json-android-smoke.md)
 
 ## สถานะการตรวจ
 

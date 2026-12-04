@@ -23,6 +23,6 @@
 - [x] widget/bloc tests ใช้ fake `AuthRepository`; deterministic test suite ไม่ยิง Google/Supabase จริง
 - [x] มี manual Android smoke-test checklist สำหรับ Google sign-in จริงบนเครื่องหรือ build tester และบันทึกผลผ่านครบ
 
-**Manual smoke checklist:** `docs/auth-tickets/02-google-signin-android-smoke.md`
+**Manual smoke checklist:** `docs/done-tickets/auth-tickets/02-google-signin-android-smoke.md`
 
 **เสร็จเมื่อ:** Guest flow เดิมยังใช้ได้ · Google sign-in บน Android ใช้ได้จริง · session restore/profile/logout ทำงาน · analyze/test ผ่าน · coverage ยัง ≥ 80%

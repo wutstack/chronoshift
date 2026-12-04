@@ -32,7 +32,7 @@
 - `lib/features/auth/presentation/widgets/auth_settings_section.dart`
 - `lib/features/auth/presentation/widgets/account_sheet.dart`
 - `test/features/auth/presentation/auth_widgets_test.dart`
-- `docs/syncrls-tickets/03-tracer-sync-now-projects-android-smoke.md`
+- `docs/done-tickets/syncrls-tickets/03-tracer-sync-now-projects-android-smoke.md`
 
 ## คำสั่งตรวจซ้ำและผล
 

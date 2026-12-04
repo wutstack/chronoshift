@@ -6,13 +6,13 @@
 
 ## สรุปสั้น
 
-ticket ที่วางแผนไว้ **ปิดครบทุกใบ** ยังไม่มีแผนสำหรับเฟสถัดไป รอตัดสินใจตาม `docs/PRD.md` ข้อ 11
+ticket ที่วางแผนไว้ **ปิดครบทุกใบ** และย้ายไปไว้ใน `docs/done-tickets/` แล้ว ยังไม่มีแผนสำหรับเฟสถัดไป รอตัดสินใจตาม `docs/PRD.md` ข้อ 11
 
 | ชุดงาน | ticket | สถานะ |
 |---|---|---|
-| v1 — สาม Lens, ตั้งค่า, a11y | `docs/tickets/` 14 ใบ | โค้ดครบ · DoD บนเครื่องจริงยังไม่ครบ (ดูด้านล่าง) |
-| Auth/Account | `docs/auth-tickets/` 01–06 | done ทุกใบ |
-| Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
+| v1 — สาม Lens, ตั้งค่า, a11y | `docs/done-tickets/tickets/` 14 ใบ | โค้ดครบ · DoD บนเครื่องจริงยังไม่ครบ (ดูด้านล่าง) |
+| Auth/Account | `docs/done-tickets/auth-tickets/` 01–06 | done ทุกใบ |
+| Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/done-tickets/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),
@@ -85,7 +85,7 @@ flutter test test/features/sync/supabase_sync_remote_contract_test.dart \
    **เจอบั๊ก → แก้และอัปเดต ticket ที่เกี่ยวกับบั๊กนั้น · ไม่เจอ → v1 จบ**
 3. **ตัดสินใจ 4 ข้อใน `docs/PRD.md` ข้อ 11** — เป้าหมายรอบหน้า (คุณภาพ MVP บน Android หรือซิงก์ข้ามเครื่อง),
    แจ้งเตือนทำเลยหรือรอ, ชื่อบนสโตร์, onboarding หรือแค่ empty state
-4. **เขียน spec และ ticket ของเฟสถัดไป** ใช้รูปแบบเดียวกับ `spec-v1.md` / `syncrls-tickets/spec.md`
+4. **เขียน spec และ ticket ของเฟสถัดไป** ใช้รูปแบบเดียวกับ `docs/spec-v1.md` / `docs/done-tickets/syncrls-tickets/spec.md`
    (Problem Statement, User Stories, Implementation Decisions, Testing Decisions, Out of Scope)
    แล้วแตกเป็น ticket ที่มี `Blocked by` กระบวนการนี้ใช้ได้ผลมาแล้ว 29 ใบ
    ทำข้อ 2 ก่อน — ถ้าใช้จริงแล้วเจอว่าดีไซน์บางอย่างไม่เวิร์ค สิ่งที่ควรอยู่ในเฟสถัดไปก็จะเปลี่ยนตาม
@@ -95,9 +95,9 @@ flutter test test/features/sync/supabase_sync_remote_contract_test.dart \
 - **release ยังเซ็นด้วย debug key** — `android/app/build.gradle.kts:34` ยังมี TODO ค้างอยู่
   อัปขึ้น Play Store ไม่ได้ ถ้าเปลี่ยนไปใช้ key จริงทีหลัง เครื่องที่ลงตัวเก่าไว้ต้องถอนแล้วลงใหม่ ข้อมูลในเครื่องจะหาย
   และต้องอัปเดต SHA-1 ใน Google Android OAuth client ให้ตรงกับ key ใหม่ ไม่งั้น Google sign-in จะใช้ไม่ได้
-  (ดู `docs/auth-tickets/06-auth-accessibility-release-verification-android-smoke.md`)
+  (ดู `docs/done-tickets/auth-tickets/06-auth-accessibility-release-verification-android-smoke.md`)
 - **Terms/Privacy ยังไม่มีปลายทางจริง** และยังไม่มี **web URL สำหรับขอลบบัญชี** ซึ่ง Play policy บังคับ
-  (Out of Scope ของ `docs/spec-auth.md` และ `docs/syncrls-tickets/spec.md`)
+  (Out of Scope ของ `docs/spec-auth.md` และ `docs/done-tickets/syncrls-tickets/spec.md`)
 - **CI ไม่บิลด์ APK** — `.github/workflows/ci.yml` มีแค่ analyze/test/coverage และ database tests
   โค้ดที่คอมไพล์เป็นแอปไม่ได้จึงยังผ่าน CI ได้ ควรเพิ่ม `flutter build apk --debug`
 - **`kotlin.incremental=false`** — `android/gradle.properties:12` ใส่ไว้แก้ `compileDebugKotlin`
@@ -108,7 +108,7 @@ flutter test test/features/sync/supabase_sync_remote_contract_test.dart \
 ยังไม่มี spec รวมของเฟสถัดไป มีแต่รายการที่ถูกเลื่อนกระจายอยู่ตามเอกสารต่าง ๆ:
 
 - `docs/spec-v1.md` หัวข้อ **Out of Scope** ที่ยังไม่ได้ทำ — แจ้งเตือน, iOS, หลายสกุลเงิน, ลาก Gantt, voice input, หลายภาษา
-- `docs/syncrls-tickets/spec.md` หัวข้อ **Out of Scope** — Supabase Realtime, sync สำหรับ Guest,
+- `docs/done-tickets/syncrls-tickets/spec.md` หัวข้อ **Out of Scope** — Supabase Realtime, sync สำหรับ Guest,
   ล้าง tombstone, keep-alive กัน Supabase free tier pause, export แบบ CSV และ backup อัตโนมัติ, iOS/Web/desktop
 - `docs/spec-auth.md` — Google Auth บน iOS/Web/macOS/Windows
 - `docs/adr/0003` แจ้งเตือน

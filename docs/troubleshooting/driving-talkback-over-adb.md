@@ -56,7 +56,7 @@ adb shell settings put secure accessibility_enabled 0
 ## ไฟล์ที่เกี่ยวข้อง
 
 - [TalkBack ไม่ประกาศหัวข้อเป็น Heading](talkback-heading-not-announced.md)
-- [09-delete-account-android-smoke.md](../syncrls-tickets/09-delete-account-android-smoke.md)
+- [09-delete-account-android-smoke.md](../done-tickets/syncrls-tickets/09-delete-account-android-smoke.md)
 
 ## การตรวจยืนยัน
 
