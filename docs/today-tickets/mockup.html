@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChronoShift Today mockup</title>
+
+<style>
+  @font-face{font-family:'Anuphan';src:url('../../assets/fonts/Anuphan.ttf') format('truetype');font-weight:100 900}
+  body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);font-family:var(--font-sans,system-ui),sans-serif}
+  .wrap{padding:18px 16px 28px;max-width:1120px;margin:0 auto}
+  .lead{margin:0 0 4px;font-size:15px;font-weight:600}
+  .note{margin:0 0 18px;font-size:13px;line-height:1.5;color:var(--muted-foreground,#6b6b6b)}
+  .row{display:flex;flex-wrap:wrap;gap:26px;justify-content:center;align-items:flex-start}
+  .cap{font-size:12.5px;color:var(--muted-foreground,#6b6b6b);text-align:center;margin-top:10px;max-width:320px}
+  .divider{height:1px;background:var(--border,#e5e5e5);margin:30px 0 22px}
+  .changes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:18px}
+  .chg{border:1px solid var(--border,#e5e5e5);background:var(--card,#fff);color:var(--card-foreground,#171717);border-radius:var(--radius,10px);padding:11px 13px;font-size:13px;line-height:1.5}
+  .chg b{display:block;font-size:13.5px;margin-bottom:2px}
+  .chg span{color:var(--muted-foreground,#6b6b6b)}
+
+  /* ── mock palette (มาจาก AppTokens / app_palette.dart จริง) ── */
+  .m{font-family:'Anuphan',sans-serif;-webkit-font-smoothing:antialiased}
+  .m.light{
+    --c-bg:#F5F4F0;--c-surface:#FFFFFF;--c-inset:#F4F2ED;--c-sunk:#EFEDE7;--c-line:#EBE8E1;--c-lineSoft:#F1EFE9;
+    --c-ink:#23211C;--c-ink2:#6B6860;--c-ink3:#8A867C;--c-solid:#23211C;--c-solidFg:#FFFFFF;--c-ctrl:#D6D3CA;
+    --c-space:#2A9D6F;--c-space-soft:#E6F4EC;--c-space-ink:#1E7A54;
+    --c-time:#4574E0;--c-time-soft:#E9EFFC;--c-time-ink:#2F57BC;
+    --c-sub:#7B61E0;--c-sub-soft:#EDEAFC;--c-sub-ink:#4F3DBB;
+    --c-over-bg:#FBE9E6;--c-over-fg:#B93A2B;--c-fut-bg:#F7EFD8;--c-fut-fg:#8A6112;--c-act-bg:#E9EFFC;--c-act-fg:#2F57BC;
+    --c-none-bg:#F0EEE9;
+    --c-pink-soft:#FBE8F0;--c-pink-ink:#B0386A;--c-green-soft:#E6F4EC;--c-green-ink:#1E7A54;--c-blue-soft:#E9EFFC;--c-blue-ink:#2F57BC;
+    --c-glass:rgba(255,255,255,.80);
+    --c-shadow:0 1px 2px rgba(40,34,22,.04),0 8px 22px rgba(40,34,22,.06);
+    --c-hero:linear-gradient(140deg,#2747A3 0%,#3A66D6 100%);
+    --c-hero-shadow:0 12px 26px rgba(47,87,188,.28);
+  }
+  .m.dark{
+    --c-bg:#171512;--c-surface:#221F1A;--c-inset:#2A2620;--c-sunk:#34302A;--c-line:#363229;--c-lineSoft:#2C2822;
+    --c-ink:#F2EFE8;--c-ink2:#ADA89E;--c-ink3:#827E74;--c-solid:#EFEDE6;--c-solidFg:#1A1815;--c-ctrl:#4A463E;
+    --c-space:#2A9D6F;--c-space-soft:rgba(42,157,111,.16);--c-space-ink:#5CC99B;
+    --c-time:#4574E0;--c-time-soft:rgba(69,116,224,.16);--c-time-ink:#8BA8F0;
+    --c-sub:#7B61E0;--c-sub-soft:rgba(123,97,224,.18);--c-sub-ink:#CFC4F7;
+    --c-over-bg:rgba(206,70,54,.16);--c-over-fg:#EC7566;--c-fut-bg:rgba(221,166,60,.16);--c-fut-fg:#DDA63C;--c-act-bg:rgba(69,116,224,.16);--c-act-fg:#7D9BEB;
+    --c-none-bg:rgba(156,154,146,.16);
+    --c-pink-soft:rgba(232,131,168,.16);--c-pink-ink:#F0A3C0;--c-green-soft:rgba(52,168,120,.16);--c-green-ink:#5CC99B;--c-blue-soft:rgba(69,116,224,.16);--c-blue-ink:#8BA8F0;
+    --c-glass:rgba(34,31,26,.82);
+    --c-shadow:0 1px 2px rgba(0,0,0,.45);
+    --c-hero:linear-gradient(140deg,#21397F 0%,#3253B6 100%);
+    --c-hero-shadow:0 12px 26px rgba(0,0,0,.4);
+  }
+
+  .phone{width:320px;padding:8px;border-radius:40px;background:#0e0e10;box-shadow:0 22px 48px rgba(0,0,0,.22)}
+  .screen{position:relative;overflow:hidden;border-radius:32px;background:var(--c-bg);color:var(--c-ink)}
+  .status{display:flex;justify-content:space-between;align-items:center;padding:11px 24px 2px;font-size:12px;font-weight:600}
+  .status i{display:inline-block;width:15px;height:8px;border-radius:2px;border:1.5px solid currentColor;margin-left:5px;opacity:.8}
+  .content{padding:6px 16px 112px}
+  svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* header */
+  .th{display:flex;align-items:flex-start;justify-content:space-between;margin:6px 2px 14px}
+  .eyebrow{font-size:12px;font-weight:600;color:var(--c-ink2);letter-spacing:.1px}
+  .title{font-size:26px;font-weight:700;letter-spacing:-.5px;line-height:1.25}
+  .avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--c-surface);border:1px solid var(--c-line);color:var(--c-ink2);box-shadow:var(--c-shadow)}
+
+  /* summary tiles */
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tile{background:var(--c-surface);border-radius:18px;padding:10px 10px 9px;box-shadow:var(--c-shadow);border:1px solid var(--c-lineSoft)}
+  .ti{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;margin-bottom:7px}
+  .ti svg.ic{width:15px;height:15px}
+  .ti.space{background:var(--c-space-soft);color:var(--c-space-ink)}
+  .ti.time{background:var(--c-time-soft);color:var(--c-time-ink)}
+  .ti.sub{background:var(--c-sub-soft);color:var(--c-sub-ink)}
+  .num{font-size:19px;font-weight:700;letter-spacing:-.3px;line-height:1.15}
+  .lab{font-size:11px;font-weight:500;color:var(--c-ink2)}
+  .subl{font-size:10.5px;font-weight:600;margin-top:3px;color:var(--c-ink2)}
+  .subl.over{color:var(--c-over-fg)}
+
+  /* hero */
+  .hero{margin-top:12px;border-radius:24px;padding:14px 16px 13px;background:var(--c-hero);color:#fff;position:relative;overflow:hidden;box-shadow:var(--c-hero-shadow)}
+  .hero:after{content:"";position:absolute;right:-40px;top:-50px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.08)}
+  .hero-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .hchip{font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.18)}
+  .hkind{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;opacity:.95}
+  .hkind svg.ic{width:13px;height:13px}
+  .htitle{font-size:17.5px;font-weight:700;margin-top:9px;line-height:1.3}
+  .hmeta{font-size:12px;font-weight:500;opacity:.92;margin-top:1px}
+  .hleave{display:flex;align-items:center;gap:7px;margin-top:11px;padding:8px 10px;border-radius:14px;background:rgba(0,0,0,.16);font-size:12px}
+  .hleave b{font-weight:700}
+  .hleave span{opacity:.88;margin-left:auto;font-size:11px}
+  .hleave svg.ic{width:15px;height:15px}
+
+  /* sections */
+  .sh{display:flex;align-items:center;justify-content:space-between;margin:18px 4px 8px}
+  .sh h4{margin:0;font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:7px}
+  .cnt{font-size:11px;font-weight:700;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;display:inline-grid;place-items:center;background:var(--c-sunk);color:var(--c-ink2)}
+  .go{font-size:12px;font-weight:600;display:flex;align-items:center;gap:1px}
+  .go svg.ic{width:14px;height:14px}
+  .go.space{color:var(--c-space-ink)} .go.time{color:var(--c-time-ink)} .go.sub{color:var(--c-sub-ink)}
+  .card{background:var(--c-surface);border-radius:22px;box-shadow:var(--c-shadow);border:1px solid var(--c-lineSoft);overflow:hidden}
+  .item{display:flex;align-items:center;gap:11px;padding:11px 13px}
+  .item + .item{border-top:1px solid var(--c-lineSoft)}
+  .grow{flex:1;min-width:0}
+  .it{font-size:13.5px;font-weight:600;line-height:1.3}
+  .im{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--c-ink2);margin-top:2px}
+  .dot{width:7px;height:7px;border-radius:50%;flex:none}
+  .box{width:20px;height:20px;border-radius:7px;border:2px solid var(--c-ctrl);box-sizing:border-box;flex:none}
+  .chip{font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:8px;white-space:nowrap;flex:none}
+  .chip.over{background:var(--c-over-bg);color:var(--c-over-fg)}
+  .chip.act{background:var(--c-act-bg);color:var(--c-act-fg)}
+  .chip.fut{background:var(--c-fut-bg);color:var(--c-fut-fg)}
+  .chip.none{background:var(--c-none-bg);color:var(--c-ink2)}
+  .tm{width:38px;flex:none;text-align:right;font-size:12px;font-weight:700;line-height:1.25}
+  .tm small{display:block;font-size:10.5px;font-weight:500;color:var(--c-ink3)}
+  .bar{width:3px;align-self:stretch;border-radius:3px;background:var(--c-time);flex:none}
+  .bar.soft{opacity:.45}
+  .logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+  .price{font-size:13.5px;font-weight:700;text-align:right}
+  .foot{display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:var(--c-sub-soft);color:var(--c-sub-ink);font-size:12px;font-weight:600}
+  .foot b{font-size:14px}
+
+  /* nav */
+  .nav{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 14px;display:flex;gap:8px;align-items:center;background:linear-gradient(to top,var(--c-bg) 58%,rgba(0,0,0,0))}
+  .dark .nav{background:linear-gradient(to top,var(--c-bg) 58%,rgba(23,21,18,0))}
+  .light .nav{background:linear-gradient(to top,var(--c-bg) 58%,rgba(245,244,240,0))}
+  .pill{flex:1;display:flex;padding:5px;border-radius:22px;background:var(--c-glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--c-line);box-shadow:var(--c-shadow)}
+  .seg{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0 5px;border-radius:17px;font-size:10.5px;font-weight:600;color:var(--c-ink2)}
+  .seg svg.ic{width:19px;height:19px}
+  .seg.on.today{background:var(--c-sunk);color:var(--c-ink)}
+  .seg.on.space{background:var(--c-space-soft);color:var(--c-space-ink)}
+  .fab{width:54px;height:54px;border-radius:19px;display:grid;place-items:center;flex:none}
+  .fab svg.ic{width:24px;height:24px;stroke-width:2.4}
+  .fab.today{background:var(--c-solid);color:var(--c-solidFg);box-shadow:0 10px 22px rgba(0,0,0,.22)}
+  .fab.space{background:var(--c-space);color:#fff;box-shadow:0 8px 20px rgba(42,157,111,.33)}
+
+  /* quick add sheet */
+  .scrim{position:absolute;inset:0;background:rgba(20,18,15,.48)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--c-surface);border-radius:30px 30px 0 0;padding:10px 16px 18px}
+  .handle{width:38px;height:4px;border-radius:4px;background:var(--c-ctrl);margin:0 auto 12px}
+  .sheet h5{margin:0 4px;font-size:17px;font-weight:700}
+  .sheet p{margin:2px 4px 12px;font-size:12px;color:var(--c-ink2)}
+  .opt{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:18px;background:var(--c-inset);margin-bottom:8px}
+  .opt .ti{width:40px;height:40px;border-radius:13px;margin:0}
+  .opt .ti svg.ic{width:20px;height:20px}
+  .opt .it{font-size:14.5px}
+  .opt .im{margin-top:1px}
+  .opt > svg.ic{color:var(--c-ink3)}
+  .cancel{margin-top:4px;height:46px;border-radius:14px;border:1px solid var(--c-ctrl);display:grid;place-items:center;font-size:14px;font-weight:700}
+
+  /* before / after strip */
+  .strip{width:336px;border-radius:24px;background:var(--c-bg);color:var(--c-ink);padding:14px 0 0;overflow:hidden;border:1px solid var(--border,#e5e5e5)}
+  .strip .lbl{font-family:var(--font-sans,system-ui),sans-serif;font-size:11.5px;font-weight:600;color:var(--muted-foreground,#6b6b6b);text-align:center;margin-bottom:8px}
+  .strip .body{position:relative;height:250px}
+  .cur-h{display:flex;align-items:center;gap:9px;padding:0 14px}
+  .cur-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--c-space-soft);border:1px solid var(--c-line);color:var(--c-space-ink)}
+  .cur-t{font-size:20px;font-weight:700;letter-spacing:-.4px;line-height:1.2}
+  .cur-s{font-size:11px;color:var(--c-ink2)}
+  .cur-chip{font-size:11px;font-weight:600;padding:5px 9px;border-radius:999px;background:var(--c-space-soft);color:var(--c-space-ink);white-space:nowrap}
+  .cur-badge{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--c-solid);color:var(--c-solidFg)}
+  .cur-filters{display:flex;gap:7px;padding:12px 14px}
+  .cur-filters span{font-size:12px;font-weight:700;padding:7px 13px;border-radius:999px;border:1px solid var(--c-line);background:var(--c-surface)}
+  .cur-filters span.on{background:var(--c-solid);color:var(--c-solidFg);border-color:var(--c-solid)}
+  .cur-nav{position:absolute;left:0;right:0;bottom:0;padding:10px 12px 14px;display:flex;gap:9px;align-items:center}
+  .cur-pill{flex:1;display:flex;padding:4px;border-radius:16px;background:var(--c-surface);border:1px solid var(--c-line)}
+  .cur-seg{flex:1;display:flex;justify-content:center;align-items:center;gap:5px;padding:10px 0;border-radius:12px;font-size:12.5px;font-weight:700;color:var(--c-ink2)}
+  .cur-seg i{width:7px;height:7px;border-radius:50%;background:#C7C3B9}
+  .cur-seg.on{background:var(--c-space-soft);color:var(--c-space-ink)} .cur-seg.on i{background:var(--c-space)}
+  .cur-fab{width:50px;height:50px;border-radius:17px;background:var(--c-space);display:grid;place-items:center;color:#fff}
+  .new-h{display:flex;align-items:flex-start;gap:8px;padding:0 14px}
+  .mini-task{margin:0 14px;padding:10px 12px;border-radius:20px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8 5.4-5.7"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5c1.3-3.2 4-4.6 7-4.6s5.7 1.4 7 4.6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="M15.5 10.5l5-3v9l-5-3"/></symbol>
+</svg>
+
+<div class="wrap">
+  <p class="lead">ข้อเสนอ: หน้าแรก “Today” + ปรับหน้าตาทั้งแอป</p>
+  <p class="note"><b>ทิศทางชั่วคราว — ดีไซน์ยังไม่ผ่านการอนุมัติ</b> ดู ADR-0008 และ <code>spec.md</code> ในโฟลเดอร์นี้ ถ้าภาพขัดกับ spec ให้ถือ spec<br>ใช้สี ฟอนต์ (Anuphan) และคำศัพท์ของแอปจริง ตัวอย่างข้อมูลสมมติ ณ ศุกร์ 4 ธ.ค. 2569 เวลา 08:12 — ภาพแสดงทั้งหน้าที่เลื่อนลงได้</p>
+
+  <div class="row">
+    <div><div class="phone m light"><div class="screen" id="today-light"></div></div><div class="cap">Today · ธีมสว่าง — เปิดแอปมาเจอหน้านี้</div></div>
+    <div><div class="phone m dark"><div class="screen" id="today-dark"></div></div><div class="cap">Today · ธีมมืด</div></div>
+    <div><div class="phone m light"><div class="screen" id="quick-add"></div></div><div class="cap">กด + บนหน้า Today → เลือกว่าจะเพิ่มอะไร (บน Space/Time/Sub ปุ่ม + ยังเปิดฟอร์มตรงเหมือนเดิม)</div></div>
+  </div>
+
+  <div class="divider"></div>
+  <p class="lead">ภาษาออกแบบที่ใช้กับทุกจอ — ตัวอย่างหัวจอ + แถบล่างของ Space</p>
+  <p class="note">ไม่รื้อโครงหรือกติกาเดิม ปรับที่ shell, การ์ด และ token ใน AppTheme ทั้ง Space, Time, Sub ได้ผลไปพร้อมกัน</p>
+  <div class="row">
+    <div class="strip m light"><div class="lbl">ตอนนี้</div><div class="body">
+      <div class="cur-h">
+        <div class="cur-av"><svg class="ic"><use href="#i-person"/></svg></div>
+        <div class="grow"><div class="cur-t">งานของฉัน</div><div class="cur-s">จัดกลุ่มตามโปรเจกต์</div></div>
+        <span class="cur-chip">+ โปรเจกต์</span>
+        <span class="cur-badge"><span class="dot" style="background:#2A9D6F"></span>Space</span>
+      </div>
+      <div class="cur-filters"><span class="on">ทั้งหมด</span><span>กล่องเข้า</span></div>
+      <div class="cur-nav">
+        <div class="cur-pill"><div class="cur-seg on"><i></i>Space</div><div class="cur-seg"><i></i>Time</div><div class="cur-seg"><i></i>Sub</div></div>
+        <div class="cur-fab"><svg class="ic" style="width:22px;height:22px"><use href="#i-plus"/></svg></div>
+      </div>
+    </div></div>
+
+    <div class="strip m light"><div class="lbl">ข้อเสนอ</div><div class="body">
+      <div class="new-h">
+        <div class="grow"><div class="eyebrow">ค้าง 8 งาน · 3 โปรเจกต์</div><div class="title" style="font-size:24px">งานของฉัน</div></div>
+        <span class="cur-chip" style="margin-top:6px">+ โปรเจกต์</span>
+        <div class="avatar" style="width:36px;height:36px"><svg class="ic"><use href="#i-person"/></svg></div>
+      </div>
+      <div class="card mini-task" style="margin-top:12px">
+        <div style="display:flex;align-items:center;gap:10px"><div class="box"></div><div class="grow"><div class="it">ส่งแบบร่างให้ลูกค้า</div><div class="im"><span class="dot" style="background:#34A878"></span>ChronoShift</div></div><span class="chip over">เลยกำหนด 2 วัน</span></div>
+      </div>
+      <div class="nav" style="padding-top:12px">
+        <div class="pill">
+          <div class="seg"><svg class="ic"><use href="#i-sun"/></svg>Today</div>
+          <div class="seg on space"><svg class="ic"><use href="#i-check"/></svg>Space</div>
+          <div class="seg"><svg class="ic"><use href="#i-cal"/></svg>Time</div>
+          <div class="seg"><svg class="ic"><use href="#i-card"/></svg>Sub</div>
+        </div>
+        <div class="fab space"><svg class="ic"><use href="#i-plus"/></svg></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="changes">
+    <div class="chg"><b>1 · หน้าแรก Today</b><span>รวมงานวันนี้ + งานเลยกำหนด, นัดหมายวันนี้, บริการที่ใกล้ตัดเงิน ติ๊กงานเสร็จได้จากหน้านี้ แตะหมวดเพื่อไป Lens นั้น</span></div>
+    <div class="chg"><b>2 · การ์ด “ถัดไป”</b><span>นัดที่ใกล้ที่สุด พร้อมเวลาที่ต้องออกเดินทาง (คำนวณจาก Travel block เดิม)</span></div>
+    <div class="chg"><b>3 · แถบล่าง 4 ช่อง</b><span>ไอคอน + ชื่อ แทนจุดสี พื้นโปร่งเบลอ (BackdropFilter ของ Flutter ไม่ต้องเพิ่มแพ็กเกจ)</span></div>
+    <div class="chg"><b>4 · หัวจอ</b><span>ตัดป้าย Lens สีดำมุมขวา (ซ้ำกับแถบล่าง) ใช้บรรทัดเล็กด้านบนบอกบริบท เช่น วันที่ / จำนวนงานค้าง</span></div>
+    <div class="chg"><b>5 · การ์ดและระยะ</b><span>มุมโค้ง 22 เงานุ่มขึ้น หัวหมวดมีตัวนับ ระยะห่างโปร่งขึ้น — ปรับที่ token ใน AppTheme ไม่ hardcode ในวิดเจ็ต</span></div>
+    <div class="chg"><b>6 · การเคลื่อนไหว</b><span>ติ๊กงานมีแอนิเมชัน รายการค่อย ๆ ขึ้น ทั้งหมดปิดเองเมื่อเครื่องตั้ง “ลดการเคลื่อนไหว”</span></div>
+  </div>
+</div>
+
+<script>
+  const I = (id, extra='') => `<svg class="ic" ${extra}><use href="#i-${id}"/></svg>`;
+  const status = `<div class="status"><span>08:12</span><span>5G <i></i></span></div>`;
+
+  const todayBody = `
+  ${status}
+  <div class="content">
+    <div class="th">
+      <div><div class="eyebrow">อรุณสวัสดิ์</div><div class="title">ศุกร์ 4 ธ.ค. 2569</div></div>
+      <div class="avatar">${I('person')}</div>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><div class="ti space">${I('check')}</div><div class="num">3</div><div class="lab">งานวันนี้</div><div class="subl over">เลยกำหนด 1</div></div>
+      <div class="tile"><div class="ti time">${I('cal')}</div><div class="num">2</div><div class="lab">นัดหมาย</div><div class="subl">ถัดไป 10:30</div></div>
+      <div class="tile"><div class="ti sub">${I('card')}</div><div class="num">฿603</div><div class="lab">ใกล้ตัดเงิน</div><div class="subl">ใน 7 วัน · 3 บริการ</div></div>
+    </div>
+
+    <div class="hero">
+      <div class="hero-top"><span class="hchip">ถัดไป · อีก 2 ชม. 18 นาที</span><span class="hkind">${I('pin')}ออนไซต์</span></div>
+      <div class="htitle">พบลูกค้าที่สยามพารากอน</div>
+      <div class="hmeta">10:30–12:00 · โปรเจกต์ ChronoShift</div>
+      <div class="hleave">${I('clock')}<b>ออกเดินทาง 09:45</b><span>เวลาเดินทาง 45 นาที</span></div>
+    </div>
+
+    <div class="sh"><h4>งานวันนี้ <span class="cnt">3</span></h4><span class="go space">Space ${I('chev')}</span></div>
+    <div class="card">
+      <div class="item"><div class="box"></div><div class="grow"><div class="it">ส่งแบบร่างให้ลูกค้า</div><div class="im"><span class="dot" style="background:#34A878"></span>ChronoShift</div></div><span class="chip over">เลยกำหนด 2 วัน</span></div>
+      <div class="item"><div class="box"></div><div class="grow"><div class="it">เตรียมสไลด์นำเสนอ</div><div class="im"><span class="dot" style="background:#8E7BE8"></span>Pitch Q1</div></div><span class="chip act">ครบกำหนด</span></div>
+      <div class="item"><div class="box"></div><div class="grow"><div class="it">อ่านเอกสาร API</div><div class="im"><span class="dot" style="background:#EE8A57"></span>แอปร้านกาแฟ · ถึง 10 ธ.ค.</div></div><span class="chip none">ช่วงทำงาน</span></div>
+    </div>
+
+    <div class="sh"><h4>นัดหมาย <span class="cnt">2</span></h4><span class="go time">Time ${I('chev')}</span></div>
+    <div class="card">
+      <div class="item"><div class="tm">10:30<small>12:00</small></div><div class="bar"></div><div class="grow"><div class="it">พบลูกค้าที่สยามพารากอน</div><div class="im">${I('pin','style="width:12px;height:12px"')}ออนไซต์ · ออก 09:45</div></div><span class="chip act">ถัดไป</span></div>
+      <div class="item"><div class="tm">14:00<small>15:00</small></div><div class="bar soft"></div><div class="grow"><div class="it">ประชุมสรุปสปรินต์</div><div class="im">${I('video','style="width:12px;height:12px"')}ออนไลน์ · Google Meet</div></div></div>
+    </div>
+
+    <div class="sh"><h4>ใกล้ตัดเงิน <span class="cnt">3</span></h4><span class="go sub">Sub ${I('chev')}</span></div>
+    <div class="card">
+      <div class="item"><div class="logo" style="background:var(--c-pink-soft);color:var(--c-pink-ink)">N</div><div class="grow"><div class="it">Netflix</div><div class="im">รายเดือน · บันเทิง</div></div><div><div class="price">฿419</div></div><span class="chip over">วันนี้</span></div>
+      <div class="item"><div class="logo" style="background:var(--c-green-soft);color:var(--c-green-ink)">S</div><div class="grow"><div class="it">Spotify</div><div class="im">รายเดือน · บันเทิง</div></div><div><div class="price">฿149</div></div><span class="chip over">พรุ่งนี้</span></div>
+      <div class="item"><div class="logo" style="background:var(--c-blue-soft);color:var(--c-blue-ink)">i</div><div class="grow"><div class="it">iCloud+</div><div class="im">รายเดือน · คลาวด์</div></div><div><div class="price">฿35</div></div><span class="chip fut">อีก 3 วัน</span></div>
+      <div class="foot"><span>ยอดตัดเงินเดือนนี้</span><b>฿1,247</b></div>
+    </div>
+  </div>`;
+
+  const nav = `
+  <div class="nav">
+    <div class="pill">
+      <div class="seg on today">${I('sun')}Today</div>
+      <div class="seg">${I('check')}Space</div>
+      <div class="seg">${I('cal')}Time</div>
+      <div class="seg">${I('card')}Sub</div>
+    </div>
+    <div class="fab today">${I('plus')}</div>
+  </div>`;
+
+  document.getElementById('today-light').innerHTML = todayBody + nav;
+  document.getElementById('today-dark').innerHTML = todayBody + nav;
+
+  const quick = document.getElementById('quick-add');
+  quick.innerHTML = todayBody + nav + `
+  <div class="scrim"></div>
+  <div class="sheet">
+    <div class="handle"></div>
+    <h5>เพิ่มอะไรดี</h5>
+    <p>สิ่งที่เพิ่มจากหน้านี้ตั้งวันที่เป็นวันนี้ให้ก่อน แก้ได้ในฟอร์ม</p>
+    <div class="opt"><div class="ti space">${I('check')}</div><div class="grow"><div class="it">งาน</div><div class="im">ลงกล่องเข้า หรือเลือกโปรเจกต์</div></div>${I('chev')}</div>
+    <div class="opt"><div class="ti time">${I('cal')}</div><div class="grow"><div class="it">นัดหมาย</div><div class="im">ออนไลน์ หรือ ออนไซต์</div></div>${I('chev')}</div>
+    <div class="opt"><div class="ti sub">${I('card')}</div><div class="grow"><div class="it">บริการ</div><div class="im">รอบบิล รายวัน / รายเดือน / รายปี</div></div>${I('chev')}</div>
+    <div class="cancel">ยกเลิก</div>
+  </div>`;
+</script>
+</body>
+</html>
