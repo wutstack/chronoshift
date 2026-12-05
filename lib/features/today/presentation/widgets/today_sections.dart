@@ -260,8 +260,8 @@ class _SummaryRow extends StatelessWidget {
 
 /// การ์ดของนัดถัดไป — สิ่งที่ต้องรู้ก่อนออกจากบ้าน
 ///
-/// พื้นอ่อนของ Time ตัวอักษรหลักกับรองวางบนพื้นนี้ผ่านเกณฑ์ใน `contrast_test`
-/// อยู่แล้ว ดีไซน์ไล่เฉดตามภาพตัวอย่างเป็นงานของ today-tickets/04
+/// พื้นไล่เฉดและสีทุกสีบนการ์ดมาจาก token `hero*` ของธีม ซึ่ง `contrast_test`
+/// ตรวจว่าผ่าน 4.5:1 ที่ทั้งสองปลายของเฉด
 class NextEventCard extends StatelessWidget {
   const NextEventCard({required this.next, required this.projects, super.key});
 
@@ -277,112 +277,168 @@ class NextEventCard extends StatelessWidget {
     final project = projectLook(projects, event.projectId);
     final leaveAt = item.leaveAt;
     final meetingUri = event.meetingUri;
-    final accentInk = t.inkOf(timeAccent);
+    final shape = BorderRadius.circular(radiusCard);
     final when = next.ongoing
         ? 'กำลังเกิดขึ้น · ถึง ${formatDayTime(event.end)}'
         : 'ถัดไป · อีก ${formatDayLength(next.startsIn)}';
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: Material(
-        color: Color.alphaBlend(t.surfaceOf(timeAccent), t.surface),
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusCard),
-        ),
-        child: Semantics(
-          button: true,
-          child: InkWell(
-            onTap: () => unawaited(openEventSheet(context, event: event)),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(15, 13, 15, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+      child: DecoratedBox(
+        decoration: BoxDecoration(borderRadius: shape, boxShadow: t.heroShadow),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: t.heroGradient,
+              borderRadius: shape,
+            ),
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                borderRadius: shape,
+                onTap: () => unawaited(openEventSheet(context, event: event)),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _Chip(
-                        label: when,
-                        background: t.surface,
-                        foreground: accentInk,
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Icon(event.kind.icon, size: 14, color: accentInk),
-                          const SizedBox(width: 4),
-                          Text(
-                            event.kind.label,
-                            style: text.labelSmall!.copyWith(color: accentInk),
+                          _Chip(
+                            label: when,
+                            background: t.heroSunk,
+                            foreground: t.heroInk,
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                event.kind.icon,
+                                size: 14,
+                                color: t.heroInk2,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                event.kind.label,
+                                style: text.labelSmall!.copyWith(
+                                  color: t.heroInk2,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    event.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${formatDayTime(event.start)}–${formatDayTime(event.end)}'
-                    ' · ${project.name}',
-                    style: text.labelSmall!.copyWith(color: t.ink2),
-                  ),
-                  if (leaveAt != null) ...[
-                    const SizedBox(height: 10),
-                    // สองก้อนแยกกัน ไม่พอบรรทัดเดียวให้ลงบรรทัดใหม่ทั้งก้อน
-                    // ไม่ใช่หัก "เวลาเดิน/ทาง" กลางคำ
-                    // (docs/troubleshooting/thai-text-squeezed-beside-controls.md)
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.directions_walk_rounded,
-                              size: 15,
-                              color: t.ink,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'ออกเดินทาง ${formatDayTime(leaveAt)}',
-                              style: text.labelMedium!.copyWith(color: t.ink),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          'เวลาเดินทาง ${event.travelMinutes} นาที',
-                          style: text.labelMedium!.copyWith(color: t.ink2),
+                      const SizedBox(height: 9),
+                      Text(
+                        event.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium!.copyWith(color: t.heroInk),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${formatDayTime(event.start)}–'
+                        '${formatDayTime(event.end)} · ${project.name}',
+                        style: text.labelSmall!.copyWith(color: t.heroInk2),
+                      ),
+                      if (leaveAt != null) ...[
+                        const SizedBox(height: 10),
+                        _HeroPanel(
+                          // สองก้อนแยกกัน ไม่พอบรรทัดเดียวให้ลงบรรทัดใหม่
+                          // ทั้งก้อน ไม่ใช่หัก "เวลาเดิน/ทาง" กลางคำ (docs/
+                          // troubleshooting/thai-text-squeezed-beside-controls.md)
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.directions_walk_rounded,
+                                    size: 15,
+                                    color: t.heroInk,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'ออกเดินทาง ${formatDayTime(leaveAt)}',
+                                    style: text.labelMedium!.copyWith(
+                                      color: t.heroInk,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                'เวลาเดินทาง ${event.travelMinutes} นาที',
+                                style: text.labelMedium!.copyWith(
+                                  color: t.heroInk2,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
-                    ),
-                  ],
-                  if (item.conflictWith case final other?) ...[
-                    const SizedBox(height: 8),
-                    _ConflictLine(title: other.title),
-                  ],
-                  if (meetingUri != null) ...[
-                    const SizedBox(height: 6),
-                    JoinMeetingButton(
-                      onTap: () => unawaited(joinMeeting(context, meetingUri)),
-                    ),
-                  ],
-                ],
+                      if (item.conflictWith case final other?) ...[
+                        const SizedBox(height: 8),
+                        // สีเตือนของธีมอ่านไม่ออกบนพื้นน้ำเงิน ใช้พื้นแดงทึบแทน
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: t.statusOverdueFill,
+                            borderRadius: BorderRadius.circular(
+                              radiusStatusChip,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
+                            child: _ConflictLine(
+                              title: other.title,
+                              color: t.inkOnAccent,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (meetingUri != null) ...[
+                        const SizedBox(height: 6),
+                        JoinMeetingButton(
+                          background: t.heroInk,
+                          foreground: t.heroButtonInk,
+                          onTap: () =>
+                              unawaited(joinMeeting(context, meetingUri)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// แถบจมบนการ์ดนัดถัดไป เช่น เวลาออกเดินทาง
+class _HeroPanel extends StatelessWidget {
+  const _HeroPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: context.tokens.heroSunk,
+        borderRadius: BorderRadius.circular(radiusButton),
+      ),
+      child: child,
     );
   }
 }
@@ -486,7 +542,11 @@ class TodaySectionHeader extends StatelessWidget {
 }
 
 /// งานวันนี้ในการ์ดเดียว คั่นด้วยเส้นบางแบบกลุ่มของ Space
-class TodayTaskList extends StatelessWidget {
+///
+/// งานที่ติ๊กจากหน้านี้ไม่หายวับ: ช่องติ๊กเปลี่ยนเป็นติ๊กแล้วก่อน แล้วแถวยุบลง
+/// ตามตำแหน่งเดิม ส่วนงานที่ออกจากรายการด้วยเหตุอื่น เช่น ถูกเลื่อนวันจาก Lens
+/// อื่น หายทันที ผู้ใช้ที่ตั้งลดการเคลื่อนไหวเห็นงานที่ติ๊กหายทันทีเช่นกัน
+class TodayTaskList extends StatefulWidget {
   const TodayTaskList({
     required this.tasks,
     required this.projects,
@@ -499,32 +559,182 @@ class TodayTaskList extends StatelessWidget {
   final VoidCallback onMore;
 
   @override
+  State<TodayTaskList> createState() => _TodayTaskListState();
+}
+
+class _TodayTaskListState extends State<TodayTaskList>
+    with TickerProviderStateMixin {
+  /// งานที่ผู้ใช้เพิ่งติ๊กจากหน้านี้ และยังรอให้หลุดจากรายการ
+  final _ticked = <String>{};
+
+  /// งานที่ติ๊กแล้วหลุดจากรายการแล้ว กำลังยุบอยู่ที่ตำแหน่งเดิม
+  final _leaving = <String, _LeavingRow>{};
+
+  /// ไม่มีแอนิเมชัน = แถวที่ไม่ได้กำลังยุบ ห่อแบบเดียวกันเพื่อให้ element เดิม
+  /// ถูกใช้ต่อ ช่องติ๊กจะได้เคลื่อนจากยังไม่ติ๊กไปติ๊กแล้วจริง
+  static const _shown = AlwaysStoppedAnimation<double>(1);
+
+  @override
+  void didUpdateWidget(TodayTaskList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final present = {for (final row in widget.tasks.items) row.task.id};
+
+    // กลับมาอยู่ในรายการ เช่น ยกเลิกติ๊กจาก Space ระหว่างกำลังยุบ
+    for (final id in _leaving.keys.where(present.contains).toList()) {
+      _leaving.remove(id)!.dispose();
+    }
+
+    // ลดการเคลื่อนไหว: ไม่มีแถวค้าง หายทันทีแบบเดียวกับ Duration.zero
+    // (docs/troubleshooting/animated-switcher-zero-duration-overlap.md)
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    for (final (index, row) in oldWidget.tasks.items.indexed) {
+      final id = row.task.id;
+      if (present.contains(id) || !_ticked.remove(id) || !animate) continue;
+      final controller = AnimationController(
+        vsync: this,
+        duration: motionCollapse,
+      );
+      _leaving[id] = _LeavingRow(
+        row: row,
+        index: index,
+        controller: controller,
+      );
+      unawaited(controller.forward().whenComplete(() => _finish(id)));
+    }
+  }
+
+  void _finish(String id) {
+    if (!mounted) return;
+    final leaving = _leaving[id];
+    if (leaving == null) return;
+    setState(() => _leaving.remove(id));
+    leaving.dispose();
+  }
+
+  @override
+  void dispose() {
+    for (final leaving in _leaving.values) {
+      leaving.dispose();
+    }
+    super.dispose();
+  }
+
+  void _tick(TodayTask row) {
+    _ticked.add(row.task.id);
+    unawaited(context.read<TasksCubit>().toggleDone(row.task));
+  }
+
+  Widget _row(TodayTask row, {_LeavingRow? leaving}) {
+    return _CollapsingRow(
+      key: ValueKey(row.task.id),
+      sizeFactor: leaving?.sizeFactor ?? _shown,
+      interactive: leaving == null,
+      child: _TaskRow(
+        row: row,
+        done: leaving != null,
+        project: projectLook(widget.projects, row.task.projectId),
+        onToggle: () => _tick(row),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (tasks.isEmpty) {
+    final tasks = widget.tasks;
+    if (tasks.isEmpty && _leaving.isEmpty) {
       return const _TodayCard(
         children: [_EmptyLine(text: 'วันนี้ไม่มีงานค้าง')],
       );
     }
 
+    final rows = [for (final row in tasks.items) _row(row)];
+    final leaving = _leaving.values.toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    for (final item in leaving) {
+      rows.insert(
+        item.index.clamp(0, rows.length),
+        _row(item.row, leaving: item),
+      );
+    }
+
     return _TodayCard(
       children: [
-        for (final row in tasks.items)
-          _TaskRow(
-            key: ValueKey(row.task.id),
-            row: row,
-            project: projectLook(projects, row.task.projectId),
-          ),
-        if (tasks.more > 0) _MoreLine(count: tasks.more, onTap: onMore),
+        ...rows,
+        if (tasks.more > 0) _MoreLine(count: tasks.more, onTap: widget.onMore),
       ],
     );
   }
 }
 
-class _TaskRow extends StatelessWidget {
-  const _TaskRow({required this.row, required this.project, super.key});
+/// แถวที่ติ๊กแล้วและกำลังยุบ พร้อมตำแหน่งเดิมในรายการ
+class _LeavingRow {
+  _LeavingRow({
+    required this.row,
+    required this.index,
+    required this.controller,
+  }) : _curve = CurvedAnimation(
+         parent: controller,
+         // ให้เห็นเครื่องหมายถูกก่อนแล้วค่อยยุบ
+         curve: const Interval(0.4, 1, curve: Curves.easeInOut),
+       );
 
   final TodayTask row;
+  final int index;
+  final AnimationController controller;
+  final CurvedAnimation _curve;
+
+  /// 1 = สูงเต็มแถว ลดลงเป็น 0 เมื่อยุบเสร็จ
+  late final Animation<double> sizeFactor = ReverseAnimation(_curve);
+
+  void dispose() {
+    _curve.dispose();
+    controller.dispose();
+  }
+}
+
+/// ห่อแถวงานทุกแถวด้วยโครงเดียวกัน ไม่ว่าจะกำลังยุบหรือไม่
+class _CollapsingRow extends StatelessWidget {
+  const _CollapsingRow({
+    required this.sizeFactor,
+    required this.interactive,
+    required this.child,
+    super.key,
+  });
+
+  final Animation<double> sizeFactor;
+
+  /// แถวที่กำลังยุบแตะไม่ได้ และ screen reader ไม่อ่าน เพราะงานเสร็จไปแล้ว
+  final bool interactive;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !interactive,
+      child: ExcludeSemantics(
+        excluding: !interactive,
+        child: SizeTransition(
+          sizeFactor: sizeFactor,
+          alignment: Alignment.topLeft,
+          child: FadeTransition(opacity: sizeFactor, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskRow extends StatelessWidget {
+  const _TaskRow({
+    required this.row,
+    required this.done,
+    required this.project,
+    required this.onToggle,
+  });
+
+  final TodayTask row;
+  final bool done;
   final ({PaletteColor color, String name}) project;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -547,10 +757,10 @@ class _TaskRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: TaskDoneBox(
-                done: false,
+                done: done,
                 accent: project.color,
                 taskTitle: task.title,
-                onToggle: () => context.read<TasksCubit>().toggleDone(task),
+                onToggle: onToggle,
               ),
             ),
             Expanded(
@@ -990,14 +1200,17 @@ class _IconLine extends StatelessWidget {
 
 /// บอกด้วยไอคอนและข้อความว่าชนกับนัดไหน ไม่ใช่สื่อด้วยสีอย่างเดียว
 class _ConflictLine extends StatelessWidget {
-  const _ConflictLine({required this.title});
+  const _ConflictLine({required this.title, this.color});
 
   final String title;
+
+  /// ไม่ส่ง = สีเตือนของธีม ใช้กับพื้นการ์ดปกติ
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => _IconLine(
     icon: Icons.warning_amber_rounded,
-    color: context.tokens.statusOverdueFg,
+    color: color ?? context.tokens.statusOverdueFg,
     text: 'ชนกับ "$title"',
   );
 }

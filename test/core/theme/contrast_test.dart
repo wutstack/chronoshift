@@ -53,6 +53,31 @@ void main() {
         }
       });
 
+      test('ป้ายแถบล่างอ่านออกบนพื้นโปร่งเหนือเนื้อหาทุกสี', () {
+        // เนื้อหาที่เลื่อนผ่านใต้แถบเป็นสีอะไรก็ได้ ตรวจที่สุดขั้วทั้งสองข้าง
+        for (final content in [Colors.black, Colors.white]) {
+          expectText(
+            t.ink2,
+            over(t.glass, content),
+            'ไม่ได้เลือก บนเนื้อหา $content',
+          );
+        }
+      });
+
+      test('ตัวอักษรบนการ์ดนัดถัดไปผ่านทั้งแผ่น', () {
+        // เฉดเป็นเส้นตรงระหว่างสองสี ความสว่างอยู่ระหว่างสองปลายเสมอ
+        // ชิปเวลาและแถบออกเดินทางวาง heroSunk ทับเฉดอีกชั้น
+        for (final end in t.heroGradient.colors) {
+          for (final base in [end, over(t.heroSunk, end)]) {
+            for (final fg in [t.heroInk, t.heroInk2]) {
+              expectText(over(fg, base), base, 'ตัวอักษรบน $base');
+            }
+          }
+        }
+        expectText(t.heroButtonInk, t.heroInk, 'ปุ่มเข้าประชุมบนการ์ด');
+        expectText(t.inkOnAccent, t.statusOverdueFill, 'ป้ายนัดชนบนการ์ด');
+      });
+
       test('ชิปสถานะอ่านออกทุกสถานะ', () {
         for (final status in DateStatus.values) {
           final colors = t.statusChipColors(status);

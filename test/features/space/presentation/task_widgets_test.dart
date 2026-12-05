@@ -1094,12 +1094,11 @@ void main() {
       expect(find.text('งานที่ถูกย้าย'), findsOneWidget);
     });
 
-    appTestWidgets('จอแคบกว่าต้นแบบ ป้าย Lens บนหัวจอถอยให้ชื่อหน้า', (
-      tester,
-    ) async {
+    appTestWidgets('หัวจอไม่มีป้าย Lens ทั้งจอกว้างและจอแคบ', (tester) async {
+      // ป้ายบนหัวจอถูกเอาออกใน today-tickets/04 ชื่อ Lens เหลือแค่ในแถบล่าง
+      // ชื่อหน้าไม่ถูกตัดตรวจใน ui_regression_test ซึ่งใช้ฟอนต์จริง
       await pumpToSpace(tester);
-      // ป้ายบนหัวจอหนึ่ง + ปุ่มในแถบล่างหนึ่ง
-      expect(find.text(Lens.space.label), findsNWidgets(2));
+      expect(find.text(Lens.space.label), findsOneWidget);
 
       tester.view.physicalSize = const Size(360, 740);
       tester.view.devicePixelRatio = 1;

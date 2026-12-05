@@ -143,7 +143,7 @@ class TaskDoneBox extends StatelessWidget {
     final t = context.tokens;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 180);
+        : motionTick;
 
     return Semantics(
       checked: done,

@@ -924,6 +924,37 @@ void main() {
       );
     });
 
+    appTestWidgets('หัวจอไม่มีป้าย Lens และปุ่มตั้งค่าอยู่ขวาสุดทุก Lens', (
+      tester,
+    ) async {
+      _setView(tester, width: 390, height: 844);
+      await pumpShell(tester);
+
+      for (final lens in Lens.values) {
+        await go(tester, lens);
+        // ชื่อ Lens เหลือที่แถบล่างที่เดียว
+        expect(find.text(lens.label), findsOneWidget, reason: lens.name);
+        // อยู่ในช่องเป้าแตะ 48px สุดท้ายก่อนระยะขอบขวา 16
+        final settings = tester.getCenter(
+          find.byIcon(Icons.person_outline_rounded),
+        );
+        expect(settings.dx, greaterThan(390 - 16 - 48), reason: lens.name);
+      }
+    });
+
+    appTestWidgets('แถบล่างเบลอเนื้อหาที่เลื่อนผ่านข้างใต้', (tester) async {
+      _setView(tester, width: 390, height: 844);
+      await pumpShell(tester);
+
+      expect(
+        find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.byType(BackdropFilter),
+        ),
+        findsOneWidget,
+      );
+    });
+
     appTestWidgets('ที่ 360 × 100% ปุ่มโปรเจกต์ยังมีคำกำกับ', (tester) async {
       _setView(tester, width: 360, height: 780);
       await pumpShell(tester);

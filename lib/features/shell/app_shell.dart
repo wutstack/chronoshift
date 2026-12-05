@@ -94,11 +94,9 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final t = context.tokens;
-    // ต้นแบบกว้าง 390 จอแคบกว่านั้นปุ่มโปรเจกต์กับป้าย Lens จะบีบชื่อหน้าจนอ่าน
-    // ไม่ออก ป้ายซ้ำกับแถบล่างอยู่แล้วจึงถอยก่อน
+    // ไม่มีป้าย Lens บนหัวจอแล้ว แถบล่างบอกอยู่ว่าอยู่ Lens ไหน (today-tickets/04)
+    // แคบกว่านี้ชื่อหน้าของ Space ถูกตัด ต้องลดปุ่มโปรเจกต์เหลือไอคอน
     final width = MediaQuery.sizeOf(context).width;
-    final roomy = width >= scaledLength(context, 390);
-    // แคบกว่านี้ชื่อหน้าถูกตัดแม้ป้ายจะถอยแล้ว ต้องลดปุ่มโปรเจกต์เหลือไอคอนด้วย
     final compact = width < scaledLength(context, 320);
     // Today เป็นวันนี้เสมอ หัวข้อจึงเป็นวันที่ คำบรรยายเป็นวันในสัปดาห์
     // กับคำทักทาย
@@ -120,7 +118,8 @@ class _Header extends StatelessWidget {
       style: subtitleStyle,
     );
     // ที่ว่างข้างหัวข้อ เมื่อหักระยะขอบ ปุ่มตั้งค่า และปุ่มโปรเจกต์แบบไอคอน
-    final besideTitle = width - 102 - (lens == Lens.space ? 48 : 0);
+    // พร้อมช่องไฟของมัน
+    final besideTitle = width - 102 - (lens == Lens.space ? 56 : 0);
     // บีบไว้ข้างหัวข้อ คำไทยจะหักกลางคำ จอแคบจึงให้ลงมาเต็มความกว้างแทน
     final subtitleBelow =
         compact &&
@@ -128,34 +127,6 @@ class _Header extends StatelessWidget {
 
     final titleRow = Row(
       children: [
-        Semantics(
-          button: true,
-          label: 'ตั้งค่า',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              hapticSelect(context);
-              unawaited(openSettingsSheet(context));
-            },
-            child: MinTapTarget(
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: t.surfaceOf(spaceAccent),
-                  border: Border.all(color: t.line),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  size: 21,
-                  color: t.inkOf(spaceAccent),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 11),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,9 +150,11 @@ class _Header extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 11),
-        if (lens == Lens.space) _AddProjectChip(iconOnly: compact),
-        if (lens == Lens.space && roomy) const SizedBox(width: 8),
-        if (roomy || (lens != Lens.space && !compact)) _LensBadge(lens: lens),
+        if (lens == Lens.space) ...[
+          _AddProjectChip(iconOnly: compact),
+          const SizedBox(width: 8),
+        ],
+        const _SettingsButton(),
       ],
     );
 
@@ -249,41 +222,39 @@ class _AddProjectChip extends StatelessWidget {
   }
 }
 
-/// ป้ายทึบมุมขวาบนที่บอกว่าตอนนี้อยู่ Lens ไหน
-class _LensBadge extends StatelessWidget {
-  const _LensBadge({required this.lens});
-
-  final Lens lens;
+/// ปุ่มเปิดแผงตั้งค่าและบัญชี มุมขวาบนของทุก Lens
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton();
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(11, 6, 13, 6),
-      decoration: BoxDecoration(
-        color: t.solid,
-        borderRadius: BorderRadius.circular(radiusChip),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
+    return Semantics(
+      button: true,
+      label: 'ตั้งค่า',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          hapticSelect(context);
+          unawaited(openSettingsSheet(context));
+        },
+        child: MinTapTarget(
+          child: Container(
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
+              color: t.surfaceOf(spaceAccent),
+              border: Border.all(color: t.line),
               shape: BoxShape.circle,
-              color: lens.accent.hex,
+            ),
+            child: Icon(
+              Icons.person_outline_rounded,
+              size: 21,
+              color: t.inkOf(spaceAccent),
             ),
           ),
-          const SizedBox(width: 7),
-          Text(
-            lens.label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium!.copyWith(color: t.solidFg),
-          ),
-        ],
+        ),
       ),
     );
   }

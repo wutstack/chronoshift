@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart';
 /// แถบล่าง: ปุ่มสลับ Lens แบบ pill กับปุ่ม + ที่เปลี่ยนสีตาม Lens
 ///
 /// แต่ละช่องเป็นไอคอนเหนือชื่อ สี่ช่องจึงพอบนจอกว้าง 320 ที่ตัวอักษร 1.3 เท่า
+/// pill เป็นพื้นโปร่งที่เบลอเนื้อหาซึ่งเลื่อนผ่านข้างใต้
 class LensNavBar extends StatelessWidget {
   const LensNavBar({
     required this.lenses,
@@ -70,7 +72,7 @@ class LensNavBar extends StatelessWidget {
                 height: 56,
                 decoration: BoxDecoration(
                   color: fab,
-                  borderRadius: BorderRadius.circular(19),
+                  borderRadius: BorderRadius.circular(radiusFab),
                   // เงาสีเดียวกับปุ่มใช้ได้กับสี Lens แต่พื้นทึบของ Today
                   // ในธีมมืดเป็นสีสว่าง เงาจะกลายเป็นแสงฟุ้ง จึงใช้เงาของธีม
                   boxShadow: neutral
@@ -86,7 +88,7 @@ class LensNavBar extends StatelessWidget {
                 child: Material(
                   type: MaterialType.transparency,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(19),
+                    borderRadius: BorderRadius.circular(radiusFab),
                     onTap: onAdd,
                     child: Icon(
                       Icons.add_rounded,
@@ -120,52 +122,73 @@ class _Pill extends StatelessWidget {
     final t = context.tokens;
     final index = lenses.indexOf(current).clamp(0, lenses.length - 1);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final shape = BorderRadius.circular(radiusNavPill);
 
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: t.surface,
-        border: Border.all(color: t.line),
-        borderRadius: BorderRadius.circular(17),
-        boxShadow: t.shadowCard,
+    // เงาอยู่นอก ClipRRect ไม่งั้นถูกตัดทิ้งไปกับขอบ
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: shape, boxShadow: t.shadowCard),
+      child: ClipRRect(
+        borderRadius: shape,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: glassBlurSigma,
+            sigmaY: glassBlurSigma,
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: t.glass,
+              border: Border.all(color: t.line),
+              borderRadius: shape,
+            ),
+            child: _segments(t, index, reduceMotion),
+          ),
+        ),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final segmentWidth = constraints.maxWidth / lenses.length;
-          return Stack(
-            children: [
-              AnimatedPositioned(
-                duration: reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 360),
-                curve: Curves.easeOutBack,
-                left: segmentWidth * index,
-                top: 0,
-                bottom: 0,
-                width: segmentWidth,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: t.surfaceOf(current.accent),
-                    borderRadius: BorderRadius.circular(13),
+    );
+  }
+
+  Widget _segments(AppTokens t, int index, bool reduceMotion) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final segmentWidth = constraints.maxWidth / lenses.length;
+        return Stack(
+          children: [
+            AnimatedPositioned(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 360),
+              curve: Curves.easeOutBack,
+              left: segmentWidth * index,
+              top: 0,
+              bottom: 0,
+              width: segmentWidth,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  // ทึบทับพื้นโปร่ง ชื่อช่องที่เลือกจะไม่ขึ้นกับเนื้อหาข้างใต้
+                  color: Color.alphaBlend(
+                    t.surfaceOf(current.accent),
+                    t.surface,
                   ),
+                  borderRadius: BorderRadius.circular(radiusNavSegment),
                 ),
               ),
-              Row(
-                children: [
-                  for (final lens in lenses)
-                    Expanded(
-                      child: _Segment(
-                        lens: lens,
-                        selected: lens == current,
-                        onTap: () => onSelect(lens),
-                      ),
+            ),
+            Row(
+              children: [
+                for (final lens in lenses)
+                  Expanded(
+                    child: _Segment(
+                      lens: lens,
+                      selected: lens == current,
+                      onTap: () => onSelect(lens),
                     ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

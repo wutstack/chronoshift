@@ -66,7 +66,7 @@ dart run tool/check_coverage.dart      # บอกว่าผ่านไหม
 ## แผนงาน
 
 ตั๋วงานที่ปิดแล้วอยู่ใน [`docs/done-tickets/`](docs/done-tickets) (v1, Auth/Account, Phase 2 foundation)
-ตั๋วที่กำลังทำอยู่ใน [`docs/today-tickets/`](docs/today-tickets) (หน้า Today + ปรับหน้าตา)
+ตั๋วชุดล่าสุดอยู่ใน [`docs/today-tickets/`](docs/today-tickets) (หน้า Today + ปรับหน้าตา ปิดครบแล้ว ดีไซน์ยังเป็นทิศทางชั่วคราว)
 สถานะล่าสุดและขั้นต่อไปอยู่ใน [`docs/NEXT.md`](docs/NEXT.md)
 กติกาสำหรับ agent ที่มาทำต่ออยู่ใน [`AGENTS.md`](AGENTS.md) และคำศัพท์ของโดเมน
 อยู่ใน [`CONTEXT.md`](CONTEXT.md)

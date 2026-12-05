@@ -87,6 +87,23 @@ Future<void> _tapSave(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// แถวงานใน Today ที่มีชื่อ [title]
+Finder _taskRow(String title) =>
+    find.ancestor(of: find.text(title), matching: find.byType(InkWell)).first;
+
+/// ช่องติ๊กของงาน [title] ใน Today
+Finder _doneBox(String title) =>
+    find.descendant(of: _taskRow(title), matching: find.byType(TaskDoneBox));
+
+/// ให้การติ๊กถูกเขียนลง Drift และสตรีมส่งรายการใหม่ แล้ววาดหนึ่งเฟรม
+/// ไม่ settle เพราะต้องการเห็นจังหวะระหว่างแอนิเมชัน
+Future<void> _writeTick(WidgetTester tester) async {
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
+}
+
 /// จำนวนบรรทัดที่ [text] ใน [finder] ถูกวาดจริง
 int _lines(WidgetTester tester, Finder finder, String text) => tester
     .renderObject<RenderParagraph>(finder)
@@ -487,6 +504,81 @@ void main() {
 
       expect(find.text('เตรียมสไลด์'), findsNothing);
       expect(find.text('ส่งแบบร่าง'), findsOneWidget);
+    });
+
+    appTestWidgets('งานที่ติ๊กเห็นเครื่องหมายถูกก่อน แล้วยุบหายไป', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+
+      // ฐานข้อมูลบันทึกแล้วและ Today ได้รายการใหม่ แต่แถวยังค้างอยู่ระหว่างยุบ
+      expect(
+        find.descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is TodaySectionHeader && w.title == 'งานวันนี้',
+          ),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('เตรียมสไลด์'), findsOneWidget);
+      expect(tester.widget<TaskDoneBox>(_doneBox('เตรียมสไลด์')).done, isTrue);
+      final slot = find
+          .ancestor(
+            of: find.text('เตรียมสไลด์'),
+            matching: find.byType(SizeTransition),
+          )
+          .first;
+      final rowHeight = tester.getSize(slot).height;
+
+      await tester.pump(motionCollapse * 0.8);
+      expect(tester.getSize(slot).height, lessThan(rowHeight));
+
+      await tester.pumpAndSettle();
+      expect(find.text('เตรียมสไลด์'), findsNothing);
+      expect(find.text('ส่งแบบร่าง'), findsOneWidget);
+      expect(find.text('อ่านเอกสาร'), findsOneWidget);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหว งานที่ติ๊กหายทันที', (tester) async {
+      _tallView(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await _seedDay();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+
+      expect(find.text('เตรียมสไลด์'), findsNothing);
+      expect(find.text('ส่งแบบร่าง'), findsOneWidget);
+    });
+
+    appTestWidgets('งานที่หลุดจากรายการเพราะแก้จากที่อื่น หายทันทีไม่ยุบ', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      final tasks = getIt<TaskRepository>();
+      final task = (await tester.runAsync(
+        () => tasks.watchAll().first,
+      ))!.firstWhere((t) => t.title == 'เตรียมสไลด์');
+      await tester.runAsync(
+        () => tasks.update(task.copyWith(startDate: _day(3), endDate: _day(4))),
+      );
+      await _writeTick(tester);
+
+      expect(find.text('เตรียมสไลด์'), findsNothing);
     });
 
     appTestWidgets('แตะงานและนัดแล้วเปิดฟอร์มแก้ไขของมัน', (tester) async {

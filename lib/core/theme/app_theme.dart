@@ -25,6 +25,7 @@ const _lightTokens = AppTokens(
   ink3: Color(0xFF8A867C),
   solid: Color(0xFF23211C),
   solidFg: Color(0xFFFFFFFF),
+  // ค่าชั่วคราวของ today-tickets/04 ดูรายการใน app_tokens.dart
   shadowCard: [
     BoxShadow(
       color: Color(0x0A282216),
@@ -32,9 +33,9 @@ const _lightTokens = AppTokens(
       offset: Offset(0, 1),
     ),
     BoxShadow(
-      color: Color(0x08282216),
-      blurRadius: 6,
-      offset: Offset(0, 2),
+      color: Color(0x0F282216),
+      blurRadius: 22,
+      offset: Offset(0, 8),
     ),
   ],
   shadowRaise: [
@@ -44,6 +45,20 @@ const _lightTokens = AppTokens(
       offset: Offset(0, 8),
     ),
   ],
+  glass: Color(0xEBFFFFFF),
+  heroGradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF2747A3), Color(0xFF3A66D6)],
+  ),
+  heroShadow: [
+    BoxShadow(
+      color: Color(0x472F57BC),
+      blurRadius: 26,
+      offset: Offset(0, 12),
+    ),
+  ],
+  heroButtonInk: Color(0xFF2747A3),
 );
 
 const _darkTokens = AppTokens(
@@ -59,9 +74,10 @@ const _darkTokens = AppTokens(
   ink3: Color(0xFF827E74),
   solid: Color(0xFFEFEDE6),
   solidFg: Color(0xFF1A1815),
+  // ค่าชั่วคราวของ today-tickets/04 ดูรายการใน app_tokens.dart
   shadowCard: [
     BoxShadow(
-      color: Color(0x66000000),
+      color: Color(0x73000000),
       blurRadius: 2,
       offset: Offset(0, 1),
     ),
@@ -73,6 +89,20 @@ const _darkTokens = AppTokens(
       offset: Offset(0, -8),
     ),
   ],
+  glass: Color(0xEB221F1A),
+  heroGradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF21397F), Color(0xFF3253B6)],
+  ),
+  heroShadow: [
+    BoxShadow(
+      color: Color(0x66000000),
+      blurRadius: 26,
+      offset: Offset(0, 12),
+    ),
+  ],
+  heroButtonInk: Color(0xFF21397F),
 );
 
 ThemeData _buildTheme(AppTokens t) {

@@ -25,13 +25,27 @@ Future<void> joinMeeting(BuildContext context, Uri uri) async {
 
 /// ปุ่ม "เข้าประชุม" ของนัดออนไลน์ที่มีลิงก์ใช้ได้
 class JoinMeetingButton extends StatelessWidget {
-  const JoinMeetingButton({required this.onTap, super.key});
+  const JoinMeetingButton({
+    required this.onTap,
+    this.background,
+    this.foreground,
+    super.key,
+  });
 
   final VoidCallback onTap;
+
+  /// พื้นของปุ่ม ไม่ส่ง = น้ำเงินเข้มของ Time
+  ///
+  /// การ์ดนัดถัดไปของ Today เป็นพื้นน้ำเงินอยู่แล้ว ปุ่มสีเดียวกันจะกลืนไป
+  final Color? background;
+
+  /// สีตัวอักษรและไอคอน ต้องผ่าน 4.5:1 บน [background]
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final fg = foreground ?? t.inkOnAccent;
 
     return Semantics(
       button: true,
@@ -46,19 +60,19 @@ class JoinMeetingButton extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: timeAccent.deep,
+                color: background ?? timeAccent.deep,
                 borderRadius: BorderRadius.circular(radiusStatusChip),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.videocam_rounded, size: 13, color: t.inkOnAccent),
+                  Icon(Icons.videocam_rounded, size: 13, color: fg),
                   const SizedBox(width: 5),
                   Text(
                     'เข้าประชุม',
                     style: Theme.of(
                       context,
-                    ).textTheme.labelSmall!.copyWith(color: t.inkOnAccent),
+                    ).textTheme.labelSmall!.copyWith(color: fg),
                   ),
                 ],
               ),

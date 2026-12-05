@@ -2,13 +2,36 @@ import 'package:chronoshifts/core/domain/date_status.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 
+// ── ค่าที่เป็นดีไซน์ชั่วคราว (today-tickets/04, ADR-0008) ────────────────
+// ดีไซน์รอบนี้ยังไม่ผ่านการอนุมัติ ค่าที่เปลี่ยนหรือเพิ่มในรอบนี้มีเท่านี้
+// เปลี่ยนเป็นดีไซน์จริงทีหลังด้วยการแก้ค่าเหล่านี้ ไม่ต้องไล่แก้วิดเจ็ต:
+// - ค่าคงที่ในไฟล์นี้: radiusCard, radiusNavPill, radiusNavSegment,
+//   radiusFab, glassBlurSigma, motionTick, motionCollapse
+// - ฟิลด์ของ AppTokens (ค่าจริงอยู่ใน app_theme.dart): shadowCard, glass,
+//   heroGradient, heroShadow, heroButtonInk และ getter heroInk, heroInk2,
+//   heroSunk
+
 /// มุมโค้งจากดีไซน์ (ไม่ขึ้นกับธีม)
-const radiusCard = 18.0;
+const radiusCard = 22.0;
 const radiusButton = 14.0;
 const radiusChip = 999.0;
 const radiusSheet = 30.0;
 const radiusInput = 13.0;
 const radiusStatusChip = 8.0;
+
+/// มุมโค้งของ pill แถบล่าง ช่องที่ถูกเลือกในนั้น และปุ่ม +
+const radiusNavPill = 22.0;
+const radiusNavSegment = 17.0;
+const radiusFab = 19.0;
+
+/// ความเบลอของเนื้อหาที่เลื่อนผ่านใต้พื้นโปร่งของแถบล่าง
+const glassBlurSigma = 14.0;
+
+/// ช่องติ๊กเปลี่ยนเป็นติ๊กแล้ว
+const motionTick = Duration(milliseconds: 180);
+
+/// งานที่ติ๊กใน Today: เห็นเครื่องหมายถูกก่อน แล้วยุบหายไป
+const motionCollapse = Duration(milliseconds: 460);
 
 /// ความสูงมาตรฐานของ field/control ที่ต้องคงเป้าแตะอย่างน้อย 48px
 const inputControlHeight = 50.0;
@@ -34,6 +57,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.solidFg,
     required this.shadowCard,
     required this.shadowRaise,
+    required this.glass,
+    required this.heroGradient,
+    required this.heroShadow,
+    required this.heroButtonInk,
   });
 
   final bool dark;
@@ -65,7 +92,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// ตัวอักษรจาง
   final Color ink3;
 
-  /// พื้นทึบตัดกับพื้นหลัง (ป้ายบอก Lens)
+  /// พื้นทึบตัดกับพื้นหลัง เช่น ปุ่มบันทึกและปุ่ม + ของ Today
   final Color solid;
 
   /// ตัวอักษรบนพื้นทึบ
@@ -73,6 +100,35 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   final List<BoxShadow> shadowCard;
   final List<BoxShadow> shadowRaise;
+
+  /// พื้นโปร่งของแถบล่าง วางบนเนื้อหาที่เบลอด้วย [glassBlurSigma]
+  ///
+  /// ทึบพอให้ชื่อช่องผ่าน 4.5:1 แม้เนื้อหาข้างใต้จะเป็นสีที่แย่ที่สุด
+  /// (ดำในธีมสว่าง ขาวในธีมมืด) — ถ้าโปร่งกว่านี้ต้องตรวจ `contrast_test` ใหม่
+  final Color glass;
+
+  /// พื้นไล่เฉดของการ์ดนัดถัดไปบน Today
+  ///
+  /// ตัวอักษร [heroInk] และ [heroInk2] ต้องผ่าน 4.5:1 ที่ทั้งสองปลายของเฉด
+  final LinearGradient heroGradient;
+
+  /// เงาของการ์ดนัดถัดไป
+  final List<BoxShadow> heroShadow;
+
+  /// ตัวอักษรบนปุ่มพื้นขาวในการ์ดนัดถัดไป เช่น ปุ่มเข้าประชุม
+  final Color heroButtonInk;
+
+  /// ตัวอักษรหลักบน [heroGradient]
+  Color get heroInk => const Color(0xFFFFFFFF);
+
+  /// ตัวอักษรรองบน [heroGradient]
+  Color get heroInk2 => const Color(0xEBFFFFFF);
+
+  /// พื้นจมบน [heroGradient] เช่น ชิปเวลาและแถบออกเดินทาง
+  ///
+  /// มืดลงแทนสว่างขึ้นเพราะพื้นขาวโปร่งทำให้ตัวอักษรขาวต่ำกว่า 4.5:1
+  /// ที่ปลายสว่างของเฉด
+  Color get heroSunk => const Color(0x29000000);
 
   /// พื้นหลังอ่อนของสีจากจานสี
   ///
