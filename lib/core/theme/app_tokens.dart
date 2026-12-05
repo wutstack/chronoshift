@@ -15,6 +15,9 @@ const radiusSheet = 32.0;
 const radiusInput = 18.0;
 const radiusStatusChip = 999.0;
 
+/// ช่องติ๊กว่าเสร็จ
+const radiusCheckbox = 10.0;
+
 /// กล่อง bento การ์ดเด่น และการ์ดของโปรเจกต์
 const radiusTile = 28.0;
 
@@ -42,6 +45,10 @@ const Curve curveCollapse = Curves.easeInOutCubic;
 /// ก้อนสีในแถบล่างเลื่อนไปช่องใหม่
 const motionNav = Duration(milliseconds: 280);
 const Curve curveNav = Curves.easeOutBack;
+
+/// สีของก้อนเปลี่ยนพร้อมการเลื่อน แต่ไม่เด้งเกินปลาย — สีที่ lerp เลยปลายไป
+/// จะเพี้ยนเป็นสีอื่นแวบหนึ่ง
+const Curve curveNavFill = Curves.easeOutCubic;
 
 /// เปลี่ยน Lens หรือมุมมองย่อย: จางเข้าและขยับขึ้น
 const motionPage = Duration(milliseconds: 260);
@@ -155,11 +162,33 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// ตัวอักษรรองบน [heroFill]
   Color get heroInk2 => const Color(0xE60D0D12);
 
-  /// พื้นจมบน [heroFill] เช่น ชิปเวลาและแถบออกเดินทาง ตัวอักษรยังเป็น [heroInk]
-  Color get heroSunk => const Color(0x24000000);
-
-  /// ตัวอักษรบนปุ่มพื้น [heroInk] ในการ์ดนัดถัดไป เช่น ปุ่มเข้าประชุม
+  /// ตัวอักษรบนป้ายพื้น [heroInk] ในการ์ดนัดถัดไป เช่น ป้าย "ถัดไป"
   Color get heroButtonInk => timeAccent.hex;
+
+  /// แถบล่างของการ์ดนัดถัดไป (ออกเดินทาง / เข้าประชุม) — เกือบดำทั้งสองธีม
+  Color get heroStrip => inkOnAccent;
+
+  /// ตัวอักษรหลักบน [heroStrip]
+  Color get heroStripInk => const Color(0xFFF5F4FA);
+
+  /// ตัวอักษรรองบน [heroStrip]
+  Color get heroStripInk2 => const Color(0xFFB3B1C2);
+
+  /// ข้อความเลยกำหนดบนป้ายพื้น [inkOnAccent] เช่น ในกล่องงานวันนี้ของ Today
+  ///
+  /// ป้ายพื้นเกือบดำวางบนพื้นทึบสีสดซึ่งเหมือนกันทั้งสองธีม สีนี้จึงไม่เปลี่ยน
+  /// ตามธีม ต่างจาก [statusOverdueFg] ที่วางบนพื้นของธีม
+  Color get overdueOnInk => const Color(0xFFFF8A7A);
+
+  /// พื้นของชิ้นที่ยกจากพื้นหลังโดยไม่ใช่การ์ดเนื้อหา เช่น ป้ายบริบทและ
+  /// ปุ่มตั้งค่าบนหัวจอ และกล่องนัดหมายใน bento
+  ///
+  /// ธีมมืดเป็นพื้นจมที่สว่างกว่าพื้นหลัง ธีมสว่างเป็นพื้นขาวคู่เส้นขอบ
+  /// [raisedBorder] หรือเงา ตาม artboard "Today · ธีมสว่าง"
+  Color get raised => dark ? inset : surface;
+
+  /// เส้นขอบของ [raised] — ธีมมืดไม่มีเส้น
+  Color? get raisedBorder => dark ? null : sunk;
 
   /// พื้นหลังอ่อนของสีจากจานสี
   ///

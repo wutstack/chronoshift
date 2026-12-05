@@ -6,16 +6,19 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:flutter/material.dart';
 
-/// แถบล่าง: ปุ่มสลับ Lens แบบ pill กับปุ่ม + ที่เปลี่ยนสีตาม Lens
+/// แถบล่าง: ปุ่มสลับ Lens แบบ pill กับปุ่ม +
 ///
 /// แต่ละช่องเป็นไอคอนเหนือชื่อ สี่ช่องจึงพอบนจอกว้าง 320 ที่ตัวอักษร 1.3 เท่า
-/// pill เป็นพื้นโปร่งที่เบลอเนื้อหาซึ่งเลื่อนผ่านข้างใต้
+/// pill เป็นพื้นโปร่งที่เบลอเนื้อหาซึ่งเลื่อนผ่านข้างใต้ ช่องที่เลือกเป็นก้อนสี
+/// ทึบของ Lens นั้นที่เลื่อนไปมา ส่วนปุ่ม + เป็นพื้นทึบของธีมทุก Lens
+/// (ADR-0009)
 class LensNavBar extends StatelessWidget {
   const LensNavBar({
     required this.lenses,
     required this.current,
     required this.onSelect,
     required this.onAdd,
+    this.addOpen = false,
     super.key,
   });
 
@@ -25,13 +28,17 @@ class LensNavBar extends StatelessWidget {
   final ValueChanged<Lens> onSelect;
   final VoidCallback onAdd;
 
+  /// ตัวเลือกของปุ่ม + เปิดอยู่ — ปุ่มหมุนเป็น ×
+  final bool addOpen;
+
+  /// ขนาดปุ่ม + ใกล้เคียงความสูงของ pill จะได้อยู่แนวเดียวกัน
+  static const _fabSize = 60.0;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    // Today ไม่มีสีข้อมูลประจำ Lens ปุ่ม + จึงใช้พื้นทึบของธีม (ADR-0008)
-    final neutral = current == Lens.today;
-    final fab = neutral ? t.solid : current.accent.hex;
-    final fabInk = neutral ? t.solidFg : t.inkOnAccent;
+    // บน Today ปุ่ม + ไม่ได้เปิดฟอร์มตรง แต่ให้เลือกก่อนว่าจะเพิ่มอะไร
+    final chooser = current == Lens.today;
     final media = MediaQuery.of(context);
     final bottomSystemInset = math.max(
       media.viewPadding.bottom,
@@ -60,40 +67,34 @@ class LensNavBar extends StatelessWidget {
                 onSelect: onSelect,
               ),
             ),
-            const SizedBox(width: 11),
+            const SizedBox(width: 10),
             Semantics(
               button: true,
-              // บน Today ปุ่ม + ไม่ได้เปิดฟอร์มตรง
-              // แต่ให้เลือกก่อนว่าจะเพิ่มอะไร
-              label: neutral ? 'เพิ่ม' : 'เพิ่ม${current.label}',
-              hint: neutral ? 'เปิดตัวเลือก' : null,
+              label: chooser ? 'เพิ่ม' : 'เพิ่ม${current.label}',
+              hint: chooser ? 'เปิดตัวเลือก' : null,
               child: Container(
-                width: 56,
-                height: 56,
+                width: _fabSize,
+                height: _fabSize,
                 decoration: BoxDecoration(
-                  color: fab,
+                  color: t.solid,
                   borderRadius: BorderRadius.circular(radiusFab),
-                  // เงาสีเดียวกับปุ่มใช้ได้กับสี Lens แต่พื้นทึบของ Today
-                  // ในธีมมืดเป็นสีสว่าง เงาจะกลายเป็นแสงฟุ้ง จึงใช้เงาของธีม
-                  boxShadow: neutral
-                      ? t.shadowCard
-                      : [
-                          BoxShadow(
-                            color: fab.withValues(alpha: 0.33),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                  boxShadow: t.shadowCard,
                 ),
                 child: Material(
                   type: MaterialType.transparency,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(radiusFab),
                     onTap: onAdd,
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 26,
-                      color: fabInk,
+                    child: AnimatedRotation(
+                      // หมุน 45° จาก + เป็น ×
+                      turns: addOpen ? 0.125 : 0,
+                      duration: context.motion(motionFab),
+                      curve: curveFab,
+                      child: Icon(
+                        Icons.add_rounded,
+                        size: 28,
+                        color: t.solidFg,
+                      ),
                     ),
                   ),
                 ),
@@ -120,8 +121,6 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final index = lenses.indexOf(current).clamp(0, lenses.length - 1);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final shape = BorderRadius.circular(radiusNavPill);
 
     // เงาอยู่นอก ClipRRect ไม่งั้นถูกตัดทิ้งไปกับขอบ
@@ -138,38 +137,38 @@ class _Pill extends StatelessWidget {
             padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
               color: t.glass,
-              border: Border.all(color: t.line),
+              border: Border.all(color: t.raisedBorder ?? t.line),
               borderRadius: shape,
             ),
-            child: _segments(t, index, reduceMotion),
+            child: _segments(context),
           ),
         ),
       ),
     );
   }
 
-  Widget _segments(AppTokens t, int index, bool reduceMotion) {
+  Widget _segments(BuildContext context) {
+    final index = lenses.indexOf(current).clamp(0, lenses.length - 1);
+    final duration = context.motion(motionNav);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final segmentWidth = constraints.maxWidth / lenses.length;
         return Stack(
           children: [
             AnimatedPositioned(
-              duration: reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 360),
-              curve: Curves.easeOutBack,
+              duration: duration,
+              curve: curveNav,
               left: segmentWidth * index,
               top: 0,
               bottom: 0,
               width: segmentWidth,
-              child: DecoratedBox(
+              // ก้อนทึบทับพื้นโปร่ง ชื่อช่องที่เลือกจึงไม่ขึ้นกับเนื้อหาข้างใต้
+              child: AnimatedContainer(
+                duration: duration,
+                curve: curveNavFill,
                 decoration: BoxDecoration(
-                  // ทึบทับพื้นโปร่ง ชื่อช่องที่เลือกจะไม่ขึ้นกับเนื้อหาข้างใต้
-                  color: Color.alphaBlend(
-                    t.surfaceOf(current.accent),
-                    t.surface,
-                  ),
+                  color: current.accent.hex,
                   borderRadius: BorderRadius.circular(radiusNavSegment),
                 ),
               ),
@@ -208,7 +207,8 @@ class _Segment extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final label = Theme.of(context).textTheme.labelSmall!;
-    final color = selected ? t.inkOf(lens.accent) : t.ink2;
+    // ช่องที่เลือกวางบนพื้นทึบสีสดของ Lens ตัวอักษรเกือบดำผ่านทุกสี
+    final color = selected ? t.inkOnAccent : t.ink2;
 
     return Semantics(
       button: true,
@@ -223,7 +223,7 @@ class _Segment extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // ไอคอนไม่ได้แทนคำ ชื่อ Lens ข้างล่างคือสิ่งที่ถูกอ่านออกเสียง
-                Icon(lens.icon, size: 20, color: color),
+                Icon(lens.icon, size: 21, color: color),
                 const SizedBox(height: 2),
                 Text(
                   lens.label,
@@ -231,7 +231,7 @@ class _Segment extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: label.copyWith(
                     color: color,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                   ),
                 ),
               ],

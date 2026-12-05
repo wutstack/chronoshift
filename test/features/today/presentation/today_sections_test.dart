@@ -70,4 +70,72 @@ void main() {
     expect(lines('09:00'), 1);
     expect(lines('09:30'), 1);
   });
+
+  group('แถวนัด', () {
+    const title = 'ประชุมสรุปสปรินต์ประจำสัปดาห์';
+
+    Future<void> pumpRow(
+      WidgetTester tester, {
+      required double width,
+      required TextScaler scaler,
+    }) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 800);
+      addTearDown(tester.view.reset);
+      final events = todayEvents([
+        Event(
+          id: 'e1',
+          title: title,
+          date: DateTime(2026, 12, 4),
+          start: const Duration(hours: 14),
+          end: const Duration(hours: 15),
+          kind: EventKind.online,
+          createdAt: _stamp,
+          updatedAt: _stamp,
+        ),
+      ], now: DateTime(2026, 12, 4, 8));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildDarkTheme(),
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: scaler),
+              child: Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TodayEventList(
+                    events: events,
+                    next: null,
+                    projects: const [],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('จอกว้าง เวลาเป็นคอลัมน์ทางซ้ายของชื่อ', (tester) async {
+      await pumpRow(tester, width: 400, scaler: TextScaler.noScaling);
+
+      final time = tester.getRect(find.text('14:00'));
+      final name = tester.getRect(find.text(title));
+      expect(time.right, lessThan(name.left));
+      expect(time.top, lessThanOrEqualTo(name.top));
+    });
+
+    testWidgets('จอ 320 ตัวอักษรใหญ่ ยกเวลาขึ้นเหนือชื่อให้ชื่อกว้างเต็ม', (
+      tester,
+    ) async {
+      await pumpRow(tester, width: 320, scaler: const NonlinearScaler());
+
+      expect(tester.takeException(), isNull);
+      final time = tester.getRect(find.text('14:00'));
+      final name = tester.getRect(find.text(title));
+      expect(name.top, greaterThanOrEqualTo(time.bottom));
+      expect(name.left, lessThanOrEqualTo(time.left));
+    });
+  });
 }

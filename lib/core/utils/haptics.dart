@@ -14,3 +14,10 @@ void hapticSelect(BuildContext context) {
   if (MediaQuery.disableAnimationsOf(context)) return;
   unawaited(HapticFeedback.selectionClick());
 }
+
+/// สั่นตอนติ๊กงานว่าเสร็จ หนักกว่า [hapticSelect] นิดหนึ่ง
+/// คู่กับช่องติ๊กที่เด้ง (`motionTick` ใน `docs/pop-bento-tickets/spec.md`)
+void hapticTick(BuildContext context) {
+  if (MediaQuery.disableAnimationsOf(context)) return;
+  unawaited(HapticFeedback.lightImpact());
+}

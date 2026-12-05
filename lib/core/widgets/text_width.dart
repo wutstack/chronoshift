@@ -4,11 +4,21 @@ import 'package:flutter/widgets.dart';
 ///
 /// ภาษาไทยไม่มีช่องว่างคั่นคำ พอตัดบรรทัดในช่องแคบ คำทับศัพท์อย่าง "โปรเจกต์"
 /// จะหักกลางคำ จอจึงต้องรู้ก่อนว่าพอไหมแล้วจัดวางใหม่ ไม่ใช่ปล่อยให้ตัดเอง
-double singleLineWidth(BuildContext context, String text, TextStyle style) {
+///
+/// [maxScaleFactor] ใช้กับข้อความที่ถูกห่อด้วย
+/// `MediaQuery.withClampedTextScaling` ค่าที่วัดจะได้ตรงกับที่วาดจริง
+double singleLineWidth(
+  BuildContext context,
+  String text,
+  TextStyle style, {
+  double maxScaleFactor = double.infinity,
+}) {
   final painter = TextPainter(
     text: TextSpan(text: text, style: style),
     textDirection: TextDirection.ltr,
-    textScaler: MediaQuery.textScalerOf(context),
+    textScaler: MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: maxScaleFactor),
     maxLines: 1,
   )..layout();
   final width = painter.width;

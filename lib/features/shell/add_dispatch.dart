@@ -15,10 +15,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 ///
 /// Space / Time / Sub เปิดฟอร์มของตัวเองทันที Today ไม่มีข้อมูลของตัวเอง
 /// จึงถามก่อนว่าจะเพิ่มอะไร
-void openAddSheet(BuildContext context, Lens lens) {
+///
+/// [onChooserOpen] ได้ `true` ตอนตัวเลือกของ Today เปิด และ `false` ตอนมันปิด
+/// (ก่อนฟอร์มที่เลือกจะเปิด) ปุ่ม + ใช้หมุนเป็น ×
+void openAddSheet(
+  BuildContext context,
+  Lens lens, {
+  ValueChanged<bool>? onChooserOpen,
+}) {
   switch (lens) {
     case Lens.today:
-      unawaited(_addFromToday(context));
+      unawaited(_addFromToday(context, onChooserOpen));
     case Lens.space:
       unawaited(openTaskSheet(context));
     case Lens.time:
@@ -30,11 +37,16 @@ void openAddSheet(BuildContext context, Lens lens) {
 
 /// งานกับนัดที่เพิ่มจาก Today ตั้งเป็นวันนี้ ของที่เพิ่งเพิ่มจะได้โผล่ในหน้านี้
 /// ทันที — ไม่ใช้วันที่ที่ Time เปิดค้างไว้ ซึ่งอาจเป็นวันอื่น
-Future<void> _addFromToday(BuildContext context) async {
+Future<void> _addFromToday(
+  BuildContext context,
+  ValueChanged<bool>? onChooserOpen,
+) async {
+  onChooserOpen?.call(true);
   final choice = await showAddChooser(
     context,
     includeSubscription: !context.read<SubVisibilityCubit>().state,
   );
+  onChooserOpen?.call(false);
   if (choice == null || !context.mounted) return;
 
   // อ่านหลังเลือกแล้ว ตัวเลือกอาจเปิดค้างข้ามเที่ยงคืน

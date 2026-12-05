@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:chronoshifts/core/lens.dart';
-import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
@@ -11,30 +10,84 @@ import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility
 import 'package:chronoshifts/features/settings/presentation/widgets/settings_sheet.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
+import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
-import 'package:chronoshifts/features/today/domain/today_digest.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+/// หัวจอและหัวข้อไม่ขยายเกินนี้ — ตัวใหญ่อยู่แล้ว ขยายต่อจะไม่พอวางบนจอแคบ
+const _headerMaxTextScale = 1.3;
+
 /// กรอบของแอป: หัวจอ + เนื้อของ Lens ปัจจุบัน + แถบล่าง
 ///
 /// สร้างครั้งเดียวและอยู่ยาว ส่วนเนื้อข้างในสลับด้วย `StatefulShellRoute`
 /// ซึ่งเก็บ state ของทุกสาขาไว้ให้ (`IndexedStack`)
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   const AppShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
-  Lens get _current => Lens.values[navigationShell.currentIndex];
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
 
-  void _select(BuildContext context, Lens lens) {
+class _AppShellState extends State<AppShell>
+    with SingleTickerProviderStateMixin {
+  /// เปลี่ยน Lens แล้วหัวจอกับเนื้อจางเข้าและขยับขึ้น — เริ่มที่ 1 เพราะจอแรก
+  /// หลัง splash ไม่ต้องเล่น
+  late final AnimationController _enter = AnimationController(
+    vsync: this,
+    duration: motionPage,
+    value: 1,
+  );
+  late final CurvedAnimation _enterCurve = CurvedAnimation(
+    parent: _enter,
+    curve: curvePage,
+  );
+
+  /// ตัวเลือกของปุ่ม + บน Today เปิดอยู่
+  var _choosing = false;
+
+  Lens get _current => Lens.values[widget.navigationShell.currentIndex];
+
+  @override
+  void didUpdateWidget(AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // ดักที่นี่ ไม่ใช่ตอนแตะแถบล่าง เพราะ Lens เปลี่ยนได้จากที่อื่นด้วย เช่น
+    // หัวหมวดและกล่องตัวเลขของ Today หรือการซ่อน Sub
+    if (oldWidget.navigationShell.currentIndex !=
+        widget.navigationShell.currentIndex) {
+      final duration = context.motion(motionPage);
+      if (duration == Duration.zero) {
+        _enter.value = 1;
+      } else {
+        _enter.duration = duration;
+        unawaited(_enter.forward(from: 0));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _enterCurve.dispose();
+    _enter.dispose();
+    super.dispose();
+  }
+
+  void _select(Lens lens) {
     if (lens == _current) return;
     hapticSelect(context);
-    navigationShell.goBranch(lens.index);
+    widget.navigationShell.goBranch(lens.index);
+  }
+
+  void _chooserOpen(bool open) {
+    if (mounted) setState(() => _choosing = open);
   }
 
   @override
@@ -43,6 +96,7 @@ class AppShell extends StatelessWidget {
     final visibleLenses = hideSub
         ? const [Lens.today, Lens.space, Lens.time]
         : Lens.values;
+    final navigationShell = widget.navigationShell;
 
     return MultiBlocListener(
       listeners: [
@@ -66,16 +120,19 @@ class AppShell extends StatelessWidget {
       child: Scaffold(
         body: Stack(
           children: [
-            Column(
-              children: [
-                SafeArea(bottom: false, child: _Header(lens: _current)),
-                // Navigator ซ้อนของแต่ละสาขามี barrier ที่ซ่อน semantics
-                // ของทุกอย่างที่วาดก่อนหน้าในกล่องเดียวกัน ถ้าไม่กั้นไว้
-                // หัวจอทั้งแถบ รวมปุ่มตั้งค่า จะหายไปจาก screen reader
-                Expanded(
-                  child: Semantics(container: true, child: navigationShell),
-                ),
-              ],
+            _Enter(
+              animation: _enterCurve,
+              child: Column(
+                children: [
+                  SafeArea(bottom: false, child: _Header(lens: _current)),
+                  // Navigator ซ้อนของแต่ละสาขามี barrier ที่ซ่อน semantics
+                  // ของทุกอย่างที่วาดก่อนหน้าในกล่องเดียวกัน ถ้าไม่กั้นไว้
+                  // หัวจอทั้งแถบ รวมปุ่มตั้งค่า จะหายไปจาก screen reader
+                  Expanded(
+                    child: Semantics(container: true, child: navigationShell),
+                  ),
+                ],
+              ),
             ),
             Positioned(
               left: 0,
@@ -84,10 +141,11 @@ class AppShell extends StatelessWidget {
               child: LensNavBar(
                 lenses: visibleLenses,
                 current: _current,
-                onSelect: (lens) => _select(context, lens),
+                addOpen: _choosing,
+                onSelect: _select,
                 onAdd: () {
                   hapticSelect(context);
-                  openAddSheet(context, _current);
+                  openAddSheet(context, _current, onChooserOpen: _chooserOpen);
                 },
               ),
             ),
@@ -98,93 +156,190 @@ class AppShell extends StatelessWidget {
   }
 }
 
+/// จางเข้าและขยับขึ้น 12px ตาม [animation] (ADR-0009 `motionPage`)
+class _Enter extends StatelessWidget {
+  const _Enter({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: animation,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, 12 * (1 - animation.value)),
+          child: child,
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header({required this.lens});
 
   final Lens lens;
 
+  /// ข้อความบนป้ายบริบท แบ่งเป็นก้อน ว่างระหว่างที่ข้อมูลของ Lens ยังโหลด
+  /// ไม่เสร็จ
+  List<String> _pieces(BuildContext context) {
+    switch (lens) {
+      case Lens.today:
+        final now = context.watch<TodayCubit>().state.now;
+        return [thaiWeekday(now), thaiFullDate(now)];
+      case Lens.space:
+        final tasks = context.watch<TasksCubit>().state;
+        final projects = context.watch<ProjectsCubit>().state;
+        if (tasks is! TasksLoaded || projects is! ProjectsLoaded) return [];
+        final pending = tasks.tasks.where((task) => !task.done).length;
+        return ['ค้าง $pending งาน', '${projects.projects.length} โปรเจกต์'];
+      case Lens.time:
+        return [context.watch<TimeViewCubit>().state.subtitle];
+      case Lens.sub:
+        return switch (context.watch<SubscriptionsCubit>().state) {
+          SubscriptionsLoaded(:final subscriptions) => [
+            '${subscriptions.length} รายการ',
+          ],
+          SubscriptionsLoading() => [],
+        };
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final t = context.tokens;
-    // ไม่มีป้าย Lens บนหัวจอแล้ว แถบล่างบอกอยู่ว่าอยู่ Lens ไหน (today-tickets/04)
-    // แคบกว่านี้ชื่อหน้าของ Space ถูกตัด ต้องลดปุ่มโปรเจกต์เหลือไอคอน
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = width < scaledLength(context, 320);
-    // Today เป็นวันนี้เสมอ หัวข้อจึงเป็นวันที่ คำบรรยายเป็นวันในสัปดาห์
-    // กับคำทักทาย
-    // ส่วน Time มีสามมุมมองย่อย คำบรรยายเปลี่ยนตามที่เปิดอยู่
-    final now = lens == Lens.today
-        ? context.watch<TodayCubit>().state.now
-        : null;
-    final title = now == null ? lens.title : thaiFullDate(now);
-    final subtitle = switch (lens) {
-      Lens.today => '${thaiWeekday(now!)} · ${todayGreeting(now)}',
-      Lens.time => context.watch<TimeViewCubit>().state.subtitle,
-      _ => lens.subtitle,
-    };
-    final subtitleStyle = text.bodySmall!.copyWith(color: t.ink2);
-    final subtitleText = Text(
-      subtitle,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: subtitleStyle,
-    );
-    // ที่ว่างข้างหัวข้อ เมื่อหักระยะขอบ ปุ่มตั้งค่า และปุ่มโปรเจกต์แบบไอคอน
-    // พร้อมช่องไฟของมัน
-    final besideTitle = width - 102 - (lens == Lens.space ? 56 : 0);
-    // บีบไว้ข้างหัวข้อ คำไทยจะหักกลางคำ จอแคบจึงให้ลงมาเต็มความกว้างแทน
-    final subtitleBelow =
-        compact &&
-        singleLineWidth(context, subtitle, subtitleStyle) > besideTitle;
+    // จอแคบหรือตัวอักษรใหญ่ ปุ่มโปรเจกต์เหลือแค่ไอคอน ชื่อหน้าจะได้ไม่ถูกตัด
+    final compact =
+        MediaQuery.sizeOf(context).width < scaledLength(context, 320);
+    final pieces = _pieces(context);
 
-    final titleRow = Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 24px ใหญ่อยู่แล้ว ขยายเกินนี้ชื่อหน้าไม่พอวางบนจอแคบ
-              MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleLarge,
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _headerMaxTextScale,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: pieces.isEmpty
+                        ? const SizedBox.shrink()
+                        : _ContextPill(lens: lens, pieces: pieces),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const _SettingsButton(),
+              ],
+            ),
+            // หัวข้อของ Today เป็นคำทักทายที่เลื่อนไปกับเนื้อ (`TodayHeading`)
+            // เพราะยาวหลายบรรทัด ตรึงไว้บนหัวจอแล้วจอเตี้ยจะไม่เหลือที่
+            if (lens != Lens.today)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        headingLevel: 1,
+                        child: Text(
+                          lens.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.headlineLarge,
+                        ),
+                      ),
+                    ),
+                    if (lens == Lens.space) ...[
+                      const SizedBox(width: 10),
+                      _AddProjectChip(iconOnly: compact),
+                    ],
+                  ],
                 ),
               ),
-              if (!subtitleBelow) ...[
-                const SizedBox(height: 1),
-                subtitleText,
-              ],
-            ],
-          ),
+          ],
         ),
-        const SizedBox(width: 11),
-        if (lens == Lens.space) ...[
-          _AddProjectChip(iconOnly: compact),
-          const SizedBox(width: 8),
-        ],
-        const _SettingsButton(),
-      ],
-    );
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: subtitleBelow
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [titleRow, subtitleText],
-            )
-          : titleRow,
+      ),
     );
   }
 }
 
-/// ปุ่มสร้างโปรเจกต์ โผล่เฉพาะตอนอยู่ Lens Space ตามดีไซน์
+/// ป้ายบริบททางซ้ายของหัวจอ: จุดสีของ Lens กับข้อความสั้น
+///
+/// ข้อความเป็นก้อน ไม่พอบรรทัดเดียวให้ขึ้นบรรทัดใหม่ทั้งก้อน ไม่หักคำไทย
+/// กลางคำ (docs/troubleshooting/thai-text-squeezed-beside-controls.md)
+/// Space คั่นก้อนด้วย "·" ซึ่ง screen reader อ่านเป็นช่องว่าง
+class _ContextPill extends StatelessWidget {
+  const _ContextPill({required this.lens, required this.pieces});
+
+  final Lens lens;
+  final List<String> pieces;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final style = Theme.of(
+      context,
+    ).textTheme.labelLarge!.copyWith(color: t.ink, fontWeight: FontWeight.w600);
+    final dotted = lens == Lens.space;
+    final border = t.raisedBorder;
+
+    return Semantics(
+      container: true,
+      label: pieces.join(' '),
+      child: ExcludeSemantics(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
+          decoration: BoxDecoration(
+            color: t.raised,
+            border: border == null ? null : Border.all(color: border),
+            borderRadius: BorderRadius.circular(radiusChip),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: lens.accent.hex,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Wrap(
+                  spacing: 5,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final (index, piece) in pieces.indexed)
+                      Text(
+                        dotted && index < pieces.length - 1
+                            ? '$piece ·'
+                            : piece,
+                        style: style,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ปุ่มสร้างโปรเจกต์ โผล่เฉพาะตอนอยู่ Lens Space
 class _AddProjectChip extends StatelessWidget {
   const _AddProjectChip({required this.iconOnly});
 
@@ -193,6 +348,7 @@ class _AddProjectChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final border = t.raisedBorder;
 
     return Semantics(
       button: true,
@@ -204,25 +360,23 @@ class _AddProjectChip extends StatelessWidget {
         },
         child: MinTapTarget(
           child: Container(
-            padding: EdgeInsets.fromLTRB(9, 6, iconOnly ? 9 : 12, 6),
+            padding: EdgeInsets.fromLTRB(10, 8, iconOnly ? 10 : 14, 8),
             decoration: BoxDecoration(
-              color: t.surfaceOf(spaceAccent),
+              color: t.raised,
+              border: border == null ? null : Border.all(color: border),
               borderRadius: BorderRadius.circular(radiusChip),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.add_rounded,
-                  size: 14,
-                  color: t.inkOf(spaceAccent),
-                ),
+                Icon(Icons.add_rounded, size: 16, color: t.ink),
                 if (!iconOnly) ...[
                   const SizedBox(width: 4),
                   Text(
                     'โปรเจกต์',
-                    style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                      color: t.inkOf(spaceAccent),
+                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                      color: t.ink,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -242,6 +396,7 @@ class _SettingsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final border = t.raisedBorder;
 
     return Semantics(
       button: true,
@@ -254,18 +409,14 @@ class _SettingsButton extends StatelessWidget {
         },
         child: MinTapTarget(
           child: Container(
-            width: 40,
-            height: 40,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: t.surfaceOf(spaceAccent),
-              border: Border.all(color: t.line),
+              color: t.raised,
+              border: border == null ? null : Border.all(color: border),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              Icons.person_outline_rounded,
-              size: 21,
-              color: t.inkOf(spaceAccent),
-            ),
+            child: Icon(Icons.tune_rounded, size: 22, color: t.ink),
           ),
         ),
       ),

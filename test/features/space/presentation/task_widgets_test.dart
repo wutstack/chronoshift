@@ -1347,6 +1347,12 @@ void main() {
     appTestWidgets('แต่ละกลุ่มมีแถบของตัวเอง กางกลุ่มหนึ่งไม่กางอีกกลุ่ม', (
       tester,
     ) async {
+      // หัวจอแบบ Pop Bento สูงกว่าเดิม ที่ความสูง 600 ช่องติ๊กของกลุ่มที่สอง
+      // ไปอยู่ใต้แถบล่าง แตะแล้วโดนช่อง Today แทน
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(800, 1000);
+      addTearDown(tester.view.reset);
       await pumpToSpace(tester);
       await addProject(tester, 'งานบ้าน');
       await addTask(tester, 'งานในกล่องเข้า');

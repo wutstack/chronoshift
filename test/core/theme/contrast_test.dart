@@ -65,14 +65,44 @@ void main() {
       });
 
       test('ตัวอักษรบนการ์ดนัดถัดไปผ่านทั้งแผ่น', () {
-        // ชิปเวลาและแถบออกเดินทางวาง heroSunk ทับพื้นทึบอีกชั้น
-        for (final base in [t.heroFill, over(t.heroSunk, t.heroFill)]) {
-          for (final fg in [t.heroInk, t.heroInk2]) {
-            expectText(over(fg, base), base, 'ตัวอักษรบน $base');
-          }
+        for (final fg in [t.heroInk, t.heroInk2]) {
+          expectText(over(fg, t.heroFill), t.heroFill, 'ตัวอักษรบนพื้นสี Time');
         }
-        expectText(t.heroButtonInk, t.heroInk, 'ปุ่มเข้าประชุมบนการ์ด');
+        expectText(t.heroButtonInk, t.heroInk, 'ป้าย "ถัดไป" บนการ์ด');
         expectText(t.inkOnAccent, t.statusOverdueFill, 'ป้ายนัดชนบนการ์ด');
+        // แถบออกเดินทาง / เข้าประชุมท้ายการ์ด
+        expectText(t.heroStripInk, t.heroStrip, 'แถบล่างของการ์ด');
+        expectText(t.heroStripInk2, t.heroStrip, 'ข้อความรองบนแถบล่าง');
+        expect(
+          contrastRatio(t.heroInk, t.heroFill),
+          greaterThanOrEqualTo(3),
+          reason: '$name: ไอคอนบนสี่เหลี่ยมสี Time ในแถบล่าง',
+        );
+      });
+
+      test('กล่องตัวเลขของ Today อ่านออก', () {
+        // กล่องงานวันนี้และใกล้ตัดเงินเป็นพื้นทึบสีสด ตรวจในเทสต์ตัวอักษร
+        // เกือบดำแล้ว ที่เหลือคือป้ายเลยกำหนดพื้นเกือบดำ และกล่องนัดหมาย
+        expectText(t.overdueOnInk, t.inkOnAccent, 'ป้ายเลยกำหนดในกล่องงาน');
+        expectText(t.ink2, t.raised, 'ป้ายและข้อความรองในกล่องนัดหมาย');
+        expectText(t.inkOf(timeAccent), t.raised, 'ตัวเลขในกล่องนัดหมาย');
+        for (final lens in Lens.values) {
+          expect(
+            contrastRatio(lens.accent.hex, t.inkOnAccent),
+            greaterThanOrEqualTo(3),
+            reason: '$name: ไอคอนสี ${lens.name} บนสี่เหลี่ยมเกือบดำ',
+          );
+        }
+      });
+
+      test('ป้ายบริบท ปุ่มตั้งค่า และหัวหมวดของ Today อ่านออก', () {
+        expectText(t.ink, t.raised, 'ข้อความในป้ายบริบท');
+        for (final lens in Lens.values) {
+          // ป้ายนับของหัวหมวดและป้าย "N งาน" / "M นัด" ในหัวข้อ
+          expectText(t.inkOnAccent, lens.accent.hex, 'ป้ายนับ ${lens.name}');
+          // ปุ่ม "ดูทั้งหมด" บนพื้นของหน้า
+          expectText(t.inkOf(lens.accent), t.bg, 'ดูทั้งหมด ${lens.name}');
+        }
       });
 
       test('ตัวอักษรเกือบดำอ่านออกบนพื้นทึบสีสดทุกสี', () {

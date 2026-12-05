@@ -83,10 +83,14 @@ void main() {
   });
 
   group('การสลับ Lens', () {
-    appTestWidgets('แตะแถบล่างแล้วหัวข้อกับคำบรรยายเปลี่ยนตาม', (tester) async {
+    appTestWidgets('แตะแถบล่างแล้วหัวข้อกับป้ายบริบทเปลี่ยนตาม', (
+      tester,
+    ) async {
       await pumpToSpace(tester);
 
-      expect(find.text(Lens.space.subtitle), findsOneWidget);
+      expect(find.text(Lens.space.title), findsOneWidget);
+      expect(find.text('ค้าง 0 งาน ·'), findsOneWidget);
+      expect(find.text('0 โปรเจกต์'), findsOneWidget);
 
       await tester.tap(find.text(Lens.time.label));
       await tester.pumpAndSettle();
@@ -107,6 +111,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(Lens.sub.title), findsOneWidget);
+      expect(find.text('0 รายการ'), findsOneWidget);
     });
 
     appTestWidgets('Lens ที่ไม่ได้เปิดอยู่ยังอยู่ในต้นไม้ (จำ state ไว้)', (
@@ -128,23 +133,48 @@ void main() {
       expect(find.byType(SubPage, skipOffstage: false), findsOneWidget);
     });
 
-    appTestWidgets('ปุ่ม + เปลี่ยนสีตาม Lens', (tester) async {
+    appTestWidgets('ปุ่ม + พื้นทึบทุก Lens ส่วนช่องที่เลือกเป็นสีของ Lens', (
+      tester,
+    ) async {
       await pumpToSpace(tester);
       // ในหน้า Space มีปุ่มบวกสองอัน (แถบล่างกับ "+ โปรเจกต์") จึงต้องเจาะจง
       final add = find.descendant(
         of: find.byType(LensNavBar),
         matching: find.byIcon(Icons.add_rounded),
       );
+      final t = tokensOf(tester, find.byType(LensNavBar));
+      Color? indicator() {
+        final box = tester.widget<AnimatedContainer>(
+          find.descendant(
+            of: find.byType(LensNavBar),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        return (box.decoration! as BoxDecoration).color;
+      }
 
-      expect(decorationColorOf(tester, add), spaceAccent.hex);
+      Color? label(Lens lens) => tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(LensNavBar),
+              matching: find.text(lens.label),
+            ),
+          )
+          .style
+          ?.color;
 
-      await tester.tap(find.text(Lens.time.label));
-      await tester.pumpAndSettle();
-      expect(decorationColorOf(tester, add), timeAccent.hex);
-
-      await tester.tap(find.text(Lens.sub.label));
-      await tester.pumpAndSettle();
-      expect(decorationColorOf(tester, add), subAccent.hex);
+      for (final (lens, accent) in [
+        (Lens.space, spaceAccent),
+        (Lens.time, timeAccent),
+        (Lens.sub, subAccent),
+        (Lens.today, todayAccent),
+      ]) {
+        await tester.tap(find.text(lens.label));
+        await tester.pumpAndSettle();
+        expect(decorationColorOf(tester, add), t.solid, reason: lens.name);
+        expect(indicator(), accent.hex, reason: lens.name);
+        expect(label(lens), t.inkOnAccent, reason: lens.name);
+      }
     });
 
     appTestWidgets(
@@ -240,10 +270,10 @@ void main() {
       ) async {
         await pumpToSpace(tester);
 
-        expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
         expect(find.byIcon(Icons.settings_outlined), findsNothing);
 
-        final settingsTarget = find.byIcon(Icons.person_outline_rounded);
+        final settingsTarget = find.byIcon(Icons.tune_rounded);
         expect(tester.getTopLeft(settingsTarget).dy, greaterThanOrEqualTo(12));
 
         await tester.tap(settingsTarget);
@@ -268,7 +298,7 @@ void main() {
       (tester) async {
         final semantics = tester.ensureSemantics();
         await pumpToSpace(tester);
-        await tester.tap(find.byIcon(Icons.person_outline_rounded));
+        await tester.tap(find.byIcon(Icons.tune_rounded));
         await tester.pumpAndSettle();
 
         // Android ตั้ง isHeading จาก headingLevel เท่านั้น ไม่ดู flag header
@@ -291,7 +321,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(Lens.sub.title), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.person_outline_rounded));
+        await tester.tap(find.byIcon(Icons.tune_rounded));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.byType(Switch));
         await tester.pumpAndSettle();
@@ -321,7 +351,7 @@ void main() {
     appTestWidgets('เลือกธีมมืดแล้วทั้งแอปเปลี่ยนทันที', (tester) async {
       await pumpToSpace(tester);
 
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.tap(find.byIcon(Icons.tune_rounded));
       await tester.pumpAndSettle();
       await tester.tap(find.text('มืด'));
       await tester.pumpAndSettle();

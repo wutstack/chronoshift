@@ -34,6 +34,8 @@
 | `database-tests` แดง, `You need to provide asyncStorage to perform pkce flow`, `_asyncStorage != null`, `GoTrueClient.signUp`, contract test ของ sync, รันซ้ำแล้วล้มที่ tombstone | [Contract test ของ sync ล้มเพราะ PKCE ไม่มีที่เก็บ](contract-test-pkce-async-storage.md) | แก้ + ผ่านทั้งในเครื่องและ CI 2026-12-05 |
 | `adb reboot` แล้ว emulator ปิดไป, `wait-for-device` ไม่จบ, `INSTALL_FAILED_INSUFFICIENT_STORAGE` ตอนลง APK debug, `run-as` ใช้ไม่ได้, นาฬิกากลับเป็นเวลาจริงหลัง cold boot, `-no-snapshot-load` | [ข้อจำกัดของ AVD ตอนทำ Android smoke](avd-smoke-device-quirks.md) | ยืนยันอาการ + วิธีเลี่ยง 2026-12-05 |
 | ทดสอบ TalkBack ผ่าน adb, `input tap` กดปุ่มจริงแทนการอ่าน, `adb emu event send`, `Speaking fragment text`, `sendevent` Permission denied, กล่องขอสิทธิ์แจ้งเตือนของ Accessibility Suite บังแอป, `user-fixed`, Enable verbose logging, ได้ยินแค่ Double-tap to activate | [ขับ TalkBack ผ่าน adb](driving-talkback-over-adb.md) | ยืนยันอาการ + วิธีที่ใช้ได้ 2026-12-04 · เพิ่มข้อสังเกต 2026-12-05 |
+| `Looking up a deactivated widget's ancestor is unsafe` ตอน dispose, `late final AnimationController`, `TickerMode.getValuesNotifier`, `createTicker` ใน `dispose()`, เทสต์ล้มหลายสิบตัวตอนทิ้งแอป | [AnimationController แบบ late ถูกสร้างตอน dispose](late-animation-controller-created-in-dispose.md) | แก้ + automated regression 2026-12-05 |
+| เงาการ์ดเป็นแถบเหลี่ยมใต้การ์ด, เงาถูกตัด, ธีมสว่าง, `SizeTransition` ตัดขอบ, `ClipRect`, แถวเลื่อนแนวนอนตัดเงา | [เงาการ์ดถูกตัดเป็นแถบเหลี่ยม](card-shadow-clipped-by-size-transition.md) | แก้ + ตรวจบน Pixel AVD 2026-12-05 |
 
 ## วิธีใช้และบันทึกเคสใหม่
 

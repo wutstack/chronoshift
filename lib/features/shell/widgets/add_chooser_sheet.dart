@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
@@ -54,10 +56,61 @@ Future<AddChoice?> showAddChooser(
 }
 
 /// sheet ตัวเลือกของปุ่ม + บน Today
-class AddChooserSheet extends StatelessWidget {
+///
+/// ตัวเลือกเป็นปุ่มใหญ่พื้นสีของแต่ละชนิด ไล่ขึ้นทีละปุ่มห่างกัน
+/// [motionStagger] ลดการเคลื่อนไหวแล้วขึ้นครบทันที
+class AddChooserSheet extends StatefulWidget {
   const AddChooserSheet({required this.choices, super.key});
 
   final List<AddChoice> choices;
+
+  @override
+  State<AddChooserSheet> createState() => _AddChooserSheetState();
+}
+
+class _AddChooserSheetState extends State<AddChooserSheet>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _enter = AnimationController(vsync: this);
+
+  /// ช่วงของแต่ละปุ่มบนเส้นเวลารวม — `null` จนกว่าจะรู้ว่าลดการเคลื่อนไหวไหม
+  List<Animation<double>>? _slots;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_slots != null) return;
+    final count = widget.choices.length;
+    if (context.motion(motionSheet) == Duration.zero) {
+      _enter.value = 1;
+      _slots = List.filled(count, _enter);
+      return;
+    }
+    // ปุ่มแรกขึ้นเต็มใน motionSheet ปุ่มถัดไปเริ่มช้ากว่ากันทีละ motionStagger
+    final total = motionSheet + motionStagger * (count - 1);
+    _enter.duration = total;
+    _slots = [
+      for (var index = 0; index < count; index++)
+        CurvedAnimation(
+          parent: _enter,
+          curve: Interval(
+            (motionStagger * index).inMicroseconds / total.inMicroseconds,
+            (motionStagger * index + motionSheet).inMicroseconds /
+                total.inMicroseconds,
+            curve: curveSheet,
+          ),
+        ),
+    ];
+    unawaited(_enter.forward());
+  }
+
+  @override
+  void dispose() {
+    for (final slot in _slots ?? const <Animation<double>>[]) {
+      if (slot is CurvedAnimation) slot.dispose();
+    }
+    _enter.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,14 +131,41 @@ class AddChooserSheet extends StatelessWidget {
             ).textTheme.bodySmall!.copyWith(color: t.ink2),
           ),
         ),
-        for (final choice in choices) _ChoiceRow(choice: choice),
+        for (final (index, choice) in widget.choices.indexed)
+          _Rise(
+            animation: _slots![index],
+            child: _ChoiceButton(choice: choice),
+          ),
       ],
     );
   }
 }
 
-class _ChoiceRow extends StatelessWidget {
-  const _ChoiceRow({required this.choice});
+/// จางเข้าและขยับขึ้นจากด้านล่าง 12px
+class _Rise extends StatelessWidget {
+  const _Rise({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: animation,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, 12 * (1 - animation.value)),
+          child: child,
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _ChoiceButton extends StatelessWidget {
+  const _ChoiceButton({required this.choice});
 
   final AddChoice choice;
 
@@ -93,12 +173,13 @@ class _ChoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
-    final accent = choice.lens.accent;
-    final shape = BorderRadius.circular(radiusCard);
+    final fill = choice.lens.accent.hex;
+    final ink = t.inkOnAccent;
+    final shape = BorderRadius.circular(radiusNavSegment);
     void choose() => Navigator.of(context).pop(choice);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Semantics(
         button: true,
         label: choice.title,
@@ -107,45 +188,43 @@ class _ChoiceRow extends StatelessWidget {
         onTap: choose,
         excludeSemantics: true,
         child: Material(
-          color: t.inset,
+          color: fill,
           borderRadius: shape,
           child: InkWell(
             borderRadius: shape,
             onTap: choose,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 46,
+                    height: 46,
                     decoration: BoxDecoration(
-                      color: t.surfaceOf(accent),
-                      borderRadius: BorderRadius.circular(radiusInput),
+                      color: ink,
+                      borderRadius: BorderRadius.circular(radiusInput - 2),
                     ),
-                    child: Icon(
-                      choice.lens.icon,
-                      size: 20,
-                      color: t.inkOf(accent),
-                    ),
+                    child: Icon(choice.lens.icon, size: 23, color: fill),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(choice.title, style: text.bodyMedium),
-                        const SizedBox(height: 1),
+                        Text(
+                          choice.title,
+                          style: text.headlineSmall!.copyWith(color: ink),
+                        ),
                         Text(
                           choice.description,
-                          style: text.bodySmall!.copyWith(color: t.ink2),
+                          style: text.bodySmall!.copyWith(color: ink),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Icon(Icons.chevron_right_rounded, color: t.ink3),
+                  Icon(Icons.chevron_right_rounded, color: ink),
                 ],
               ),
             ),

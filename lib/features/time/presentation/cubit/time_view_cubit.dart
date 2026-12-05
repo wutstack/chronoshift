@@ -1,9 +1,8 @@
-import 'package:chronoshifts/core/lens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// มุมมองย่อยของ Lens Time
 enum TimeView {
-  gantt('ไทม์ไลน์', timelineSubtitle),
+  gantt('ไทม์ไลน์', 'ภาพรวมทั้งโครงการ'),
   today('วันนี้', 'งานรายวัน'),
   agenda('นัดหมาย', 'นัดหมายรายวัน');
 
@@ -12,7 +11,7 @@ enum TimeView {
   /// คำบนตัวสลับ
   final String label;
 
-  /// คำบรรยายใต้หัวข้อบนหัวจอ ซึ่งเปลี่ยนตามมุมมอง
+  /// ป้ายบริบทบนหัวจอ ซึ่งเปลี่ยนตามมุมมอง
   final String subtitle;
 }
 

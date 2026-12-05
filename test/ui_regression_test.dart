@@ -872,7 +872,7 @@ void main() {
         (640.0, 360.0),
       ]) {
         appTestWidgets(
-          'คำบรรยายหัวจออยู่บรรทัดเดียว $width×$height ธีม ${preference.name}',
+          'ป้ายบริบทไม่หักกลางก้อน $width×$height ธีม ${preference.name}',
           (tester) async {
             _setView(tester, width: width, height: height, scale: 2);
             await pumpShell(tester);
@@ -890,10 +890,12 @@ void main() {
 
             await go(tester, Lens.today);
             final now = getIt<TodayCubit>().state.now;
-            expect(lines('${thaiWeekday(now)} · ${todayGreeting(now)}'), 1);
+            expect(lines(thaiWeekday(now)), 1);
             expect(lines(thaiFullDate(now)), 1);
+            expect(lines(todayGreeting(now)), 1);
             await go(tester, Lens.space);
-            expect(lines(Lens.space.subtitle), 1);
+            expect(lines('ค้าง 0 งาน ·'), 1);
+            expect(lines('0 โปรเจกต์'), 1);
             await go(tester, Lens.time);
             for (final view in TimeView.values) {
               getIt<TimeViewCubit>().select(view);
@@ -901,22 +903,29 @@ void main() {
               expect(lines(view.subtitle), 1, reason: view.name);
             }
             await go(tester, Lens.sub);
-            expect(lines(Lens.sub.subtitle), 1);
+            expect(lines('0 รายการ'), 1);
             expect(tester.takeException(), isNull);
           },
         );
       }
     }
 
-    appTestWidgets('จอกว้างตัวอักษรปกติ คำบรรยายยังอยู่ใต้ชื่อหน้า', (
+    appTestWidgets('ป้ายบริบทอยู่บรรทัดบน หัวข้อใหญ่อยู่บรรทัดถัดไป', (
       tester,
     ) async {
       _setView(tester, width: 360, height: 780);
       await pumpShell(tester);
 
+      final pill = tester.getRect(find.text('0 โปรเจกต์'));
+      final title = tester.getRect(find.text(Lens.space.title));
+      expect(title.top, greaterThan(pill.bottom));
+      // ชิดระยะขอบซ้ายของหัวจอ
+      expect(title.left, 16);
       expect(
-        tester.getTopLeft(find.text(Lens.space.subtitle)).dx,
-        tester.getTopLeft(find.text(Lens.space.title)).dx,
+        tester.widget<Text>(find.text(Lens.space.title)).style?.fontSize,
+        Theme.of(
+          tester.element(find.text(Lens.space.title)),
+        ).textTheme.headlineLarge!.fontSize,
       );
     });
 
@@ -932,7 +941,7 @@ void main() {
         expect(find.text(lens.label), findsOneWidget, reason: lens.name);
         // อยู่ในช่องเป้าแตะ 48px สุดท้ายก่อนระยะขอบขวา 16
         final settings = tester.getCenter(
-          find.byIcon(Icons.person_outline_rounded),
+          find.byIcon(Icons.tune_rounded),
         );
         expect(settings.dx, greaterThan(390 - 16 - 48), reason: lens.name);
       }
@@ -1004,7 +1013,7 @@ void main() {
       appTestWidgets('ตัวเลือกธีมอ่านครบที่ $width × $scale', (tester) async {
         _setView(tester, width: width, height: 900, scale: scale);
         await pumpShell(tester);
-        await tester.tap(find.byIcon(Icons.person_outline_rounded));
+        await tester.tap(find.byIcon(Icons.tune_rounded));
         await _settle(tester);
 
         expect(find.text('ตามระบบ'), findsOneWidget);

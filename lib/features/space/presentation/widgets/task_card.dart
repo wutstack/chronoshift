@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
@@ -113,7 +115,8 @@ class TaskCard extends StatelessWidget {
 /// ช่องติ๊กว่าเสร็จ — กดแล้วสั่นเบา ๆ และบอกสถานะให้ screen reader
 ///
 /// Today ใช้ตัวเดียวกันนี้ ติ๊กงานจากหน้าไหนก็ต้องหน้าตาและเสียงเหมือนกัน
-class TaskDoneBox extends StatelessWidget {
+/// ติ๊กแล้วช่องเด้งเป็นสีเต็มตาม [motionTick] ลดการเคลื่อนไหวแล้วเปลี่ยนทันที
+class TaskDoneBox extends StatefulWidget {
   const TaskDoneBox({
     required this.done,
     required this.accent,
@@ -133,42 +136,90 @@ class TaskDoneBox extends StatelessWidget {
   /// บอกชื่องานเอง
   final String? taskTitle;
 
-  void _tap(BuildContext context) {
-    hapticSelect(context);
-    onToggle();
+  @override
+  State<TaskDoneBox> createState() => _TaskDoneBoxState();
+}
+
+class _TaskDoneBoxState extends State<TaskDoneBox>
+    with SingleTickerProviderStateMixin {
+  /// เด้งตอนเพิ่งติ๊ก — หยุดอยู่ที่ปลาย (ขนาดปกติ) จนกว่าจะติ๊กครั้งถัดไป
+  late final AnimationController _pop = AnimationController(
+    vsync: this,
+    duration: motionTick,
+    value: 1,
+  );
+
+  /// เล็กลงแล้วพองเกินแล้วกลับขนาดปกติ ตามจังหวะ `pop` ในดีไซน์
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0.6, end: 1.2), weight: 60),
+    TweenSequenceItem(tween: Tween(begin: 1.2, end: 1), weight: 40),
+  ]).animate(_pop);
+
+  @override
+  void didUpdateWidget(TaskDoneBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.done || !widget.done) return;
+    final duration = context.motion(motionTick);
+    if (duration == Duration.zero) return;
+    _pop.duration = duration;
+    unawaited(_pop.forward(from: 0));
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (widget.done) {
+      hapticSelect(context);
+    } else {
+      hapticTick(context);
+    }
+    widget.onToggle();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final done = widget.done;
+    final accent = widget.accent;
     final duration = context.motion(motionTick);
 
     return Semantics(
       checked: done,
-      label: [?taskTitle, if (done) 'เสร็จแล้ว' else 'ยังไม่เสร็จ'].join(' '),
+      label: [
+        ?widget.taskTitle,
+        if (done) 'เสร็จแล้ว' else 'ยังไม่เสร็จ',
+      ].join(' '),
       child: GestureDetector(
-        onTap: () => _tap(context),
+        onTap: _tap,
         child: MinTapTarget(
-          child: AnimatedContainer(
-            duration: duration,
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: done ? accent.hex : t.surface,
-              // สีหลักบางสีต่ำกว่า 3:1 บนพื้นการ์ด ขอบช่องติ๊กต้องเห็นว่ากดได้
-              border: done
-                  ? null
-                  : Border.all(color: t.inkOf(accent), width: 2),
-            ),
-            child: AnimatedScale(
-              scale: done ? 1 : 0,
+          child: ScaleTransition(
+            scale: _scale,
+            child: AnimatedContainer(
               duration: duration,
-              curve: curveTick,
-              child: Icon(
-                Icons.check_rounded,
-                size: 15,
-                color: t.inkOnFill(accent.hex),
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: done ? accent.hex : t.surface,
+                borderRadius: BorderRadius.circular(radiusCheckbox),
+                // สีหลักบางสีต่ำกว่า 3:1 บนพื้นการ์ด ขอบช่องติ๊กต้องเห็นว่า
+                // กดได้
+                border: done
+                    ? null
+                    : Border.all(color: t.inkOf(accent), width: 2),
+              ),
+              child: AnimatedScale(
+                scale: done ? 1 : 0,
+                duration: duration,
+                curve: curveTick,
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 18,
+                  color: t.inkOnFill(accent.hex),
+                ),
               ),
             ),
           ),

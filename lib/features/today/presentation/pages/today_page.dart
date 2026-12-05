@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
@@ -10,13 +11,18 @@ import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_laun
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
+import 'package:chronoshifts/features/today/presentation/widgets/today_bento.dart';
+import 'package:chronoshifts/features/today/presentation/widgets/today_heading.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_sections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+/// ระยะขอบซ้ายขวาของเนื้อหา เท่ากับหัวจอของ shell
+const _inset = 16.0;
+
 /// Lens Today — ทุกอย่างของวันนี้ในหน้าเดียว และเป็นหน้าแรกหลัง splash
-/// (ADR-0008)
+/// (ADR-0008, หน้าตา Pop Bento ตาม ADR-0009)
 ///
 /// กติกาว่าอะไรขึ้นอยู่ใน `buildTodayDigest` หน้านี้แค่วาดและพาไป Lens อื่น
 class TodayPage extends StatefulWidget {
@@ -26,20 +32,33 @@ class TodayPage extends StatefulWidget {
   State<TodayPage> createState() => _TodayPageState();
 }
 
-class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
+class _TodayPageState extends State<TodayPage>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final TodayCubit _today;
+
+  /// ตัวเลขใน bento นับขึ้นครั้งเดียวต่อการเปิดแอป — หน้านี้เป็นสาขาแรกของ
+  /// `IndexedStack` ใน shell จึงอยู่ตลอดอายุแอป สลับ Lens ไปมาไม่นับซ้ำ
+  late final AnimationController _count;
+  late final CurvedAnimation _countCurve;
+  var _counted = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _today = context.read<TodayCubit>()..startTicking();
+    // สร้างตรงนี้ ไม่ใช่ตอนใช้ครั้งแรก หน้าที่ไม่เคยมีข้อมูลจะได้ไม่ไปสร้าง
+    // ตัวจับเวลาใหม่ตอน dispose ซึ่งต้นไม้ถูกถอดไปแล้ว
+    _count = AnimationController(vsync: this, duration: motionCount);
+    _countCurve = CurvedAnimation(parent: _count, curve: curveCount);
   }
 
   @override
   void dispose() {
     _today.stopTicking();
     WidgetsBinding.instance.removeObserver(this);
+    _countCurve.dispose();
+    _count.dispose();
     super.dispose();
   }
 
@@ -48,6 +67,22 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     // ตัวจับเวลาอาจไม่เดินตอนแอปอยู่เบื้องหลัง กลับมาแล้วต้องอ่านนาฬิกาใหม่
     // ทันที ไม่งั้นนัดถัดไปหรือวันที่จะค้างจนถึงต้นนาทีถัดไป
     if (state == AppLifecycleState.resumed && mounted) _today.refresh();
+  }
+
+  /// เริ่มนับตอนกล่องตัวเลขขึ้นครั้งแรก ไม่ใช่ตอนหน้าถูกสร้าง ข้อมูลยังไม่มา
+  ///
+  /// เรียกก่อนสร้างกล่อง ยังไม่มีใครฟังอยู่ ตั้งค่าตรงนี้จึงไม่ไปสั่งวาดใหม่
+  /// กลางการ build
+  void _startCountOnce() {
+    if (_counted) return;
+    _counted = true;
+    final duration = context.motion(motionCount);
+    if (duration == Duration.zero) {
+      _count.value = 1;
+      return;
+    }
+    _count.duration = duration;
+    unawaited(_count.forward());
   }
 
   void _goTo(Lens lens) =>
@@ -66,6 +101,8 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     _goTo(Lens.time);
   }
 
+  void _openSub() => _goTo(Lens.sub);
+
   @override
   Widget build(BuildContext context) {
     final hideSub = context.watch<SubVisibilityCubit>().state;
@@ -74,60 +111,139 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
     if (digest == null) return const SizedBox.shrink();
 
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _inset),
+      child: child,
+    );
+
     if (digest.isEmpty) {
-      return EmptyState(
-        icon: Lens.today.icon,
-        title: 'วันนี้ยังว่าง',
-        message:
-            'ไม่มีงานค้างและไม่มีนัด แตะปุ่ม + ด้านล่างเพื่อเพิ่มงานของวันนี้',
-        accent: todayAccent,
-        action: EmptyStateAction(
-          label: 'เพิ่มงานวันนี้',
-          onPressed: () =>
-              unawaited(openTaskSheet(context, defaultDate: digest.today)),
-        ),
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 132),
+        children: [
+          pad(TodayHeading(digest: digest)),
+          const SizedBox(height: 18),
+          pad(
+            _EmptyToday(
+              onAdd: () =>
+                  unawaited(openTaskSheet(context, defaultDate: digest.today)),
+            ),
+          ),
+        ],
       );
     }
 
+    _startCountOnce();
     final next = digest.nextEvent;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 132),
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 132),
       children: [
-        TodaySummary(digest: digest, showCharges: !hideSub),
-        if (next != null) NextEventCard(next: next, projects: projects),
-        TodaySectionHeader(
-          title: 'งานวันนี้',
-          count: digest.tasks.total,
-          lens: Lens.space,
-          onOpen: _openSpace,
+        pad(TodayHeading(digest: digest)),
+        const SizedBox(height: 18),
+        pad(
+          TodayBento(
+            digest: digest,
+            showCharges: !hideSub,
+            count: _countCurve,
+            onOpenTasks: _openSpace,
+            onOpenEvents: () => _openTime(digest.today),
+            onOpenCharges: _openSub,
+          ),
         ),
-        TodayTaskList(
-          tasks: digest.tasks,
-          projects: projects,
-          onMore: _openSpace,
-        ),
-        TodaySectionHeader(
-          title: 'นัดหมาย',
-          count: digest.events.length,
-          lens: Lens.time,
-          onOpen: () => _openTime(digest.today),
-        ),
-        TodayEventList(events: digest.events, next: next, projects: projects),
-        if (!digest.charges.isEmpty) ...[
+        if (next != null) ...[
+          const SizedBox(height: 14),
+          pad(NextEventCard(next: next, projects: projects)),
+        ],
+        pad(
           TodaySectionHeader(
-            title: 'ใกล้ตัดเงิน',
-            count: digest.charges.total,
-            lens: Lens.sub,
-            onOpen: () => _goTo(Lens.sub),
+            title: 'งานวันนี้',
+            count: digest.tasks.total,
+            lens: Lens.space,
+            onOpen: _openSpace,
+          ),
+        ),
+        pad(
+          TodayTaskList(
+            tasks: digest.tasks,
+            projects: projects,
+            onMore: _openSpace,
+          ),
+        ),
+        pad(
+          TodaySectionHeader(
+            title: 'นัดหมาย',
+            count: digest.events.length,
+            lens: Lens.time,
+            onOpen: () => _openTime(digest.today),
+          ),
+        ),
+        pad(
+          TodayEventList(events: digest.events, next: next, projects: projects),
+        ),
+        if (!digest.charges.isEmpty) ...[
+          pad(
+            TodaySectionHeader(
+              title: 'ใกล้ตัดเงิน',
+              count: digest.charges.total,
+              lens: Lens.sub,
+              onOpen: _openSub,
+            ),
           ),
           TodayChargeList(
             charges: digest.charges,
             chargedThisMonth: digest.chargedThisMonth,
-            onMore: () => _goTo(Lens.sub),
+            onMore: _openSub,
+            inset: _inset,
           ),
         ],
       ],
+    );
+  }
+}
+
+/// วันนี้ไม่มีงาน นัด หรือบริการที่ใกล้ตัดเงินเลย ชวนเพิ่มงานของวันนี้
+///
+/// หัวข้อ "วันนี้ยังว่าง" อยู่ใน `TodayHeading` แล้ว การ์ดนี้จึงไม่มีหัวข้อซ้ำ
+class _EmptyToday extends StatelessWidget {
+  const _EmptyToday({required this.onAdd});
+
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final border = t.raisedBorder;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+      decoration: BoxDecoration(
+        color: t.raised,
+        border: border == null ? null : Border.all(color: border),
+        borderRadius: BorderRadius.circular(radiusTile),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: todayAccent.hex,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(Lens.today.icon, size: 24, color: t.inkOnAccent),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'ไม่มีงานค้างและไม่มีนัด แตะปุ่ม + ด้านล่างเพื่อเพิ่มงานของวันนี้',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium!.copyWith(color: t.ink2, height: 1.5),
+          ),
+          const SizedBox(height: 16),
+          EmptyStateAction(label: 'เพิ่มงานวันนี้', onPressed: onAdd),
+        ],
+      ),
     );
   }
 }

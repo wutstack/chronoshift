@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/core/lens.dart';
@@ -6,8 +7,9 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
+import 'package:chronoshifts/core/widgets/dashed_border.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
-import 'package:chronoshifts/core/widgets/project_dot.dart';
+import 'package:chronoshifts/core/widgets/project_dot.dart' show paletteColorOf;
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
@@ -41,227 +43,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
   return (color: inboxColor, name: inboxColor.name);
 }
 
-/// ตัวเลขสรุปบนสุดของ Today — งาน นัดหมาย และยอดใกล้ตัดเงิน
-///
-/// แต่ละช่องอ่านออกเสียงเป็นประโยคเดียว ไม่ใช่ตัวเลขลอย ๆ ตามด้วยป้าย
-/// จอแคบหรือตัวอักษรใหญ่จนช่องแคบกว่า [_minTileWidth] ให้เรียงเป็นแถวแทน
-/// เพราะคำไทยในช่องแคบจะหักกลางคำ
-class TodaySummary extends StatelessWidget {
-  const TodaySummary({
-    required this.digest,
-    required this.showCharges,
-    super.key,
-  });
+/// ระยะห่างระหว่างการ์ดในหมวดเดียวกัน
+const _rowGap = 10.0;
 
-  final TodayDigest digest;
-  final bool showCharges;
-
-  static const _minTileWidth = 100.0;
-  static const _gap = 8.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final next = digest.nextEvent;
-    final overdue = digest.overdueTaskCount;
-
-    final tiles = <_SummaryItem>[
-      _SummaryItem(
-        lens: Lens.space,
-        value: '${digest.tasks.total}',
-        label: 'งานวันนี้',
-        note: overdue > 0 ? 'เลยกำหนด $overdue' : 'ไม่มีงานเลยกำหนด',
-        noteColor: overdue > 0 ? t.statusOverdueFg : t.ink2,
-        semantics:
-            'งานวันนี้ ${digest.tasks.total} งาน'
-            '${overdue > 0 ? ' เลยกำหนด $overdue งาน' : ''}',
-      ),
-      _SummaryItem(
-        lens: Lens.time,
-        value: '${digest.events.length}',
-        label: 'นัดหมาย',
-        note: next == null
-            ? 'ไม่มีนัดเหลือ'
-            : next.ongoing
-            ? 'กำลังเกิดขึ้น'
-            : 'ถัดไป ${formatDayTime(next.item.event.start)}',
-        noteColor: t.ink2,
-        semantics:
-            'นัดหมาย ${digest.events.length} นัด '
-            '${next == null
-                ? 'ไม่มีนัดเหลือวันนี้'
-                : next.ongoing
-                ? 'มีนัดกำลังเกิดขึ้น'
-                : 'นัดถัดไป ${formatDayTime(next.item.event.start)}'}',
-      ),
-      if (showCharges)
-        _SummaryItem(
-          lens: Lens.sub,
-          value: formatBaht(digest.upcomingChargeTotal),
-          label: 'ใกล้ตัดเงิน',
-          note: '$upcomingChargeWindowDays วันข้างหน้า',
-          noteColor: t.ink2,
-          semantics:
-              'ใกล้ตัดเงิน ${formatBaht(digest.upcomingChargeTotal)} '
-              'ใน $upcomingChargeWindowDays วันข้างหน้า '
-              'จาก ${digest.upcomingChargeCount} บริการ',
-        ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width =
-            (constraints.maxWidth - _gap * (tiles.length - 1)) / tiles.length;
-        final roomy = width >= scaledLength(context, _minTileWidth);
-
-        if (roomy) {
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, tile) in tiles.indexed) ...[
-                  if (index > 0) const SizedBox(width: _gap),
-                  Expanded(child: _SummaryTile(item: tile)),
-                ],
-              ],
-            ),
-          );
-        }
-
-        return _TodayCard(
-          children: [for (final tile in tiles) _SummaryRow(item: tile)],
-        );
-      },
-    );
-  }
-}
-
-class _SummaryItem {
-  const _SummaryItem({
-    required this.lens,
-    required this.value,
-    required this.label,
-    required this.note,
-    required this.noteColor,
-    required this.semantics,
-  });
-
-  final Lens lens;
-  final String value;
-  final String label;
-  final String note;
-  final Color noteColor;
-  final String semantics;
-}
-
-class _SummaryIcon extends StatelessWidget {
-  const _SummaryIcon({required this.lens});
-
-  final Lens lens;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-
-    return Container(
-      width: 28,
-      height: 28,
-      decoration: BoxDecoration(
-        color: t.surfaceOf(lens.accent),
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Icon(lens.icon, size: 16, color: t.inkOf(lens.accent)),
-    );
-  }
-}
-
-class _SummaryTile extends StatelessWidget {
-  const _SummaryTile({required this.item});
-
-  final _SummaryItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final text = Theme.of(context).textTheme;
-
-    return Semantics(
-      container: true,
-      label: item.semantics,
-      child: ExcludeSemantics(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(11, 11, 11, 10),
-          decoration: BoxDecoration(
-            color: t.surface,
-            border: Border.all(color: t.line),
-            borderRadius: BorderRadius.circular(radiusCard),
-            boxShadow: t.shadowCard,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _SummaryIcon(lens: item.lens),
-              const SizedBox(height: 8),
-              Text(item.value, maxLines: 1, style: text.titleMedium),
-              Text(item.label, style: text.labelSmall!.copyWith(color: t.ink2)),
-              const SizedBox(height: 3),
-              Text(
-                item.note,
-                style: text.labelSmall!.copyWith(color: item.noteColor),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.item});
-
-  final _SummaryItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-
-    return Semantics(
-      container: true,
-      label: item.semantics,
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(13, 11, 14, 11),
-          child: Row(
-            children: [
-              _SummaryIcon(lens: item.lens),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.label, style: text.bodyMedium),
-                    Text(
-                      item.note,
-                      style: text.labelSmall!.copyWith(color: item.noteColor),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(item.value, style: text.titleMedium),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+/// ตัวเลขเด่นไม่ขยายเกินนี้ — ใหญ่อยู่แล้ว ขยายต่อจะไม่พอวางบนการ์ด
+const _displayMaxTextScale = 1.3;
 
 /// การ์ดของนัดถัดไป — สิ่งที่ต้องรู้ก่อนออกจากบ้าน
 ///
-/// พื้นไล่เฉดและสีทุกสีบนการ์ดมาจาก token `hero*` ของธีม ซึ่ง `contrast_test`
-/// ตรวจว่าผ่าน 4.5:1 ที่ทั้งสองปลายของเฉด
+/// พื้นทึบสี Time ทุกสีบนการ์ดมาจาก token `hero*` ของธีม ซึ่ง `contrast_test`
+/// ตรวจว่าผ่าน 4.5:1 แถบด้านล่างบอกเวลาออกเดินทาง (ออนไซต์) หรือเป็นปุ่ม
+/// เข้าประชุม (ออนไลน์ที่มีลิงก์)
 class NextEventCard extends StatelessWidget {
   const NextEventCard({required this.next, required this.projects, super.key});
 
@@ -278,139 +70,98 @@ class NextEventCard extends StatelessWidget {
     final leaveAt = item.leaveAt;
     final meetingUri = event.meetingUri;
     final shape = BorderRadius.circular(radiusTile);
-    final when = next.ongoing
-        ? 'กำลังเกิดขึ้น · ถึง ${formatDayTime(event.end)}'
-        : 'ถัดไป · อีก ${formatDayLength(next.startsIn)}';
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: DecoratedBox(
-        decoration: BoxDecoration(borderRadius: shape, boxShadow: t.shadowCard),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Ink(
-            decoration: BoxDecoration(color: t.heroFill, borderRadius: shape),
-            child: Semantics(
-              button: true,
-              child: InkWell(
-                borderRadius: shape,
-                onTap: () => unawaited(openEventSheet(context, event: event)),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: shape, boxShadow: t.shadowCard),
+      child: Material(
+        color: t.heroFill,
+        borderRadius: shape,
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            borderRadius: shape,
+            onTap: () => unawaited(openEventSheet(context, event: event)),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          _Chip(
-                            label: when,
-                            background: t.heroSunk,
-                            foreground: t.heroInk,
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                event.kind.icon,
-                                size: 14,
-                                color: t.heroInk2,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                event.kind.label,
-                                style: text.labelSmall!.copyWith(
-                                  color: t.heroInk2,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                      _Chip(
+                        label: next.ongoing ? 'กำลังเกิดขึ้น' : 'ถัดไป',
+                        background: t.heroInk,
+                        foreground: t.heroButtonInk,
                       ),
-                      const SizedBox(height: 9),
+                      const Spacer(),
+                      Icon(event.kind.icon, size: 16, color: t.heroInk),
+                      const SizedBox(width: 5),
                       Text(
-                        event.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleMedium!.copyWith(color: t.heroInk),
+                        event.kind.label,
+                        style: text.labelMedium!.copyWith(color: t.heroInk),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${formatDayTime(event.start)}–'
-                        '${formatDayTime(event.end)} · ${project.name}',
-                        style: text.labelSmall!.copyWith(color: t.heroInk2),
-                      ),
-                      if (leaveAt != null) ...[
-                        const SizedBox(height: 10),
-                        _HeroPanel(
-                          // สองก้อนแยกกัน ไม่พอบรรทัดเดียวให้ลงบรรทัดใหม่
-                          // ทั้งก้อน ไม่ใช่หัก "เวลาเดิน/ทาง" กลางคำ (docs/
-                          // troubleshooting/thai-text-squeezed-beside-controls.md)
-                          child: Wrap(
-                            spacing: 10,
-                            runSpacing: 2,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.directions_walk_rounded,
-                                    size: 15,
-                                    color: t.heroInk,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'ออกเดินทาง ${formatDayTime(leaveAt)}',
-                                    style: text.labelMedium!.copyWith(
-                                      color: t.heroInk,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                'เวลาเดินทาง ${event.travelMinutes} นาที',
-                                style: text.labelMedium!.copyWith(
-                                  color: t.heroInk2,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (item.conflictWith case final other?) ...[
-                        const SizedBox(height: 8),
-                        // สีเตือนของธีมอ่านไม่ออกบนพื้นสี Time ใช้พื้นทึบแทน
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: t.statusOverdueFill,
-                            borderRadius: BorderRadius.circular(
-                              radiusStatusChip,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
-                            child: _ConflictLine(
-                              title: other.title,
-                              color: t.inkOnAccent,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (meetingUri != null) ...[
-                        const SizedBox(height: 6),
-                        JoinMeetingButton(
-                          background: t.heroInk,
-                          foreground: t.heroButtonInk,
-                          onTap: () =>
-                              unawaited(joinMeeting(context, meetingUri)),
-                        ),
-                      ],
                     ],
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: _displayMaxTextScale,
+                    child: Text(
+                      next.ongoing
+                          ? 'ถึง ${formatDayTime(event.end)}'
+                          : 'อีก ${formatDayLength(next.startsIn)}',
+                      style: text.displaySmall!.copyWith(color: t.heroInk),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    event.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium!.copyWith(color: t.heroInk),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${formatDayTime(event.start)}–'
+                    '${formatDayTime(event.end)} · ${project.name}',
+                    style: text.bodyMedium!.copyWith(color: t.heroInk2),
+                  ),
+                  if (item.conflictWith case final other?) ...[
+                    const SizedBox(height: 10),
+                    // สีเตือนของธีมอ่านไม่ออกบนพื้นสี Time ใช้พื้นทึบแทน
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: t.statusOverdueFill,
+                        borderRadius: BorderRadius.circular(radiusStatusChip),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+                        child: _ConflictLine(
+                          title: other.title,
+                          color: t.inkOnAccent,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (leaveAt != null) ...[
+                    const SizedBox(height: 14),
+                    _HeroStrip(
+                      icon: Icons.schedule_rounded,
+                      // สองบรรทัดแยกกัน แต่ละบรรทัดได้ความกว้างเต็มแถบ
+                      // ไม่หัก "เวลาเดิน/ทาง" กลางคำ (docs/troubleshooting/
+                      // thai-text-squeezed-beside-controls.md)
+                      title: 'ออกเดินทาง ${formatDayTime(leaveAt)}',
+                      subtitle: 'เวลาเดินทาง ${event.travelMinutes} นาที',
+                    ),
+                  ],
+                  if (meetingUri != null) ...[
+                    const SizedBox(height: 14),
+                    _HeroStrip(
+                      icon: Icons.videocam_rounded,
+                      title: 'เข้าประชุม',
+                      onTap: () => unawaited(joinMeeting(context, meetingUri)),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
@@ -420,27 +171,83 @@ class NextEventCard extends StatelessWidget {
   }
 }
 
-/// แถบจมบนการ์ดนัดถัดไป เช่น เวลาออกเดินทาง
-class _HeroPanel extends StatelessWidget {
-  const _HeroPanel({required this.child});
+/// แถบพื้นเกือบดำท้ายการ์ดนัดถัดไป — บอกเวลาออกเดินทาง หรือเป็นปุ่ม
+/// เข้าประชุมเมื่อมี [onTap]
+class _HeroStrip extends StatelessWidget {
+  const _HeroStrip({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.onTap,
+  });
 
-  final Widget child;
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+
+    final strip = Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
       decoration: BoxDecoration(
-        color: context.tokens.heroSunk,
-        borderRadius: BorderRadius.circular(radiusButton),
+        color: t.heroStrip,
+        borderRadius: BorderRadius.circular(radiusInput),
       ),
-      child: child,
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: t.heroFill,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: t.heroInk),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: text.bodyLarge!.copyWith(color: t.heroStripInk),
+                ),
+                if (subtitle case final subtitle?)
+                  Text(
+                    subtitle,
+                    style: text.bodySmall!.copyWith(color: t.heroStripInk2),
+                  ),
+              ],
+            ),
+          ),
+          if (onTap != null)
+            Icon(Icons.chevron_right_rounded, color: t.heroStripInk),
+        ],
+      ),
+    );
+
+    final tap = onTap;
+    if (tap == null) return strip;
+    return Semantics(
+      button: true,
+      label: title,
+      child: GestureDetector(
+        // แตะปุ่มนี้ต้องไม่เปิดฟอร์มแก้ไขของการ์ดข้างหลังไปด้วย
+        behavior: HitTestBehavior.opaque,
+        onTap: tap,
+        child: ExcludeSemantics(child: strip),
+      ),
     );
   }
 }
 
-/// หัวหมวด: ชื่อหมวดเป็นหัวข้อ พร้อมทางไปที่ Lens ต้นทาง
+/// หัวหมวด: ชื่อหมวดเป็นหัวข้อพร้อมป้ายนับสีของ Lens ต้นทาง และทางไปที่นั่น
 class TodaySectionHeader extends StatelessWidget {
   const TodaySectionHeader({
     required this.title,
@@ -462,7 +269,7 @@ class TodaySectionHeader extends StatelessWidget {
     final ink = t.inkOf(lens.accent);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 14, 0, 2),
+      padding: const EdgeInsets.fromLTRB(2, 26, 0, 0),
       child: Row(
         children: [
           Expanded(
@@ -476,22 +283,23 @@ class TodaySectionHeader extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Row(
                   children: [
-                    Flexible(child: Text(title, style: text.titleMedium)),
-                    const SizedBox(width: 7),
+                    Flexible(child: Text(title, style: text.headlineSmall)),
+                    const SizedBox(width: 8),
                     Container(
-                      constraints: const BoxConstraints(minWidth: 22),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
+                      constraints: const BoxConstraints(
+                        minWidth: 26,
+                        minHeight: 26,
                       ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: t.sunk,
+                        color: lens.accent.hex,
                         borderRadius: BorderRadius.circular(radiusChip),
                       ),
                       child: Text(
                         '$count',
                         textAlign: TextAlign.center,
-                        style: text.labelSmall!.copyWith(color: t.ink2),
+                        style: text.labelLarge!.copyWith(color: t.inkOnAccent),
                       ),
                     ),
                   ],
@@ -520,9 +328,13 @@ class TodaySectionHeader extends StatelessWidget {
                       children: [
                         // ไม่ใช้ชื่อ Lens ซ้ำกับแถบล่าง ชื่อหมวดบอกอยู่แล้ว
                         // ว่าไปที่ไหน ส่วน screen reader ได้ยิน "เปิด …"
+                        // (today-tickets/02 ไม่ใช่ "ดูใน Space" ตามภาพ)
                         Text(
                           'ดูทั้งหมด',
-                          style: text.labelMedium!.copyWith(color: ink),
+                          style: text.labelLarge!.copyWith(
+                            color: ink,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         Icon(Icons.chevron_right_rounded, size: 18, color: ink),
                       ],
@@ -538,11 +350,12 @@ class TodaySectionHeader extends StatelessWidget {
   }
 }
 
-/// งานวันนี้ในการ์ดเดียว คั่นด้วยเส้นบางแบบกลุ่มของ Space
+/// งานวันนี้ หนึ่งการ์ดต่อหนึ่งงาน
 ///
-/// งานที่ติ๊กจากหน้านี้ไม่หายวับ: ช่องติ๊กเปลี่ยนเป็นติ๊กแล้วก่อน แล้วแถวยุบลง
-/// ตามตำแหน่งเดิม ส่วนงานที่ออกจากรายการด้วยเหตุอื่น เช่น ถูกเลื่อนวันจาก Lens
-/// อื่น หายทันที ผู้ใช้ที่ตั้งลดการเคลื่อนไหวเห็นงานที่ติ๊กหายทันทีเช่นกัน
+/// งานที่ติ๊กจากหน้านี้ไม่หายวับ: ช่องติ๊กเด้งเป็นติ๊กแล้ว ค้างให้เห็น
+/// [motionCollapseHold] แล้วการ์ดยุบลง [motionCollapse] ที่ตำแหน่งเดิม ส่วนงาน
+/// ที่ออกจากรายการด้วยเหตุอื่น เช่น ถูกเลื่อนวันจาก Lens อื่น หายทันที
+/// ผู้ใช้ที่ตั้งลดการเคลื่อนไหวเห็นงานที่ติ๊กหายทันทีเช่นกัน
 class TodayTaskList extends StatefulWidget {
   const TodayTaskList({
     required this.tasks,
@@ -564,7 +377,7 @@ class _TodayTaskListState extends State<TodayTaskList>
   /// งานที่ผู้ใช้เพิ่งติ๊กจากหน้านี้ และยังรอให้หลุดจากรายการ
   final _ticked = <String>{};
 
-  /// งานที่ติ๊กแล้วหลุดจากรายการแล้ว กำลังยุบอยู่ที่ตำแหน่งเดิม
+  /// งานที่ติ๊กแล้วหลุดจากรายการแล้ว กำลังค้างหรือยุบอยู่ที่ตำแหน่งเดิม
   final _leaving = <String, _LeavingRow>{};
 
   /// ไม่มีแอนิเมชัน = แถวที่ไม่ได้กำลังยุบ ห่อแบบเดียวกันเพื่อให้ element เดิม
@@ -583,16 +396,21 @@ class _TodayTaskListState extends State<TodayTaskList>
 
     // ลดการเคลื่อนไหว: ไม่มีแถวค้าง หายทันทีแบบเดียวกับ Duration.zero
     // (docs/troubleshooting/animated-switcher-zero-duration-overlap.md)
-    final duration = context.motion(motionCollapse);
+    final collapse = context.motion(motionCollapse);
+    final hold = context.motion(motionCollapseHold);
     for (final (index, row) in oldWidget.tasks.items.indexed) {
       final id = row.task.id;
       if (present.contains(id) || !_ticked.remove(id)) continue;
-      if (duration == Duration.zero) continue;
-      final controller = AnimationController(vsync: this, duration: duration);
+      if (collapse == Duration.zero) continue;
+      final controller = AnimationController(
+        vsync: this,
+        duration: hold + collapse,
+      );
       _leaving[id] = _LeavingRow(
         row: row,
         index: index,
         controller: controller,
+        holdFraction: hold.inMicroseconds / (hold + collapse).inMicroseconds,
       );
       unawaited(controller.forward().whenComplete(() => _finish(id)));
     }
@@ -637,9 +455,7 @@ class _TodayTaskListState extends State<TodayTaskList>
   Widget build(BuildContext context) {
     final tasks = widget.tasks;
     if (tasks.isEmpty && _leaving.isEmpty) {
-      return const _TodayCard(
-        children: [_EmptyLine(text: 'วันนี้ไม่มีงานค้าง')],
-      );
+      return const _EmptyLine(text: 'วันนี้ไม่มีงานค้าง');
     }
 
     final rows = [for (final row in tasks.items) _row(row)];
@@ -652,7 +468,8 @@ class _TodayTaskListState extends State<TodayTaskList>
       );
     }
 
-    return _TodayCard(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...rows,
         if (tasks.more > 0) _MoreLine(count: tasks.more, onTap: widget.onMore),
@@ -661,16 +478,17 @@ class _TodayTaskListState extends State<TodayTaskList>
   }
 }
 
-/// แถวที่ติ๊กแล้วและกำลังยุบ พร้อมตำแหน่งเดิมในรายการ
+/// แถวที่ติ๊กแล้ว กำลังค้างให้เห็นเครื่องหมายถูกแล้วยุบ พร้อมตำแหน่งเดิม
 class _LeavingRow {
   _LeavingRow({
     required this.row,
     required this.index,
     required this.controller,
+    required double holdFraction,
   }) : _curve = CurvedAnimation(
          parent: controller,
-         // ให้เห็นเครื่องหมายถูกก่อนแล้วค่อยยุบ
-         curve: const Interval(0.4, 1, curve: curveCollapse),
+         // ค้างเต็มแถวจนครบ motionCollapseHold แล้วค่อยยุบ
+         curve: Interval(holdFraction, 1, curve: curveCollapse),
        );
 
   final TodayTask row;
@@ -688,6 +506,8 @@ class _LeavingRow {
 }
 
 /// ห่อแถวงานทุกแถวด้วยโครงเดียวกัน ไม่ว่าจะกำลังยุบหรือไม่
+///
+/// ช่องว่างเหนือการ์ดอยู่ในส่วนที่ยุบด้วย การ์ดที่หายจะไม่ทิ้งช่องว่างไว้
 class _CollapsingRow extends StatelessWidget {
   const _CollapsingRow({
     required this.sizeFactor,
@@ -708,10 +528,25 @@ class _CollapsingRow extends StatelessWidget {
       ignoring: !interactive,
       child: ExcludeSemantics(
         excluding: !interactive,
-        child: SizeTransition(
-          sizeFactor: sizeFactor,
-          alignment: Alignment.topLeft,
-          child: FadeTransition(opacity: sizeFactor, child: child),
+        // ตัดขอบเฉพาะตอนยุบ แถวปกติต้องไม่ตัด ไม่งั้นเงาการ์ดในธีมสว่างถูกตัด
+        // เป็นแถบเหลี่ยมใต้การ์ด (SizeTransition ตัดขอบเสมอ จึงไม่ใช้)
+        child: ClipRect(
+          clipBehavior: interactive ? Clip.none : Clip.hardEdge,
+          child: AnimatedBuilder(
+            animation: sizeFactor,
+            builder: (context, child) => Align(
+              alignment: Alignment.topLeft,
+              heightFactor: math.max(sizeFactor.value, 0),
+              child: child,
+            ),
+            child: FadeTransition(
+              opacity: sizeFactor,
+              child: Padding(
+                padding: const EdgeInsets.only(top: _rowGap),
+                child: child,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -742,74 +577,71 @@ class _TaskRow extends StatelessWidget {
       TodayTaskStatus.inProgress => (bg: t.statusNoneBg, fg: t.statusNoneFg),
     };
 
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () => unawaited(openTaskSheet(context, task: task)),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: TaskDoneBox(
-                done: done,
-                accent: project.color,
-                taskTitle: task.title,
-                onToggle: onToggle,
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(2, 14, 14, 11),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium,
-                    ),
-                    const SizedBox(height: 5),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+    return _RowCard(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => unawaited(openTaskSheet(context, task: task)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
+            child: Row(
+              children: [
+                TaskDoneBox(
+                  done: done,
+                  accent: project.color,
+                  taskTitle: task.title,
+                  onToggle: onToggle,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _Chip(
-                          label: row.label,
-                          background: colors.bg,
-                          foreground: colors.fg,
+                        Text(
+                          task.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyLarge!.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: done ? t.ink2 : null,
+                            decoration: done
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
-                            ProjectDot(color: project.color, size: 7),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                project.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.labelSmall!.copyWith(color: t.ink2),
-                              ),
+                            _Chip(
+                              label: project.name,
+                              background: t.surfaceOf(project.color),
+                              foreground: t.inkOf(project.color),
+                            ),
+                            _Chip(
+                              label: row.label,
+                              background: colors.bg,
+                              foreground: colors.fg,
                             ),
                           ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// นัดทั้งหมดของวันนี้ เรียงตามเวลา
+/// นัดทั้งหมดของวันนี้ เรียงตามเวลา หนึ่งการ์ดต่อหนึ่งนัด
 class TodayEventList extends StatelessWidget {
   const TodayEventList({
     required this.events,
@@ -825,19 +657,21 @@ class TodayEventList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (events.isEmpty) {
-      return const _TodayCard(
-        children: [_EmptyLine(text: 'ไม่มีนัดหมายวันนี้')],
-      );
+      return const _EmptyLine(text: 'ไม่มีนัดหมายวันนี้');
     }
 
-    return _TodayCard(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final item in events)
-          _EventRow(
+          Padding(
             key: ValueKey(item.event.id),
-            item: item,
-            isNext: next?.item.event.id == item.event.id,
-            project: projectLook(projects, item.event.projectId),
+            padding: const EdgeInsets.only(top: _rowGap),
+            child: _EventRow(
+              item: item,
+              isNext: next?.item.event.id == item.event.id,
+              project: projectLook(projects, item.event.projectId),
+            ),
           ),
       ],
     );
@@ -849,7 +683,6 @@ class _EventRow extends StatelessWidget {
     required this.item,
     required this.isNext,
     required this.project,
-    super.key,
   });
 
   final TodayEvent item;
@@ -863,100 +696,124 @@ class _EventRow extends StatelessWidget {
     final event = item.event;
     final leaveAt = item.leaveAt;
     final metaStyle = text.labelSmall!.copyWith(color: t.ink2);
+    final timeStyle = text.headlineSmall!.copyWith(
+      color: item.past ? t.ink2 : t.ink,
+    );
 
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () => unawaited(openEventSheet(context, event: event)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 11, 14, 11),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  // วัดจากข้อความจริง ตัวเลขเวลาจะได้ไม่หักลงบรรทัดใหม่
-                  width: singleLineWidth(context, '00:00', text.labelMedium!),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+    final start = Text(formatDayTime(event.start), style: timeStyle);
+    final finishStyle = text.labelMedium!.copyWith(color: t.ink2);
+    final finish = Text(formatDayTime(event.end), style: finishStyle);
+    final bar = Container(
+      width: 4,
+      decoration: BoxDecoration(
+        color: item.past ? t.line : t.inkOf(project.color),
+        borderRadius: BorderRadius.circular(radiusChip),
+      ),
+    );
+    final details = [
+      Text(
+        event.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: text.bodyLarge!.copyWith(
+          fontWeight: FontWeight.w600,
+          color: item.past ? t.ink2 : null,
+        ),
+      ),
+      const SizedBox(height: 4),
+      // แยกเป็นชิ้นให้ขึ้นบรรทัดใหม่ทีละชิ้น จอแคบจะได้ไม่ตัดข้อความทิ้งหรือ
+      // หักคำไทยกลางคำ
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ไอคอนไม่ได้แทนคำ ประเภทถูกอ่านจากข้อความข้างกัน
+              Icon(event.kind.icon, size: 13, color: t.ink2),
+              const SizedBox(width: 4),
+              Text(event.kind.label, style: metaStyle),
+            ],
+          ),
+          if (leaveAt != null)
+            Text('ออก ${formatDayTime(leaveAt)}', style: metaStyle),
+          Text(project.name, style: metaStyle),
+          if (isNext || item.past)
+            _Chip(
+              label: isNext ? 'ถัดไป' : 'จบแล้ว',
+              background: isNext ? t.statusActiveBg : t.statusNoneBg,
+              foreground: isNext ? t.statusActiveFg : t.statusNoneFg,
+            ),
+        ],
+      ),
+      if (item.conflictWith case final other?) ...[
+        const SizedBox(height: 6),
+        _ConflictLine(title: other.title),
+      ],
+    ];
+
+    return _RowCard(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => unawaited(openEventSheet(context, event: event)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // วัดจากข้อความจริง ตัวเลขเวลาจะได้ไม่หักลงบรรทัดใหม่
+                final timeWidth = singleLineWidth(
+                  context,
+                  '00:00',
+                  timeStyle,
+                );
+                // คอลัมน์เวลากินที่ของชื่อนัด จอแคบหรือตัวอักษรใหญ่ ชื่อจะ
+                // เหลือไม่กี่ตัวต่อบรรทัดจนคำไทยหักกลางคำ จึงยกเวลาขึ้นไป
+                // ไว้เหนือชื่อ
+                final stacked =
+                    constraints.maxWidth - timeWidth - _eventGaps <
+                    scaledLength(context, _minEventTitleWidth);
+
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        formatDayTime(event.start),
-                        style: text.labelMedium!.copyWith(
-                          color: item.past ? t.ink2 : t.ink,
-                        ),
-                      ),
-                      Text(
-                        formatDayTime(event.end),
-                        style: text.labelSmall!.copyWith(color: t.ink2),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 3,
-                  decoration: BoxDecoration(
-                    color: item.past ? t.line : t.inkOf(project.color),
-                    borderRadius: BorderRadius.circular(radiusChip),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        event.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium!.copyWith(
-                          color: item.past ? t.ink2 : null,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      // แยกเป็นชิ้นให้ขึ้นบรรทัดใหม่ทีละชิ้น จอแคบจะได้ไม่ตัด
-                      // ข้อความทิ้งหรือหักคำไทยกลางคำ
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // ไอคอนไม่ได้แทนคำ ประเภทถูกอ่านจากข้อความข้างกัน
-                              Icon(event.kind.icon, size: 13, color: t.ink2),
-                              const SizedBox(width: 4),
-                              Text(event.kind.label, style: metaStyle),
-                            ],
+                      if (!stacked) ...[
+                        SizedBox(
+                          width: timeWidth,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [start, finish],
                           ),
-                          if (leaveAt != null)
-                            Text(
-                              'ออก ${formatDayTime(leaveAt)}',
-                              style: metaStyle,
-                            ),
-                          Text(project.name, style: metaStyle),
-                          if (isNext || item.past)
-                            _Chip(
-                              label: isNext ? 'ถัดไป' : 'จบแล้ว',
-                              background: isNext
-                                  ? t.statusActiveBg
-                                  : t.statusNoneBg,
-                              foreground: isNext
-                                  ? t.statusActiveFg
-                                  : t.statusNoneFg,
-                            ),
-                        ],
-                      ),
-                      if (item.conflictWith case final other?) ...[
-                        const SizedBox(height: 5),
-                        _ConflictLine(title: other.title),
+                        ),
+                        const SizedBox(width: 12),
                       ],
+                      bar,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (stacked)
+                              Wrap(
+                                spacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  start,
+                                  Text('–', style: finishStyle),
+                                  finish,
+                                ],
+                              ),
+                            ...details,
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                ),
-              ],
+                );
+              },
             ),
           ),
         ),
@@ -965,49 +822,95 @@ class _EventRow extends StatelessWidget {
   }
 }
 
-/// บริการที่ใกล้ตัดเงิน พร้อมยอดตัดเงินเดือนนี้ท้ายการ์ด
+/// ระยะระหว่างคอลัมน์เวลา แถบสี และชื่อนัด
+const double _eventGaps = 12 + 4 + 12;
+
+/// ชื่อนัดแคบกว่านี้ (ที่ตัวอักษรปกติ) ให้ยกเวลาขึ้นไปไว้เหนือชื่อ
+const _minEventTitleWidth = 180.0;
+
+/// บริการที่ใกล้ตัดเงิน: การ์ดเล็กเลื่อนแนวนอน แล้วแถบยอดตัดเงินเดือนนี้
+///
+/// แถวการ์ดเลื่อนชิดขอบจอทั้งสองข้าง จึงเว้นระยะขอบ [inset] เอง
+/// ส่วนแถบยอดเดือนนี้เว้นเท่ากับเนื้อส่วนอื่นของหน้า
 class TodayChargeList extends StatelessWidget {
   const TodayChargeList({
     required this.charges,
     required this.chargedThisMonth,
     required this.onMore,
+    required this.inset,
     super.key,
   });
 
   final TodayList<UpcomingSubscriptionCharge> charges;
   final double chargedThisMonth;
   final VoidCallback onMore;
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
+    // กว้างตามตัวอักษร ชื่อบริการกับราคาจะได้ไม่ถูกบีบเมื่อขยายตัวอักษร
+    final cardWidth = scaledLength(context, 140);
 
-    return _TodayCard(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final charge in charges.items)
-          _ChargeRow(key: ValueKey(charge.subscription.id), charge: charge),
-        if (charges.more > 0) _MoreLine(count: charges.more, onTap: onMore),
-        Container(
-          color: Color.alphaBlend(t.surfaceOf(subAccent), t.surface),
-          padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          // แถวนี้กว้างเต็มจอ ไม่ตัดขอบ เงาการ์ดในธีมสว่างจะไม่ถูกตัด
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.fromLTRB(inset, _rowGap, inset, 0),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, charge) in charges.items.indexed) ...[
+                  if (index > 0) const SizedBox(width: _rowGap),
+                  SizedBox(
+                    key: ValueKey(charge.subscription.id),
+                    width: cardWidth,
+                    child: _ChargeCard(charge: charge),
+                  ),
+                ],
+                if (charges.more > 0) ...[
+                  const SizedBox(width: _rowGap),
+                  SizedBox(
+                    width: cardWidth,
+                    child: _MoreCard(count: charges.more, onTap: onMore),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, _rowGap, inset, 0),
           child: Semantics(
             container: true,
             label: 'ยอดตัดเงินเดือนนี้ ${formatBaht(chargedThisMonth)}',
             child: ExcludeSemantics(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'ยอดตัดเงินเดือนนี้',
-                      style: text.labelMedium!.copyWith(color: t.subSummaryInk),
-                    ),
+              child: DashedBorder(
+                color: t.line,
+                radius: radiusCard,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'ยอดตัดเงินเดือนนี้',
+                          style: text.bodyMedium!.copyWith(color: t.ink2),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        formatBaht(chargedThisMonth),
+                        style: text.headlineSmall,
+                      ),
+                    ],
                   ),
-                  Text(
-                    formatBaht(chargedThisMonth),
-                    style: text.bodyLarge!.copyWith(color: t.subSummaryInk),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1017,8 +920,8 @@ class TodayChargeList extends StatelessWidget {
   }
 }
 
-class _ChargeRow extends StatelessWidget {
-  const _ChargeRow({required this.charge, super.key});
+class _ChargeCard extends StatelessWidget {
+  const _ChargeCard({required this.charge});
 
   final UpcomingSubscriptionCharge charge;
 
@@ -1031,57 +934,50 @@ class _ChargeRow extends StatelessWidget {
     // ตัดตามตัวที่ตาเห็น ไม่ใช่ UTF-16 เหมือน SubscriptionCard
     final initial = subscription.name.characters.first.toUpperCase();
 
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () => unawaited(
-          openSubscriptionSheet(context, subscription: subscription),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(13, 11, 14, 11),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: t.surfaceOf(color),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Text(
-                  initial,
-                  style: text.bodyLarge!.copyWith(color: t.inkOf(color)),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      subscription.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium,
+    return _RowCard(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () => unawaited(
+            openSubscriptionSheet(context, subscription: subscription),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ตัวอักษรแรกซ้ำกับชื่อ screen reader ไม่ต้องอ่าน
+                ExcludeSemantics(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: color.hex,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    Text(
-                      subscription.billingCycle.label,
-                      style: text.labelSmall!.copyWith(color: t.ink2),
+                    child: Text(
+                      initial,
+                      style: text.headlineSmall!.copyWith(
+                        color: t.inkOnFill(color.hex),
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(formatBaht(subscription.price), style: text.bodyLarge),
-                  const SizedBox(height: 3),
-                  BillingCountdownChip(days: charge.days),
-                ],
-              ),
-            ],
+                const SizedBox(height: 10),
+                Text(
+                  subscription.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodyLarge!.copyWith(fontWeight: FontWeight.w600),
+                ),
+                Text(formatBaht(subscription.price), style: text.headlineSmall),
+                const Spacer(),
+                const SizedBox(height: 10),
+                BillingCountdownChip(days: charge.days),
+              ],
+            ),
           ),
         ),
       ),
@@ -1089,41 +985,69 @@ class _ChargeRow extends StatelessWidget {
   }
 }
 
-/// กรอบการ์ดของ Today — กรอบเดียวกับกลุ่มของ Space แถวข้างในคั่นด้วยเส้นบาง
-class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.children});
+/// การ์ดท้ายแถวเลื่อน บอกจำนวนบริการที่ไม่ได้แสดงและพาไป Sub
+class _MoreCard extends StatelessWidget {
+  const _MoreCard({required this.count, required this.onTap});
 
-  final List<Widget> children;
+  final int count;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radiusCard),
-          boxShadow: t.shadowCard,
-        ),
-        child: Material(
-          color: t.surface,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusCard),
-            side: BorderSide(color: t.line),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, child) in children.indexed) ...[
-                if (index > 0)
-                  Divider(height: 1, thickness: 1, color: t.lineSoft),
-                child,
+    return _RowCard(
+      color: t.raised,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: () {
+            hapticSelect(context);
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'อีก $count รายการ',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge!.copyWith(color: t.ink2),
+                ),
+                Icon(Icons.chevron_right_rounded, color: t.ink2),
               ],
-            ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// การ์ดหนึ่งใบของรายการใน Today — งานหนึ่งงาน นัดหนึ่งนัด หรือบริการหนึ่งตัว
+class _RowCard extends StatelessWidget {
+  const _RowCard({required this.child, this.color});
+
+  final Widget child;
+
+  /// ไม่ส่ง = พื้นการ์ดของธีม
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final shape = BorderRadius.circular(radiusCard);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: shape, boxShadow: t.shadowCard),
+      child: Material(
+        color: color ?? t.surface,
+        borderRadius: shape,
+        clipBehavior: Clip.antiAlias,
+        child: child,
       ),
     );
   }
@@ -1143,52 +1067,20 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(radiusStatusChip),
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.labelSmall!.copyWith(
           color: foreground,
           fontWeight: FontWeight.w700,
         ),
       ),
-    );
-  }
-}
-
-class _IconLine extends StatelessWidget {
-  const _IconLine({
-    required this.icon,
-    required this.color,
-    required this.text,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: Icon(icon, size: 15, color: color),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium!.copyWith(color: color),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1203,11 +1095,28 @@ class _ConflictLine extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => _IconLine(
-    icon: Icons.warning_amber_rounded,
-    color: color ?? context.tokens.statusOverdueFg,
-    text: 'ชนกับ "$title"',
-  );
+  Widget build(BuildContext context) {
+    final ink = color ?? context.tokens.statusOverdueFg;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(Icons.warning_amber_rounded, size: 15, color: ink),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            'ชนกับ “$title”',
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium!.copyWith(color: ink),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _EmptyLine extends StatelessWidget {
@@ -1218,12 +1127,17 @@ class _EmptyLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Text(
-        text,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium!.copyWith(color: context.tokens.ink2),
+      padding: const EdgeInsets.only(top: _rowGap),
+      child: _RowCard(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Text(
+            text,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium!.copyWith(color: context.tokens.ink2),
+          ),
+        ),
       ),
     );
   }
@@ -1239,29 +1153,35 @@ class _MoreLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
 
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () {
-          hapticSelect(context);
-          onTap();
-        },
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'อีก $count รายการ',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelMedium!.copyWith(color: t.ink2),
-                  ),
+    return Padding(
+      padding: const EdgeInsets.only(top: _rowGap),
+      child: _RowCard(
+        color: t.raised,
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: () {
+              hapticSelect(context);
+              onTap();
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'อีก $count รายการ',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelLarge!.copyWith(color: t.ink2),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: t.ink2),
+                  ],
                 ),
-                Icon(Icons.chevron_right_rounded, size: 18, color: t.ink2),
-              ],
+              ),
             ),
           ),
         ),

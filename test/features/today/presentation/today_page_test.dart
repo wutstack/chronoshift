@@ -31,6 +31,7 @@ import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:chronoshifts/features/today/presentation/pages/today_page.dart';
+import 'package:chronoshifts/features/today/presentation/widgets/today_bento.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_sections.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -221,14 +222,16 @@ void main() {
   });
 
   group('เปิดแอป', () {
-    appTestWidgets('splash พาเข้า Today และหัวจอเป็นวันที่ของวันนี้', (
+    appTestWidgets('splash พาเข้า Today ป้ายบนหัวจอเป็นวันที่ของวันนี้', (
       tester,
     ) async {
       await _pumpApp(tester);
 
       expect(find.byType(TodayPage), findsOneWidget);
+      // วันที่ พ.ศ. อยู่ในป้ายบริบท หัวข้อใหญ่เป็นคำทักทาย
+      expect(find.text(thaiWeekday(_now)), findsOneWidget);
       expect(find.text(thaiFullDate(_now)), findsOneWidget);
-      expect(find.text('${thaiWeekday(_now)} · อรุณสวัสดิ์'), findsOneWidget);
+      expect(find.text('อรุณสวัสดิ์'), findsOneWidget);
       for (final lens in Lens.values) {
         expect(_nav(lens.label), findsOneWidget, reason: lens.name);
       }
@@ -535,7 +538,12 @@ void main() {
       expect(order, orderedEquals([...order]..sort()));
 
       // นัดถัดไปพร้อมเวลาออกเดินทาง
-      expect(find.text('ถัดไป · อีก 2 ชม. 18 นาที'), findsOneWidget);
+      final card = find.byType(NextEventCard);
+      expect(
+        find.descendant(of: card, matching: find.text('ถัดไป')),
+        findsOneWidget,
+      );
+      expect(find.text('อีก 2 ชม. 18 นาที'), findsOneWidget);
       expect(find.text('ออกเดินทาง 09:45'), findsOneWidget);
       expect(find.text('เวลาเดินทาง 45 นาที'), findsOneWidget);
       expect(find.text('สรุปสปรินต์'), findsOneWidget);
@@ -591,12 +599,16 @@ void main() {
       final slot = find
           .ancestor(
             of: find.text('เตรียมสไลด์'),
-            matching: find.byType(SizeTransition),
+            // กรอบที่ยุบของแถว — ตัวใกล้สุด การ์ดเองตัดขอบด้วยมุมมน
+            matching: find.byType(ClipRect),
           )
           .first;
       final rowHeight = tester.getSize(slot).height;
 
-      await tester.pump(motionCollapse * 0.8);
+      // ค้างเต็มแถวให้เห็นเครื่องหมายถูกก่อน แล้วค่อยยุบ
+      await tester.pump(motionCollapseHold * 0.9);
+      expect(tester.getSize(slot).height, rowHeight);
+      await tester.pump(motionCollapseHold * 0.1 + motionCollapse * 0.5);
       expect(tester.getSize(slot).height, lessThan(rowHeight));
 
       await tester.pumpAndSettle();
@@ -728,7 +740,7 @@ void main() {
 
       expect(find.text('เมื่อเช้ามืด'), findsOneWidget);
       expect(find.text('จบแล้ว'), findsOneWidget);
-      expect(find.textContaining('ถัดไป ·'), findsNothing);
+      expect(find.byType(NextEventCard), findsNothing);
       expect(find.text('วันนี้ไม่มีงานค้าง'), findsOneWidget);
     });
   });
@@ -758,10 +770,11 @@ void main() {
 
       final card = find.byType(NextEventCard);
       expect(
-        find.descendant(
-          of: card,
-          matching: find.text('กำลังเกิดขึ้น · ถึง 09:00'),
-        ),
+        find.descendant(of: card, matching: find.text('กำลังเกิดขึ้น')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('ถึง 09:00')),
         findsOneWidget,
       );
       expect(
@@ -769,7 +782,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: card, matching: find.text('ชนกับ "โทรหาลูกค้า"')),
+        find.descendant(of: card, matching: find.text('ชนกับ “โทรหาลูกค้า”')),
         findsOneWidget,
       );
 
@@ -807,6 +820,9 @@ void main() {
       }
       await _pumpApp(tester);
 
+      // การ์ดท้ายแถวที่เลื่อนแนวนอน อยู่นอกจอจนกว่าจะเลื่อนไปหา
+      await tester.ensureVisible(find.text('อีก 2 รายการ'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('อีก 2 รายการ'));
       await tester.pumpAndSettle();
 
@@ -913,5 +929,389 @@ void main() {
         expect(tester.element(find.byType(TodayPage)).tokens, isA<AppTokens>());
       });
     }
+  });
+  group('Pop Bento', () {
+    /// ข้อความ [text] ในกล่องตัวเลข
+    Finder inBento(String text) => find.descendant(
+      of: find.byType(TodayBento),
+      matching: find.text(text),
+    );
+
+    void reduceMotion(WidgetTester tester) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
+
+    /// เปิดแอปจนกล่องตัวเลขขึ้นเฟรมแรก — ยังไม่ settle ตัวเลขยังนับอยู่
+    Future<void> pumpUntilBento(WidgetTester tester) async {
+      await tester.pumpWidget(const ChronoShiftApp());
+      await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
+      for (var i = 0; i < 60; i++) {
+        if (find.byType(TodayBento).evaluate().isNotEmpty) return;
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      fail('กล่องตัวเลขไม่ขึ้น');
+    }
+
+    appTestWidgets('หัวข้อบอกจำนวนงานและนัดของวันนี้เป็นป้าย', (tester) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      expect(find.text('วันนี้มี'), findsOneWidget);
+      expect(find.text('3 งาน'), findsOneWidget);
+      expect(find.text('2 นัด'), findsOneWidget);
+    });
+
+    appTestWidgets('แตะกล่องงานวันนี้ ไป Space แบบไม่กรอง', (tester) async {
+      _tallView(tester);
+      await _seedDay();
+      getIt<ProjectFilterCubit>().select('ค้างจากที่อื่น');
+      await _pumpApp(tester);
+
+      await tester.tap(inBento('งานวันนี้'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SpacePage), findsOneWidget);
+      expect(getIt<ProjectFilterCubit>().state, isNull);
+    });
+
+    appTestWidgets('แตะกล่องนัดหมาย ไป Time มุมมองนัดหมายของวันนี้', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      getIt<TimeViewCubit>().select(TimeView.gantt);
+      getIt<DayCubit>().selectDate(_day(5));
+      await _pumpApp(tester);
+
+      await tester.tap(inBento('นัดหมาย'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TimePage), findsOneWidget);
+      expect(getIt<TimeViewCubit>().state, TimeView.agenda);
+      expect(getIt<DayCubit>().state.date, _today);
+    });
+
+    appTestWidgets('แตะกล่องใกล้ตัดเงิน ไป Sub', (tester) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      await tester.tap(inBento('ใกล้ตัดเงิน'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SubPage), findsOneWidget);
+    });
+
+    appTestWidgets('ตัวเลขนับขึ้นครั้งเดียวต่อการเปิดแอป', (tester) async {
+      _tallView(tester);
+      await _seedDay();
+      await pumpUntilBento(tester);
+
+      // เฟรมแรกของกล่องยังไม่ถึงค่าจริง
+      expect(inBento('3'), findsNothing);
+      // easeOutCubic ที่ 10% ของเวลา ได้ราว 27% ของค่า
+      await tester.pump(motionCount * 0.1);
+      expect(inBento('3'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(inBento('3'), findsOneWidget);
+
+      // สลับ Lens ไปกลับ เฟรมแรกที่กลับมาเป็นค่าจริงเลย ไม่นับใหม่
+      await tapLens(tester, Lens.space);
+      await tester.tap(_nav(Lens.today.label));
+      await tester.pump();
+      expect(inBento('3'), findsOneWidget);
+      expect(inBento('0'), findsNothing);
+
+      // ข้อมูลเปลี่ยนแล้วหน้าวาดใหม่ ตัวเลขเปลี่ยนเป็นค่าใหม่ทันที ไม่นับใหม่
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => getIt<TaskRepository>().create(
+          title: 'งานด่วน',
+          endDate: _day(0),
+        ),
+      );
+      await _writeTick(tester);
+      expect(inBento('4'), findsOneWidget);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหว ตัวเลขขึ้นค่าจริงทันที', (tester) async {
+      _tallView(tester);
+      reduceMotion(tester);
+      await _seedDay();
+      await pumpUntilBento(tester);
+
+      expect(inBento('3'), findsOneWidget);
+      expect(inBento('2'), findsOneWidget);
+    });
+
+    appTestWidgets('ปิดแอประหว่างตัวเลขกำลังนับ ไม่มีตัวจับเวลาค้าง', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      await pumpUntilBento(tester);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+
+    appTestWidgets('ปิดแอประหว่างงานที่ติ๊กกำลังค้าง ไม่มีตัวจับเวลาค้าง', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      await tester.pump(motionCollapseHold * 0.5);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+
+    appTestWidgets('แถวงานมีป้ายโปรเจกต์และป้ายสถานะ', (tester) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      expect(
+        find.descendant(
+          of: _taskRow('ส่งแบบร่าง'),
+          matching: find.text('ChronoShift'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _taskRow('เตรียมสไลด์'),
+          matching: find.text('กล่องเข้า'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _taskRow('ส่งแบบร่าง'),
+          matching: find.text('เลยกำหนด 2 วัน'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    appTestWidgets('นัดที่ชนกันบอกทั้งสองแถวพร้อมไอคอน', (tester) async {
+      _tallView(tester);
+      final events = getIt<EventRepository>();
+      for (final (title, start, end) in [
+        ('สแตนด์อัพ', _hm(10), _hm(11)),
+        ('รีวิวงาน', _hm(10, 30), _hm(11, 30)),
+      ]) {
+        await events.create(
+          title: title,
+          date: _day(0),
+          start: start,
+          end: end,
+          kind: EventKind.online,
+        );
+      }
+      await _pumpApp(tester);
+
+      final list = find.byType(TodayEventList);
+      for (final text in ['ชนกับ “รีวิวงาน”', 'ชนกับ “สแตนด์อัพ”']) {
+        expect(
+          find.descendant(of: list, matching: find.text(text)),
+          findsOneWidget,
+          reason: text,
+        );
+      }
+      expect(
+        find.descendant(
+          of: list,
+          matching: find.byIcon(Icons.warning_amber_rounded),
+        ),
+        findsNWidgets(2),
+      );
+    });
+
+    appTestWidgets('ใกล้ตัดเงินเป็นแถวเลื่อนแนวนอน พร้อมยอดเดือนนี้', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      expect(
+        find.ancestor(
+          of: find.text('Netflix'),
+          matching: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('ยอดตัดเงินเดือนนี้'), findsOneWidget);
+    });
+
+    appTestWidgets('ป้ายบริบทของ Space และ Sub บอกจำนวนจริง', (tester) async {
+      final handle = tester.ensureSemantics();
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      expect(
+        find.bySemanticsLabel('${thaiWeekday(_now)} ${thaiFullDate(_now)}'),
+        findsOneWidget,
+      );
+
+      // สี่งาน (รวมงานอนาคต) ติ๊กเสร็จไปหนึ่ง เหลือค้างสาม ในโปรเจกต์เดียว
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      await tester.pumpAndSettle();
+      await tapLens(tester, Lens.space);
+      expect(find.text('ค้าง 3 งาน ·'), findsOneWidget);
+      expect(find.text('1 โปรเจกต์'), findsOneWidget);
+      expect(find.bySemanticsLabel('ค้าง 3 งาน 1 โปรเจกต์'), findsOneWidget);
+
+      await tapLens(tester, Lens.sub);
+      expect(find.text('2 รายการ'), findsOneWidget);
+      handle.dispose();
+    });
+
+    group('ปุ่ม + และตัวเลือก', () {
+      AnimatedRotation fab(WidgetTester tester) => tester.widget(
+        find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.byType(AnimatedRotation),
+        ),
+      );
+
+      double rise(WidgetTester tester, String title) => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(
+                  of: _choice(title),
+                  matching: find.byType(FadeTransition),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+
+      appTestWidgets('ปุ่ม + หมุนเป็น × ระหว่างตัวเลือกเปิด', (tester) async {
+        await _pumpApp(tester);
+        expect(fab(tester).turns, 0);
+        expect(fab(tester).duration, motionFab);
+
+        await _openChooser(tester);
+        expect(fab(tester).turns, 0.125);
+
+        await tester.tap(find.text('ยกเลิก'));
+        await tester.pumpAndSettle();
+        expect(fab(tester).turns, 0);
+      });
+
+      appTestWidgets('ตัวเลือกเป็นปุ่มพื้นสีของชนิด ไล่ขึ้นทีละปุ่ม', (
+        tester,
+      ) async {
+        await _pumpApp(tester);
+        await tester.tap(_addButton);
+        await tester.pump();
+        await tester.pump(motionStagger * 1.5);
+
+        // ปุ่มแรกเริ่มขึ้นแล้ว ปุ่มสุดท้ายยังรอคิว
+        expect(rise(tester, 'งาน'), greaterThan(0));
+        expect(rise(tester, 'บริการ'), 0);
+
+        await tester.pumpAndSettle();
+        for (final choice in AddChoice.values) {
+          expect(rise(tester, choice.title), 1, reason: choice.title);
+          final fill = tester
+              .widget<Material>(
+                find.ancestor(
+                  of: _choice(choice.title),
+                  matching: find.byType(Material),
+                ).first,
+              )
+              .color;
+          expect(fill, choice.lens.accent.hex, reason: choice.title);
+        }
+      });
+
+      appTestWidgets('ลดการเคลื่อนไหว ตัวเลือกขึ้นครบทันที ปุ่มหมุนทันที', (
+        tester,
+      ) async {
+        reduceMotion(tester);
+        await _pumpApp(tester);
+        await tester.tap(_addButton);
+        await tester.pump();
+
+        expect(fab(tester).duration, Duration.zero);
+        for (final choice in AddChoice.values) {
+          expect(rise(tester, choice.title), 1, reason: choice.title);
+        }
+      });
+
+      appTestWidgets('ปิดแอปตอนตัวเลือกกำลังไล่ขึ้น ไม่มีตัวจับเวลาค้าง', (
+        tester,
+      ) async {
+        await _pumpApp(tester);
+        await tester.tap(_addButton);
+        await tester.pump();
+        await tester.pump(motionStagger);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(tester.takeException(), isNull);
+      });
+    });
+
+    group('เปลี่ยน Lens', () {
+      double fade(WidgetTester tester) => tester
+          .widget<FadeTransition>(
+            find.ancestor(
+              of: find.byIcon(Icons.tune_rounded),
+              matching: find.byType(FadeTransition),
+            ).first,
+          )
+          .opacity
+          .value;
+
+      appTestWidgets('จอใหม่จางเข้า', (tester) async {
+        await _pumpApp(tester);
+        expect(fade(tester), 1);
+
+        await tester.tap(_nav(Lens.space.label));
+        await tester.pump();
+        await tester.pump(motionPage * 0.4);
+        expect(fade(tester), inExclusiveRange(0, 1));
+
+        await tester.pumpAndSettle();
+        expect(fade(tester), 1);
+      });
+
+      appTestWidgets('ลดการเคลื่อนไหว จอใหม่ขึ้นทันที', (tester) async {
+        reduceMotion(tester);
+        await _pumpApp(tester);
+
+        await tester.tap(_nav(Lens.space.label));
+        await tester.pump();
+        expect(fade(tester), 1);
+      });
+
+      appTestWidgets('ปิดแอประหว่างเปลี่ยน Lens ไม่มีตัวจับเวลาค้าง', (
+        tester,
+      ) async {
+        await _pumpApp(tester);
+        await tester.tap(_nav(Lens.space.label));
+        await tester.pump();
+        await tester.pump(motionPage * 0.3);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(tester.takeException(), isNull);
+      });
+    });
   });
 }
