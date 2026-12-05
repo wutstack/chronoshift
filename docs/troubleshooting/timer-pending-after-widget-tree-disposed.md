@@ -43,6 +43,28 @@ flutter_test ตรวจตัวจับเวลาที่ค้างท�
 ยืนยันแล้ว: เปลี่ยนเป็น `unawaited(...)` แล้วเทสต์จบ เพราะ `setHidden` `emit` ก่อนบันทึก สถานะที่หน้าจอต้องใช้จึงเปลี่ยนแล้ว
 ข้อสันนิษฐาน (ยังไม่ได้ไล่): การบันทึกผ่าน `shared_preferences` ใน widget test ที่ไม่ได้ `setMockInitialValues` ไม่มีวันจบในโซนเวลาปลอม
 
+### ภาคต่อ (2026-12-05): `MissingPluginException` โผล่หลังเทสต์จบ
+
+อาการ: เทสต์ "ซ่อน Sub แล้วไม่มีตัวเลือกบริการ" ของ today-tickets/03 เรียก `_hideSub()` ก่อน `pumpWidget` แล้วล้มเฉพาะตอนรันทั้งไฟล์ `today_page_test.dart` รันเดี่ยวด้วย `--plain-name` ผ่าน:
+
+```
+MissingPluginException(No implementation found for method getAll on channel
+plugins.flutter.io/shared_preferences)  (but after the test had completed)
+SettingsRepositoryImpl.saveHideSub ← SubVisibilityCubit.setHidden ← _hideSub
+```
+
+ยืนยันแล้ว: ไฟล์นี้ไม่ได้ตั้ง `SharedPreferences.setMockInitialValues` การบันทึกจึงวิ่งไปหา platform channel จริง ซึ่งไม่มีในเทสต์ ใส่ `SharedPreferences.setMockInitialValues({})` ใน `setUp` แล้วผ่านทั้งไฟล์ (30 เทสต์ รันสองรอบ) ไฟล์เทสต์แอปเต็มตัวอื่นอย่าง `delete_account_app_test.dart` ตั้งไว้แบบนี้อยู่แล้ว
+
+ข้อสันนิษฐาน: error จะโผล่ในเทสต์ไหนขึ้นกับว่าคำตอบของ channel ถูกประมวลผลระหว่างเทสต์ไหน เทสต์ซ่อน Sub เดิมเรียก `_hideSub()` หลัง `await` งานของ Drift จึงไม่เคยล้ม
+
+วิธีเลี่ยง: widget test ที่สร้างแอปเต็มหรือเรียก cubit ของค่าตั้ง ให้ตั้ง `SharedPreferences.setMockInitialValues({})` ใน `setUp` เสมอ
+
+ตรวจซ้ำ:
+
+```powershell
+.\.fvm\flutter_sdk\bin\flutter.bat test test/features/today/presentation/today_page_test.dart
+```
+
 ## ไฟล์ที่เกี่ยวข้อง
 
 - [TodayCubit](../../lib/features/today/presentation/cubit/today_cubit.dart)

@@ -1,6 +1,6 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-12-04 · HEAD ตอนเขียน: `50e62d9` (branch `today-home`)
+อัปเดตล่าสุด: 2026-12-05 · HEAD ตอนเขียน: `079927a` (`main`)
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
@@ -8,8 +8,8 @@
 
 ticket ชุดก่อน **ปิดครบทุกใบ** และย้ายไปไว้ใน `docs/done-tickets/` แล้ว
 
-งานที่กำลังทำคือ **Today (หน้าแรก) + ปรับหน้าตาทั้งแอป** ที่ `docs/today-tickets/` (ADR-0008) บน branch `today-home` ยังไม่ merge เข้า `main`
-ticket 01–02 เสร็จ (02 ผ่าน Android smoke 2026-12-04) ต่อด้วย 03 (ตัวเลือกของปุ่ม +) และ 04 (ปรับหน้าตา) ซึ่งทำขนานกันได้
+งานที่กำลังทำคือ **Today (หน้าแรก) + ปรับหน้าตาทั้งแอป** ที่ `docs/today-tickets/` (ADR-0008) ทำบน `main` โดยตรง (`today-home` ถูก merge แล้ว)
+ticket 01–03 เสร็จ (02 ผ่าน Android smoke 2026-12-04, 03 ตัวเลือกของปุ่ม + เสร็จ 2026-12-05) เหลือ 04 (ปรับหน้าตา)
 เจ้าของงานตัดสินใจเรื่องโครง Today ครบแล้ว แต่**ดีไซน์หน้าตายังไม่ผ่านการอนุมัติ** ให้ทำตาม `mockup.html` ไปก่อนโดยเก็บทุกค่าไว้ใน theme
 
 | ชุดงาน | ticket | สถานะ |
@@ -17,7 +17,7 @@ ticket 01–02 เสร็จ (02 ผ่าน Android smoke 2026-12-04) ต่
 | v1 — สาม Lens, ตั้งค่า, a11y | `docs/done-tickets/tickets/` 14 ใบ | โค้ดครบ · DoD บนเครื่องจริงยังไม่ครบ (ดูด้านล่าง) |
 | Auth/Account | `docs/done-tickets/auth-tickets/` 01–06 | done ทุกใบ |
 | Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/done-tickets/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
-| Today (หน้าแรก) + ปรับหน้าตา | `docs/today-tickets/` 01–04 | 01–02 done (02 ผ่าน Android smoke) · 03–04 todo · ดีไซน์ชั่วคราว ยังไม่อนุมัติ |
+| Today (หน้าแรก) + ปรับหน้าตา | `docs/today-tickets/` 01–04 | 01–03 done (02 ผ่าน Android smoke) · 04 todo · ดีไซน์ชั่วคราว ยังไม่อนุมัติ |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),
@@ -92,7 +92,7 @@ flutter test test/features/sync/supabase_sync_remote_contract_test.dart \
    **เจอบั๊ก → แก้และอัปเดต ticket ที่เกี่ยวกับบั๊กนั้น · ไม่เจอ → v1 จบ**
 3. **ตัดสินใจ 4 ข้อใน `docs/PRD.md` ข้อ 11** — เป้าหมายรอบหน้า (คุณภาพ MVP บน Android หรือซิงก์ข้ามเครื่อง),
    แจ้งเตือนทำเลยหรือรอ, ชื่อบนสโตร์, onboarding หรือแค่ empty state
-4. **เขียน spec และ ticket ของเฟสถัดไป** (Today เขียนแล้วที่ `docs/today-tickets/` — ทำ 01 → 02 → 03/04 ตามลำดับ) ใช้รูปแบบเดียวกับ `docs/spec-v1.md` / `docs/done-tickets/syncrls-tickets/spec.md`
+4. **เขียน spec และ ticket ของเฟสถัดไป** (Today เขียนแล้วที่ `docs/today-tickets/` — 01–03 เสร็จแล้ว เหลือ 04) ใช้รูปแบบเดียวกับ `docs/spec-v1.md` / `docs/done-tickets/syncrls-tickets/spec.md`
    (Problem Statement, User Stories, Implementation Decisions, Testing Decisions, Out of Scope)
    แล้วแตกเป็น ticket ที่มี `Blocked by` กระบวนการนี้ใช้ได้ผลมาแล้ว 29 ใบ
    ทำข้อ 2 ก่อน — ถ้าใช้จริงแล้วเจอว่าดีไซน์บางอย่างไม่เวิร์ค สิ่งที่ควรอยู่ในเฟสถัดไปก็จะเปลี่ยนตาม

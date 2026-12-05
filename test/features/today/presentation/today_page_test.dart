@@ -8,6 +8,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
+import 'package:chronoshifts/features/shell/widgets/add_chooser_sheet.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/domain/repositories/project_repository.dart';
 import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
@@ -15,17 +16,20 @@ import 'package:chronoshifts/features/space/domain/usecases/task_usecases.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/sub/domain/usecases/subscription_usecases.dart';
 import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_form_sheet.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:chronoshifts/features/time/domain/usecases/event_usecases.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:chronoshifts/features/today/presentation/pages/today_page.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_sections.dart';
@@ -35,6 +39,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/app_widget_fixture.dart';
 
@@ -58,6 +63,39 @@ Finder _seeAll(String section) => find.descendant(
   ),
   matching: find.text('ดูทั้งหมด'),
 );
+
+final Finder _addButton = find.descendant(
+  of: find.byType(LensNavBar),
+  matching: find.byIcon(Icons.add_rounded),
+);
+
+Finder _choice(String text) => find.descendant(
+  of: find.byType(AddChooserSheet),
+  matching: find.text(text),
+);
+
+Future<void> _openChooser(WidgetTester tester) async {
+  await tester.tap(_addButton);
+  await tester.pumpAndSettle();
+  expect(find.byType(AddChooserSheet), findsOneWidget);
+}
+
+/// บันทึกฟอร์มแล้วรอให้ Drift เขียนจริงในโซนปกติ ไม่ใช่โซนเวลาปลอมของเทสต์
+Future<void> _tapSave(WidgetTester tester) async {
+  await tester.tap(find.text('บันทึก'));
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pumpAndSettle();
+}
+
+/// จำนวนบรรทัดที่ [text] ใน [finder] ถูกวาดจริง
+int _lines(WidgetTester tester, Finder finder, String text) => tester
+    .renderObject<RenderParagraph>(finder)
+    .getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: text.length),
+    )
+    .map((box) => box.top.round())
+    .toSet()
+    .length;
 
 /// จอสูงพอให้ ListView วาดทุกหมวด แถวที่อยู่นอกจอจะยังไม่ถูกสร้าง
 void _tallView(WidgetTester tester, {double width = 400, double scale = 1}) {
@@ -160,6 +198,9 @@ void main() {
   });
 
   setUp(() async {
+    // ไม่ตั้งไว้ การบันทึกค่าซ่อน Sub วิ่งไปหา platform channel จริง แล้ว
+    // MissingPluginException โผล่หลังเทสต์จบหรือไม่ขึ้นกับจังหวะเวลา
+    SharedPreferences.setMockInitialValues({});
     await getIt.reset();
     configureDependencies(database: AppDatabase(NativeDatabase.memory()));
     _today = today();
@@ -212,20 +253,190 @@ void main() {
       expect(find.text(thaiFullDate(_now)), findsOneWidget);
       expect(find.text(thaiFullDate(yesterday)), findsNothing);
     });
+  });
 
-    appTestWidgets('ปุ่ม + บน Today เปิดฟอร์มงาน', (tester) async {
+  group('ปุ่ม + บน Today', () {
+    appTestWidgets('เปิดตัวเลือกงาน นัดหมาย บริการ และยกเลิกได้', (
+      tester,
+    ) async {
       await _pumpApp(tester);
+      await _openChooser(tester);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(LensNavBar),
-          matching: find.byIcon(Icons.add_rounded),
-        ),
-      );
+      for (final title in ['งาน', 'นัดหมาย', 'บริการ']) {
+        expect(_choice(title), findsOneWidget, reason: title);
+      }
+      expect(find.byType(TaskFormSheet), findsNothing);
+
+      await tester.tap(find.text('ยกเลิก'));
       await tester.pumpAndSettle();
 
-      expect(find.text('งานใหม่'), findsOneWidget);
+      expect(find.byType(AddChooserSheet), findsNothing);
+      expect(find.byType(TaskFormSheet), findsNothing);
+      expect(find.byType(TodayPage), findsOneWidget);
     });
+
+    appTestWidgets('เลือกงาน ได้ฟอร์มที่วันเป็นวันนี้ บันทึกแล้วขึ้นใน Today', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _pumpApp(tester);
+      await _openChooser(tester);
+      await tester.tap(_choice('งาน'));
+      await tester.pumpAndSettle();
+
+      final form = find.byType(TaskFormSheet);
+      expect(find.byType(AddChooserSheet), findsNothing);
+      expect(form, findsOneWidget);
+      expect(find.text('งานใหม่'), findsOneWidget);
+      // วันเริ่มและวันจบ
+      expect(
+        find.descendant(of: form, matching: find.text(thaiFullDate(_today))),
+        findsNWidgets(2),
+      );
+
+      await tester.enterText(
+        find.descendant(of: form, matching: find.byType(TextField)).first,
+        'ซื้อของเข้าบ้าน',
+      );
+      await tester.pump();
+      await _tapSave(tester);
+
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(find.text('ซื้อของเข้าบ้าน'), findsOneWidget);
+      expect(find.text('วันนี้ยังว่าง'), findsNothing);
+    });
+
+    appTestWidgets('เลือกนัดหมาย วันเป็นวันนี้แม้ Time เปิดค้างวันอื่น', (
+      tester,
+    ) async {
+      _tallView(tester);
+      getIt<DayCubit>().selectDate(_day(5));
+      await _pumpApp(tester);
+      await _openChooser(tester);
+      await tester.tap(_choice('นัดหมาย'));
+      await tester.pumpAndSettle();
+
+      final form = find.byType(EventFormSheet);
+      expect(form, findsOneWidget);
+      expect(find.text('นัดหมายใหม่'), findsOneWidget);
+      expect(
+        find.descendant(of: form, matching: find.text(thaiFullDate(_today))),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: form, matching: find.text(thaiFullDate(_day(5)))),
+        findsNothing,
+      );
+
+      await tester.enterText(
+        find.descendant(of: form, matching: find.byType(TextField)).first,
+        'นัดจากหน้าแรก',
+      );
+      await tester.pump();
+      await _tapSave(tester);
+
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(find.text('นัดจากหน้าแรก'), findsWidgets);
+    });
+
+    appTestWidgets('เลือกบริการ ได้ฟอร์มบริการใหม่', (tester) async {
+      await _pumpApp(tester);
+      await _openChooser(tester);
+      await tester.tap(_choice('บริการ'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddChooserSheet), findsNothing);
+      expect(find.byType(SubscriptionFormSheet), findsOneWidget);
+      expect(find.text('Subscription ใหม่'), findsOneWidget);
+    });
+
+    appTestWidgets('ซ่อน Sub แล้วไม่มีตัวเลือกบริการ', (tester) async {
+      _hideSub();
+      await _pumpApp(tester);
+      await _openChooser(tester);
+
+      expect(_choice('งาน'), findsOneWidget);
+      expect(_choice('นัดหมาย'), findsOneWidget);
+      expect(_choice('บริการ'), findsNothing);
+    });
+
+    for (final (lens, form) in [
+      (Lens.space, TaskFormSheet),
+      (Lens.time, EventFormSheet),
+      (Lens.sub, SubscriptionFormSheet),
+    ]) {
+      appTestWidgets('บน ${lens.label} ปุ่ม + เปิดฟอร์มทันที', (tester) async {
+        await _pumpApp(tester);
+        await tapLens(tester, lens);
+
+        await tester.tap(_addButton);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byType(AddChooserSheet), findsNothing);
+        expect(find.byType(form), findsOneWidget);
+      });
+    }
+
+    appTestWidgets('screen reader ได้ยินว่าเพิ่ม เปิดตัวเลือก และชื่อชนิด', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pumpApp(tester);
+
+      expect(
+        tester.getSemantics(_addButton),
+        isSemantics(
+          label: 'เพิ่ม',
+          hint: 'เปิดตัวเลือก',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+
+      await _openChooser(tester);
+      for (final choice in AddChoice.values) {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(choice.title)),
+          isSemantics(
+            hint: choice.description,
+            isButton: true,
+            hasTapAction: true,
+          ),
+          reason: choice.title,
+        );
+      }
+      handle.dispose();
+    });
+
+    for (final (width, scale) in [(320.0, 1.3), (360.0, 1.0)]) {
+      appTestWidgets(
+        'จอ $width ตัวอักษร $scale เท่า ตัวเลือกไม่ล้น ปุ่มยกเลิกพ้นแถบท่าทาง',
+        (tester) async {
+          tester.view
+            ..devicePixelRatio = 1
+            ..physicalSize = Size(width, 640)
+            ..systemGestureInsets = const FakeViewPadding(bottom: 32);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await _pumpApp(tester);
+          await _openChooser(tester);
+
+          expect(tester.takeException(), isNull);
+          // คำอธิบายบรรทัดเดียว ไม่หักคำไทยกลางคำ
+          for (final choice in AddChoice.values) {
+            for (final text in [choice.title, choice.description]) {
+              expect(_lines(tester, _choice(text), text), 1, reason: text);
+            }
+          }
+          final cancel = tester.getRect(
+            find.widgetWithText(OutlinedButton, 'ยกเลิก'),
+          );
+          expect(cancel.bottom, lessThanOrEqualTo(640 - 32));
+        },
+      );
+    }
   });
 
   group('มีของในวันนี้', () {

@@ -11,7 +11,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// เปิดฟอร์มนัดหมาย แล้วต่อผลลัพธ์เข้ากับ cubit
-Future<void> openEventSheet(BuildContext context, {Event? event}) {
+///
+/// [defaultDate] คือวันของนัดใหม่ ไม่ส่ง = วันที่มุมมองวันของ Time เปิดอยู่
+Future<void> openEventSheet(
+  BuildContext context, {
+  Event? event,
+  DateTime? defaultDate,
+}) {
   final day = context.read<DayCubit>();
   final timeView = context.read<TimeViewCubit>();
   final projects = context.read<ProjectsCubit>().projectsOrEmpty;
@@ -71,8 +77,8 @@ Future<void> openEventSheet(BuildContext context, {Event? event}) {
     builder: (sheetContext) => EventFormSheet(
       projects: projects,
       event: event,
-      // นัดใหม่เกิดในวันที่ผู้ใช้เปิดดูอยู่ ไม่ใช่วันนี้เสมอ
-      defaultDate: day.state.date,
+      // จาก Time นัดใหม่เกิดในวันที่ผู้ใช้เปิดดูอยู่ ไม่ใช่วันนี้เสมอ
+      defaultDate: defaultDate ?? day.state.date,
       findConflict: findConflict,
       onSave: (draft) {
         Navigator.of(sheetContext).pop();

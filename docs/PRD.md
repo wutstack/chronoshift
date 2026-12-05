@@ -105,7 +105,7 @@ ChronoShift รวมสามอย่างนี้ในแอปเดี�
 | Time (ไทม์ไลน์ / วันนี้ / นัดหมาย) | มี | รวม Conflict, Travel block |
 | Sub (บริการรายรอบ + สรุป) | มี | ซ่อน/แสดงได้จากตั้งค่า |
 | Shell + Lens nav + splash | มี | go_router StatefulShell |
-| Today (หน้าแรก) + ปรับหน้าตา | Today มีแล้ว (ticket 01–02) | ตัวเลือกของปุ่ม + และปรับหน้าตายังไม่ทำ (ticket 03–04) ดีไซน์ยังเป็นทิศทางชั่วคราว — ADR-0008, `docs/today-tickets/` |
+| Today (หน้าแรก) + ปรับหน้าตา | Today และตัวเลือกของปุ่ม + มีแล้ว (ticket 01–03) | ปรับหน้าตายังไม่ทำ (ticket 04) ดีไซน์ยังเป็นทิศทางชั่วคราว — ADR-0008, `docs/today-tickets/` |
 | Theme สว่าง/มืด | มี | shared_preferences |
 | Auth Google + Guest/User | มี | Supabase Auth |
 | Sync | มีในโค้ด | ต้องยืนยันขอบเขตกับสเปกเฟส 2 |

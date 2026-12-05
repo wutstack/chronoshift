@@ -61,8 +61,10 @@ class LensNavBar extends StatelessWidget {
             const SizedBox(width: 11),
             Semantics(
               button: true,
-              // ticket 03 จะเปลี่ยนปุ่ม + ของ Today เป็นตัวเลือกหลายชนิด
-              label: neutral ? 'เพิ่มงาน' : 'เพิ่ม${current.label}',
+              // บน Today ปุ่ม + ไม่ได้เปิดฟอร์มตรง
+              // แต่ให้เลือกก่อนว่าจะเพิ่มอะไร
+              label: neutral ? 'เพิ่ม' : 'เพิ่ม${current.label}',
+              hint: neutral ? 'เปิดตัวเลือก' : null,
               child: Container(
                 width: 56,
                 height: 56,
