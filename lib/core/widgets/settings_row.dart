@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 
 /// แถวในแผงตั้งค่า: ไอคอน ชื่อ คำอธิบาย และของท้ายแถว
 ///
-/// ไม่ส่ง [onTap] และไม่ [busy] = แถวเฉย ๆ ของท้ายแถวเช่นสวิตช์ยังกดได้เอง
+/// ไม่ส่ง [onTap] และไม่ [busy] = แถวเฉย ๆ ของท้ายแถวกดได้เอง
+/// แถวที่เป็นสวิตช์ใช้ [SettingsRow.toggle] ซึ่งแตะได้ทั้งแถว
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     required this.icon,
@@ -17,7 +18,30 @@ class SettingsRow extends StatelessWidget {
     this.danger = false,
     this.busy = false,
     super.key,
-  });
+  }) : toggleValue = null,
+       onToggle = null,
+       toggleColor = null;
+
+  /// แถวที่มีสวิตช์ท้ายแถว แตะตรงไหนของแถวก็สลับ
+  ///
+  /// คนมักแตะที่ชื่อแถว ถ้ารับแค่ที่ตัวสวิตช์ การแตะครั้งแรกจะไม่มีผล
+  /// screen reader ยังได้ยินแถวเป็นสวิตช์ที่มีชื่อและสถานะเปิด/ปิด
+  const SettingsRow.toggle({
+    required this.icon,
+    required this.label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    this.subtitle,
+    Color? activeColor,
+    super.key,
+  }) : toggleValue = value,
+       onToggle = onChanged,
+       toggleColor = activeColor,
+       trailing = null,
+       onTap = null,
+       semanticLabel = null,
+       danger = false,
+       busy = false;
 
   final IconData icon;
   final String label;
@@ -36,6 +60,13 @@ class SettingsRow extends StatelessWidget {
   /// กำลังทำงานอยู่ แตะไม่ได้และแสดงวงหมุนแทนของท้ายแถว
   final bool busy;
 
+  /// ค่าของสวิตช์ใน [SettingsRow.toggle]
+  final bool? toggleValue;
+  final ValueChanged<bool>? onToggle;
+
+  /// สีของปุ่มสวิตช์ตอนเปิด
+  final Color? toggleColor;
+
   static const _iconWithTrailingMinWidth = 200.0;
 
   @override
@@ -43,10 +74,18 @@ class SettingsRow extends StatelessWidget {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
     final actionable = onTap != null || busy;
+    final onToggle = this.onToggle;
+    final end = onToggle == null
+        ? trailing
+        : Switch(
+            value: toggleValue!,
+            activeThumbColor: toggleColor,
+            onChanged: onToggle,
+          );
     // มีสวิตช์ท้ายแถวแล้วที่เหลือไม่พอ คำยาวอย่าง Subscription จะหักกลางคำ
     // ไอคอนเป็นแค่ของประกอบ จึงถอยก่อน ขนาดตัวอักษรยังเท่าเดิม
     final showIcon =
-        trailing == null ||
+        end == null ||
         MediaQuery.sizeOf(context).width >=
             scaledLength(context, _iconWithTrailingMinWidth);
 
@@ -98,13 +137,29 @@ class SettingsRow extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           else
-            trailing ??
+            end ??
                 (onTap == null
                     ? const SizedBox.shrink()
                     : Icon(Icons.chevron_right_rounded, color: t.ink3)),
         ],
       ),
     );
+
+    if (onToggle != null) {
+      // การแตะทั้งแถวมีไว้ให้นิ้ว screen reader ใช้ action ของสวิตช์
+      // ที่รวมอยู่ในโหนดเดียวกับชื่อแถวอยู่แล้ว ซึ่งบอกสถานะเปิด/ปิดด้วย
+      return MergeSemantics(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            excludeFromSemantics: true,
+            onTap: () => onToggle(!toggleValue!),
+            borderRadius: BorderRadius.circular(radiusInput),
+            child: MinTapTarget(child: row),
+          ),
+        ),
+      );
+    }
 
     // ของท้ายแถวเช่นสวิตช์ต้องถูกอ่านพร้อมชื่อแถว ไม่งั้นได้ยินแค่ "สวิตช์ ปิด"
     if (!actionable) return MergeSemantics(child: row);

@@ -87,16 +87,14 @@ class SettingsSheet extends StatelessWidget {
         const SizedBox(height: 10),
         Divider(height: 1, color: t.lineSoft),
         BlocBuilder<SubVisibilityCubit, bool>(
-          builder: (context, hidden) => SettingsRow(
+          builder: (context, hidden) => SettingsRow.toggle(
             icon: Icons.subscriptions_outlined,
             label: 'ซ่อนแท็บ Subscription',
             subtitle: 'ซ่อนปุ่ม Sub ในแถบล่าง',
-            trailing: Switch(
-              value: hidden,
-              activeThumbColor: subAccent.hex,
-              onChanged: (value) => unawaited(
-                context.read<SubVisibilityCubit>().setHidden(hidden: value),
-              ),
+            value: hidden,
+            activeColor: subAccent.hex,
+            onChanged: (value) => unawaited(
+              context.read<SubVisibilityCubit>().setHidden(hidden: value),
             ),
           ),
         ),

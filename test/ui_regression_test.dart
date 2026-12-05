@@ -464,11 +464,12 @@ void main() {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         _app(
-          SettingsRow(
+          SettingsRow.toggle(
             icon: Icons.subscriptions_outlined,
             label: 'ซ่อนแท็บ Subscription',
             subtitle: 'ซ่อนปุ่ม Sub ในแถบล่าง',
-            trailing: Switch(value: false, onChanged: (_) {}),
+            value: false,
+            onChanged: (_) {},
           ),
         ),
       );
@@ -1095,10 +1096,11 @@ void main() {
           _app(
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: SettingsRow(
+              child: SettingsRow.toggle(
                 icon: Icons.subscriptions_outlined,
                 label: 'ซ่อนแท็บ Subscription',
-                trailing: Switch(value: false, onChanged: (_) {}),
+                value: false,
+                onChanged: (_) {},
               ),
             ),
           ),
@@ -1116,10 +1118,11 @@ void main() {
       _setView(tester, width: 360, height: 640);
       await tester.pumpWidget(
         _app(
-          SettingsRow(
+          SettingsRow.toggle(
             icon: Icons.subscriptions_outlined,
             label: 'ซ่อนแท็บ',
-            trailing: Switch(value: false, onChanged: (_) {}),
+            value: false,
+            onChanged: (_) {},
           ),
         ),
       );

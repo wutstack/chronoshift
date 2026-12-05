@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
@@ -309,6 +310,30 @@ void main() {
         semantics.dispose();
       },
     );
+
+    appTestWidgets('แตะที่ชื่อแถว "ซ่อนแท็บ Subscription" ก็ซ่อน Sub', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+
+      final row = find.text('ซ่อนแท็บ Subscription');
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(getIt<SubVisibilityCubit>().state, isTrue);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(
+        find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.text(Lens.sub.label),
+        ),
+        findsNothing,
+      );
+    });
 
     appTestWidgets(
       'อยู่ที่ Sub แล้วซ่อนแท็บ ต้องกลับ Today และแถบล่างเหลือสาม Lens',

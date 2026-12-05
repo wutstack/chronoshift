@@ -36,6 +36,7 @@
 | ทดสอบ TalkBack ผ่าน adb, `input tap` กดปุ่มจริงแทนการอ่าน, `adb emu event send`, `Speaking fragment text`, `sendevent` Permission denied, กล่องขอสิทธิ์แจ้งเตือนของ Accessibility Suite บังแอป, `user-fixed`, Enable verbose logging, ได้ยินแค่ Double-tap to activate | [ขับ TalkBack ผ่าน adb](driving-talkback-over-adb.md) | ยืนยันอาการ + วิธีที่ใช้ได้ 2026-12-04 · เพิ่มข้อสังเกต 2026-12-05 |
 | `Looking up a deactivated widget's ancestor is unsafe` ตอน dispose, `late final AnimationController`, `TickerMode.getValuesNotifier`, `createTicker` ใน `dispose()`, เทสต์ล้มหลายสิบตัวตอนทิ้งแอป | [AnimationController แบบ late ถูกสร้างตอน dispose](late-animation-controller-created-in-dispose.md) | แก้ + automated regression 2026-12-05 |
 | เงาการ์ดเป็นแถบเหลี่ยมใต้การ์ด, เงาถูกตัด, ธีมสว่าง, `SizeTransition` ตัดขอบ, `ClipRect`, แถวเลื่อนแนวนอนตัดเงา | [เงาการ์ดถูกตัดเป็นแถบเหลี่ยม](card-shadow-clipped-by-size-transition.md) | แก้ + ตรวจบน Pixel AVD 2026-12-05 |
+| แตะชื่อแถวสวิตช์ในแผงตั้งค่าแล้วไม่สลับ, ต้องแตะที่ตัวสวิตช์, "ซ่อนแท็บ Subscription", `SettingsRow` `trailing: Switch`, `SettingsRow.toggle` | [แถวสวิตช์ในแผงตั้งค่ารับแตะแค่ที่สวิตช์](settings-switch-row-label-not-tappable.md) | แก้ + automated regression + ตรวจบน Pixel AVD 2026-12-05 |
 
 ## วิธีใช้และบันทึกเคสใหม่
 

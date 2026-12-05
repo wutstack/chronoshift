@@ -2,6 +2,7 @@ import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/settings_row.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _pump(
@@ -87,6 +88,80 @@ void main() {
       await tester.pump();
 
       expect(value, isTrue);
+    });
+
+    group('แถวสวิตช์', () {
+      Widget toggleRow(ValueNotifier<bool> value) => ValueListenableBuilder(
+        valueListenable: value,
+        builder: (context, on, _) => SettingsRow.toggle(
+          icon: Icons.subscriptions_outlined,
+          label: 'ซ่อนแท็บ Subscription',
+          subtitle: 'ซ่อนปุ่ม Sub ในแถบล่าง',
+          value: on,
+          onChanged: (next) => value.value = next,
+        ),
+      );
+
+      testWidgets('แตะที่ชื่อแถวก็สลับ ไม่ต้องเล็งที่สวิตช์', (tester) async {
+        final value = ValueNotifier(false);
+        addTearDown(value.dispose);
+        await _pump(tester, toggleRow(value));
+
+        await tester.tap(find.text('ซ่อนแท็บ Subscription'));
+        await tester.pump();
+        expect(value.value, isTrue);
+
+        await tester.tap(find.text('ซ่อนปุ่ม Sub ในแถบล่าง'));
+        await tester.pump();
+        expect(value.value, isFalse);
+      });
+
+      testWidgets('แตะที่ตัวสวิตช์สลับครั้งเดียว ไม่ซ้อนกับการแตะแถว', (
+        tester,
+      ) async {
+        final value = ValueNotifier(false);
+        addTearDown(value.dispose);
+        await _pump(tester, toggleRow(value));
+
+        await tester.tap(find.byType(Switch));
+        await tester.pump();
+
+        expect(value.value, isTrue);
+        expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      });
+
+      testWidgets('screen reader ได้ยินเป็นสวิตช์ตัวเดียวที่มีชื่อและสถานะ', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        final value = ValueNotifier(false);
+        addTearDown(value.dispose);
+        await _pump(tester, toggleRow(value));
+
+        final row = find.bySemanticsLabel(RegExp('ซ่อนแท็บ Subscription'));
+        expect(row, findsOneWidget);
+        expect(
+          tester.getSemantics(row),
+          isSemantics(
+            hasToggledState: true,
+            isToggled: false,
+            hasTapAction: true,
+          ),
+        );
+
+        // สั่งแตะจาก screen reader แล้วสลับครั้งเดียว
+        tester.binding.renderViews.first.owner!.semanticsOwner!.performAction(
+          tester.getSemantics(row).id,
+          SemanticsAction.tap,
+        );
+        await tester.pump();
+        expect(value.value, isTrue);
+        expect(
+          tester.getSemantics(row),
+          isSemantics(hasToggledState: true, isToggled: true),
+        );
+        handle.dispose();
+      });
     });
 
     for (final (name, theme) in [
