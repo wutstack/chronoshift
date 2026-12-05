@@ -601,7 +601,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(
-        tester.getSize(find.text('เฉลี่ยต่อเดือน (รวมรายปี)')).width,
+        tester.getSize(find.text('เฉลี่ยต่อเดือน (รายเดือน)')).width,
         greaterThan(100),
       );
     });
@@ -1408,7 +1408,13 @@ void main() {
           ),
         );
 
-        expect(lineCount(tester, 'เฉลี่ยต่อเดือน (รวมรายปี)'), 1);
+        for (final label in const [
+          'เฉลี่ยต่อเดือน (รายเดือน)',
+          'เฉลี่ยต่อปี (รายปี)',
+          'รายจ่ายต่อปี',
+        ]) {
+          expect(lineCount(tester, label), 1, reason: label);
+        }
         expect(tester.takeException(), isNull);
       });
 

@@ -20,6 +20,8 @@ class SubscriptionSummary {
     required this.chargedThisMonth,
     required this.chargedItemCount,
     required this.averageMonthly,
+    required this.averageYearly,
+    required this.yearlyTotal,
     required this.upcoming,
   });
 
@@ -30,8 +32,17 @@ class SubscriptionSummary {
   /// จำนวนบริการที่มียอดถูกตัดในเดือนนี้ (ยอด > 0)
   final int chargedItemCount;
 
-  /// ค่าเฉลี่ยต่อเดือนหลังเกลี่ยรายวัน/รายปีแล้ว
+  /// ภาระต่อเดือนของบริการรายเดือน รวมรายวันที่เกลี่ยเป็นเดือนแล้ว
+  ///
+  /// ไม่รวมรายปี ซึ่งแยกไปอยู่ที่ [averageYearly] เพราะรายปีที่หารสิบสองแล้ว
+  /// ไม่ตรงกับเงินที่ออกจากกระเป๋าเดือนไหนเลย
   final double averageMonthly;
+
+  /// ราคาต่อปีรวมของบริการรายปี
+  final double averageYearly;
+
+  /// รายจ่ายทั้งปีของทุกบริการ ดู [yearlyCostOf]
+  final double yearlyTotal;
 
   /// รอบบิลในอนาคตที่ใกล้ที่สุด หรือ null ถ้าทุกอันเลยกำหนดแล้ว
   final UpcomingSubscriptionCharge? upcoming;
@@ -54,6 +65,8 @@ SubscriptionSummary? buildSubscriptionSummary(
   var chargedThisMonth = 0.0;
   var chargedItemCount = 0;
   var averageMonthly = 0.0;
+  var averageYearly = 0.0;
+  var yearlyTotal = 0.0;
   UpcomingSubscriptionCharge? upcoming;
 
   for (final subscription in active) {
@@ -61,10 +74,13 @@ SubscriptionSummary? buildSubscriptionSummary(
     chargedThisMonth += charged;
     if (charged > 0) chargedItemCount++;
 
-    averageMonthly += monthlyAverageOf(
-      subscription.billingCycle,
-      subscription.price,
-    );
+    final cycle = subscription.billingCycle;
+    if (cycle == BillingCycle.yearly) {
+      averageYearly += subscription.price;
+    } else {
+      averageMonthly += monthlyAverageOf(cycle, subscription.price);
+    }
+    yearlyTotal += yearlyCostOf(cycle, subscription.price);
 
     final days = daysUntilNextBilling(
       nextBillingDateOf(subscription, today: currentDay),
@@ -82,6 +98,8 @@ SubscriptionSummary? buildSubscriptionSummary(
     chargedThisMonth: chargedThisMonth,
     chargedItemCount: chargedItemCount,
     averageMonthly: averageMonthly,
+    averageYearly: averageYearly,
+    yearlyTotal: yearlyTotal,
     upcoming: upcoming,
   );
 }
@@ -91,6 +109,16 @@ double monthlyAverageOf(BillingCycle cycle, double price) => switch (cycle) {
   BillingCycle.daily => price * 30,
   BillingCycle.monthly => price,
   BillingCycle.yearly => price / 12,
+};
+
+/// ราคาต่อรอบคิดเป็นรายจ่ายทั้งปี
+///
+/// รายวันคูณ 365 ไม่ใช่ 30 × 12 เพราะยอดนี้บอกเงินที่ออกจริงในหนึ่งปี
+/// ส่วน × 30 ของ [monthlyAverageOf] เป็นค่าประมาณของเดือนหนึ่ง
+double yearlyCostOf(BillingCycle cycle, double price) => switch (cycle) {
+  BillingCycle.daily => price * 365,
+  BillingCycle.monthly => price * 12,
+  BillingCycle.yearly => price,
 };
 
 /// เงินของบริการนี้ที่ตกในเดือนปฏิทินของ [today]

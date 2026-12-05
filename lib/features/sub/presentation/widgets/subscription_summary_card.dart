@@ -72,8 +72,20 @@ class SubscriptionSummaryCard extends StatelessWidget {
           Divider(height: 1, color: t.line),
           const SizedBox(height: 11),
           _SummaryRow(
-            label: 'เฉลี่ยต่อเดือน (รวมรายปี)',
+            label: 'เฉลี่ยต่อเดือน (รายเดือน)',
             value: '${formatBaht(summary.averageMonthly)}/เดือน',
+            color: accentInk,
+          ),
+          const SizedBox(height: 7),
+          _SummaryRow(
+            label: 'เฉลี่ยต่อปี (รายปี)',
+            value: '${formatBaht(summary.averageYearly)}/ปี',
+            color: accentInk,
+          ),
+          const SizedBox(height: 7),
+          _SummaryRow(
+            label: 'รายจ่ายต่อปี',
+            value: '${formatBaht(summary.yearlyTotal)}/ปี',
             color: accentInk,
           ),
           if (upcoming != null) ...[
@@ -136,7 +148,7 @@ class _SummaryRow extends StatelessWidget {
       alignment: WrapAlignment.spaceBetween,
       spacing: 8,
       children: [
-        // ค่อนข้างยาว ขึ้นสองบรรทัดจะแยกคำว่ารายปี
+        // ค่อนข้างยาว ขึ้นสองบรรทัดจะแยกคำในวงเล็บออกจากกัน
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(

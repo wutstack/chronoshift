@@ -65,6 +65,8 @@ void main() {
         chargedThisMonth: 578,
         chargedItemCount: 2,
         averageMonthly: 1578,
+        averageYearly: 4188,
+        yearlyTotal: 23124,
         upcoming: UpcomingSubscriptionCharge(
           subscription: subscription,
           days: 1,
@@ -76,8 +78,12 @@ void main() {
       expect(find.text('ตัดเงินจริงในเดือนก.ย.'), findsOneWidget);
       expect(find.text('฿578'), findsOneWidget);
       expect(find.text('2 รายการเดือนนี้'), findsOneWidget);
-      expect(find.text('เฉลี่ยต่อเดือน (รวมรายปี)'), findsOneWidget);
+      expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsOneWidget);
       expect(find.text('฿1,578/เดือน'), findsOneWidget);
+      expect(find.text('เฉลี่ยต่อปี (รายปี)'), findsOneWidget);
+      expect(find.text('฿4,188/ปี'), findsOneWidget);
+      expect(find.text('รายจ่ายต่อปี'), findsOneWidget);
+      expect(find.text('฿23,124/ปี'), findsOneWidget);
       expect(find.text('ตัดเงินถัดไป'), findsOneWidget);
       expect(find.text('ฟังเพลง Premium'), findsOneWidget);
       expect(find.text('· พรุ่งนี้'), findsOneWidget);
@@ -92,6 +98,8 @@ void main() {
           chargedThisMonth: 0,
           chargedItemCount: 0,
           averageMonthly: 100,
+          averageYearly: 0,
+          yearlyTotal: 1200,
           upcoming: null,
         );
 
@@ -112,6 +120,8 @@ void main() {
         chargedThisMonth: 100,
         chargedItemCount: 1,
         averageMonthly: 100,
+        averageYearly: 0,
+        yearlyTotal: 1200,
         upcoming: null,
       );
 
@@ -156,7 +166,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SubscriptionSummaryCard), findsOneWidget);
-        expect(find.text('เฉลี่ยต่อเดือน (รวมรายปี)'), findsOneWidget);
+        expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsOneWidget);
       },
     );
 

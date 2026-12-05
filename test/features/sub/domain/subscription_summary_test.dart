@@ -180,7 +180,7 @@ void main() {
       expect(summary.chargedItemCount, 2);
     });
 
-    test('ค่าเฉลี่ยต่อเดือนเกลี่ย daily ×30, monthly ×1, yearly ÷12', () {
+    test('แยกรายเดือน (รายวันเกลี่ย ×30) รายปี และรายจ่ายทั้งปี', () {
       final summary = buildSubscriptionSummary(
         [
           _subscription(
@@ -205,7 +205,54 @@ void main() {
         today: DateTime(2026, 9, 12),
       )!;
 
-      expect(summary.averageMonthly, 600);
+      // รายปีไม่ถูกหารสิบสองมาปนในยอดต่อเดือน
+      expect(summary.averageMonthly, 10 * 30 + 200);
+      expect(summary.averageYearly, 1200);
+      // รายวันทั้งปีคือ 365 วัน ไม่ใช่ 30 × 12
+      expect(summary.yearlyTotal, 10 * 365 + 200 * 12 + 1200);
+    });
+
+    test('รายจ่ายต่อปีคือรายเดือน × 12 + รายปี เมื่อไม่มีรายวัน', () {
+      // ตัวเลขจากหน้าจอจริงของเจ้าของงาน 2026-12-05
+      final summary = buildSubscriptionSummary(
+        [
+          for (final (id, price) in const [('a', 80.0), ('b', 129.0)])
+            _subscription(
+              id: id,
+              cycle: BillingCycle.monthly,
+              price: price,
+              nextBillingDate: DateTime(2026, 9, 20),
+            ),
+          _subscription(
+            id: 'yearly',
+            cycle: BillingCycle.yearly,
+            price: 4188,
+            nextBillingDate: DateTime(2027),
+          ),
+        ],
+        today: DateTime(2026, 9, 12),
+      )!;
+
+      expect(summary.averageMonthly, 209);
+      expect(summary.averageYearly, 4188);
+      expect(summary.yearlyTotal, 209 * 12 + 4188);
+    });
+
+    test('ไม่มีบริการรายปี ยอดรายปีเป็นศูนย์', () {
+      final summary = buildSubscriptionSummary(
+        [
+          _subscription(
+            id: 'monthly',
+            cycle: BillingCycle.monthly,
+            price: 200,
+            nextBillingDate: DateTime(2026, 9, 20),
+          ),
+        ],
+        today: DateTime(2026, 9, 12),
+      )!;
+
+      expect(summary.averageYearly, 0);
+      expect(summary.yearlyTotal, 2400);
     });
 
     test('ไม่นับบริการที่ยกเลิกทั้งยอดเดือนนี้ ค่าเฉลี่ย และรายการถัดไป', () {
@@ -230,6 +277,7 @@ void main() {
 
       expect(summary.chargedThisMonth, 200);
       expect(summary.averageMonthly, 200);
+      expect(summary.yearlyTotal, 2400);
       expect(summary.upcoming?.subscription.id, 'active');
     });
 
