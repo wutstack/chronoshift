@@ -88,7 +88,7 @@ _Avoid_: group, category, folder, workspace
 _Avoid_: todo, item, issue
 
 **Inbox**:
-ที่รวม Task ที่ยังไม่ได้สังกัด Project ใด ไม่ใช่ Project จึงแก้ไขหรือลบไม่ได้ และปักอยู่บนสุดของ Space เสมอ
+ที่รวม Task และ Event ที่ยังไม่ได้สังกัด Project ใด (Event เลือกกล่องเข้าได้ตั้งแต่ 2026-12-05 — spec-v1 ข้อ 29a) ไม่ใช่ Project จึงแก้ไขหรือลบไม่ได้ และปักอยู่บนสุดของ Space เสมอ
 บนจอ: "กล่องเข้า"
 _Avoid_: unassigned, backlog, อินบ็อกซ์
 
