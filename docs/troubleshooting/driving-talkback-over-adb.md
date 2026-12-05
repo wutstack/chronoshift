@@ -42,6 +42,15 @@ adb shell settings put secure accessibility_enabled 0
 
 เปิดกลับด้วย `settings put secure enabled_accessibility_services com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService` และ `accessibility_enabled 1`
 
+## ข้อสังเกตเพิ่ม (2026-12-05, Pixel_10_Pro AVD, TalkBack 16.0.0)
+
+- เปิด TalkBack ด้วย `settings put` แล้วกล่อง "Allow Android Accessibility Suite to send you notifications?" ขึ้นบังแอปทุกครั้ง ขณะ TalkBack เปิด `input tap` ปิดกล่องนี้ไม่ได้ และแตะสองครั้งผ่าน console ช้าเกินจนไม่นับเป็น double tap ที่ใช้ได้คือ `input keyevent KEYCODE_BACK` ซ้ำจน `dumpsys window | grep mCurrentFocus` ไม่ใช่ `GrantPermissionsActivity` แล้ว (ค้างอยู่หลายกล่อง)
+- กันไม่ให้ถามซ้ำ: `pm revoke ... POST_NOTIFICATIONS` แล้ว `pm set-permission-flags com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS user-fixed` เป็นคำสั่งแยก รอบนี้ส่ง `user-set user-fixed` ในคำสั่งเดียวแล้วได้แค่ `USER_SET` กล่องจึงยังขึ้น ตรวจด้วย `dumpsys package com.google.android.marvin.talkback | grep "POST_NOTIFICATIONS: granted"` ต้องเห็น `USER_FIXED`
+- เลือก Log output level เป็น VERBOSE แล้วมีกล่อง "Enable verbose logging?" ต้องกด "Yes, enable verbose logging" ไม่งั้นค่ายังเป็น ERROR และ log มีแค่ `requestAudioFocus` ไม่มี `Speaking fragment text`
+- แตะโหนดที่ TalkBack focus อยู่แล้วซ้ำ จะได้ยินแค่ "Double-tap to activate" ให้แตะที่อื่นก่อนแล้วค่อยแตะกลับมา และรอราว 5 วินาทีก่อนอ่าน log คำว่า "Button" กับคำแนะนำมาทีหลังชื่อ
+- ใน Git Bash ต้อง `export MSYS_NO_PATHCONV=1` ก่อน `adb shell uiautomator dump /sdcard/ui.xml` ไม่งั้น `/sdcard` ถูกแปลงเป็น path ของ Windows
+- Flutter ส่ง `hint` รวมเข้าไปใน content-desc เช่น `เพิ่ม, เปิดตัวเลือก` จึงตรวจจาก `uiautomator dump` ได้ก่อนเปิด TalkBack
+
 ## แนวทางที่ลองแล้วไม่ได้ผล
 
 - `adb shell input keycombination KEYCODE_ALT_LEFT KEYCODE_DPAD_RIGHT` (คีย์ลัดไปรายการถัดไปของ TalkBack) ไม่มีผล

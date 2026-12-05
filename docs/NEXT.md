@@ -9,7 +9,7 @@
 ticket ชุดก่อน **ปิดครบทุกใบ** และย้ายไปไว้ใน `docs/done-tickets/` แล้ว
 
 งานที่กำลังทำคือ **Today (หน้าแรก) + ปรับหน้าตาทั้งแอป** ที่ `docs/today-tickets/` (ADR-0008) ทำบน `main` โดยตรง (`today-home` ถูก merge แล้ว)
-ticket 01–03 เสร็จ (02 ผ่าน Android smoke 2026-12-04, 03 ตัวเลือกของปุ่ม + เสร็จ 2026-12-05) เหลือ 04 (ปรับหน้าตา)
+ticket 01–03 เสร็จ (02 ผ่าน Android smoke 2026-12-04, 03 ตัวเลือกของปุ่ม + เสร็จและผ่าน Android smoke 2026-12-05) เหลือ 04 (ปรับหน้าตา)
 เจ้าของงานตัดสินใจเรื่องโครง Today ครบแล้ว แต่**ดีไซน์หน้าตายังไม่ผ่านการอนุมัติ** ให้ทำตาม `mockup.html` ไปก่อนโดยเก็บทุกค่าไว้ใน theme
 
 | ชุดงาน | ticket | สถานะ |
@@ -17,7 +17,7 @@ ticket 01–03 เสร็จ (02 ผ่าน Android smoke 2026-12-04, 03 ต
 | v1 — สาม Lens, ตั้งค่า, a11y | `docs/done-tickets/tickets/` 14 ใบ | โค้ดครบ · DoD บนเครื่องจริงยังไม่ครบ (ดูด้านล่าง) |
 | Auth/Account | `docs/done-tickets/auth-tickets/` 01–06 | done ทุกใบ |
 | Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/done-tickets/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
-| Today (หน้าแรก) + ปรับหน้าตา | `docs/today-tickets/` 01–04 | 01–03 done (02 ผ่าน Android smoke) · 04 todo · ดีไซน์ชั่วคราว ยังไม่อนุมัติ |
+| Today (หน้าแรก) + ปรับหน้าตา | `docs/today-tickets/` 01–04 | 01–03 done (02–03 ผ่าน Android smoke) · 04 todo · ดีไซน์ชั่วคราว ยังไม่อนุมัติ |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),

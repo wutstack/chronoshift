@@ -20,7 +20,7 @@
 - `flutter analyze` ทั้งโปรเจกต์: No issues found · `flutter test --coverage`: +1040 ~2 All tests passed · `dart run tool/check_coverage.dart`: 95.7% — `add_chooser_sheet.dart` 48/48, `add_dispatch.dart` 20/20, `lens_nav_bar.dart` 83/83 บรรทัด
 - เทสต์ใหม่ 11 ตัวในกลุ่ม "ปุ่ม + บน Today" ของ `test/features/today/presentation/today_page_test.dart` แทนเทสต์เดิม "ปุ่ม + บน Today เปิดฟอร์มงาน" ซึ่งคาดพฤติกรรมของ ticket 02
 - พิสูจน์ว่าเทสต์จับได้จริง: ไม่ส่ง `defaultDate` ให้ฟอร์มนัดหมาย → "เลือกนัดหมาย วันเป็นวันนี้แม้ Time เปิดค้างวันอื่น" ล้ม · คืนคำอธิบาย "รอบบิล รายวัน / รายเดือน / รายปี" → "จอ 320.0 ตัวอักษร 1.3 เท่า ..." ล้ม
-- ไม่ได้ทำ Android smoke และไม่ได้ `flutter build apk` (ticket นี้ไม่ได้กำหนด) — ส่วนที่เทสต์ยืนยันไม่ได้คือ TalkBack อ่าน hint "เปิดตัวเลือก" จริงไหม
+- Android smoke ตาม [03-quick-add-chooser-android-smoke.md](03-quick-add-chooser-android-smoke.md) — PASS ทั้ง 10 scenario บน Pixel_10_Pro AVD Android 16 (`flutter build apk --release` x64 ผ่าน) TalkBack อ่านปุ่ม + ว่า "เพิ่ม, เปิดตัวเลือก"
 
 **สิ่งที่ทำต่างจากที่เขียนไว้ตอนวางแผน:**
 
