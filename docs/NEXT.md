@@ -1,26 +1,30 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-12-05 · HEAD ตอนเขียน: `8d43beb` (branch `dod-followups` ยังไม่ merge เข้า `main`)
+อัปเดตล่าสุด: 2026-12-05 · HEAD ตอนเขียน: `85f26d6` บน `main` (push แล้ว ไม่มี branch ที่ค้างรอ merge)
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
 ## สรุปสั้น
 
-ticket **ทุกชุดปิดครบทุกใบ** และย้ายไปไว้ใน `docs/done-tickets/` แล้ว ตอนนี้ยังไม่มีชุดที่เปิดอยู่
-ชุดล่าสุดคือ `docs/done-tickets/dod-followup-tickets/` (2 ใบ) ที่แก้ข้อสังเกต 3 ข้อจาก DoD ของ v1 ผ่าน Android smoke 2026-12-05
-อยู่บน branch `dod-followups` ยังไม่ merge เข้า `main` ข้อสังเกตใหม่จาก smoke 1 ข้อ เจ้าของงานเลือกปล่อยไว้ (ดูหัวข้อเลื่อนออกไปโดยตั้งใจ)
+มีชุดที่เปิดอยู่ 1 ชุด: **Pop Bento — ดีไซน์ใหม่ทั้งแอป** ที่ `docs/pop-bento-tickets/` (12 ใบ ยังไม่เริ่ม เริ่มจาก 01)
+ดีไซน์อนุมัติแล้ว (ADR-0009) ภาพอยู่บน canvas https://claude.ai/artifact/SEEhNFbNPNK7S4WFMfPpuh ลำดับ ticket อยู่ท้าย `spec.md` ของชุด
 
-ชุดล่าสุดคือ **Today (หน้าแรก) + ปรับหน้าตาทั้งแอป** ที่ `docs/done-tickets/today-tickets/` (ADR-0008) ปิดครบทั้ง 4 ใบ ทำบน `main` โดยตรง (`today-home` ถูก merge แล้ว)
+ชุดอื่นปิดครบทุกใบและย้ายไปไว้ใน `docs/done-tickets/` แล้ว
+ชุดที่ปิดล่าสุดคือ `docs/done-tickets/dod-followup-tickets/` (2 ใบ) ที่แก้ข้อสังเกต 3 ข้อจาก DoD ของ v1 ผ่าน Android smoke 2026-12-05
+merge branch `dod-followups` เข้า `main` แล้ว (fast-forward) และ push แล้ว 2026-12-05 ข้อสังเกตใหม่จาก smoke 1 ข้อ เจ้าของงานเลือกปล่อยไว้ (ดูหัวข้อเลื่อนออกไปโดยตั้งใจ)
+
+ชุดก่อนหน้าคือ **Today (หน้าแรก) + ปรับหน้าตาทั้งแอป** ที่ `docs/done-tickets/today-tickets/` (ADR-0008) ปิดครบทั้ง 4 ใบ ทำบน `main` โดยตรง (`today-home` ถูก merge แล้ว)
 02–04 ผ่าน Android smoke (02 วันที่ 2026-12-04, 03 และ 04 วันที่ 2026-12-05)
-**ดีไซน์หน้าตายังไม่ผ่านการอนุมัติ** ค่าที่เป็นดีไซน์ชั่วคราวทั้งหมดอยู่ใน `core/theme` รายการอยู่ที่ ADR-0008 หัวข้อ "ค่าที่เป็นดีไซน์ชั่วคราว" และต้นไฟล์ `lib/core/theme/app_tokens.dart`
+หน้าตาที่ใช้อยู่ในแอปยังเป็นทิศทางชั่วคราวของชุดนี้ (ADR-0008) จนกว่าชุด Pop Bento จะเสร็จ ค่าชั่วคราวอยู่ใน `core/theme` ตามหัวข้อ "ค่าที่เป็นดีไซน์ชั่วคราว" ของ ADR-0008 และต้นไฟล์ `lib/core/theme/app_tokens.dart`
 
 | ชุดงาน | ticket | สถานะ |
 |---|---|---|
-| v1 — สาม Lens, ตั้งค่า, a11y | `docs/done-tickets/tickets/` 14 ใบ | โค้ดครบ · DoD บนเครื่องจริงยังไม่ครบ (ดูด้านล่าง) |
+| v1 — สาม Lens, ตั้งค่า, a11y | `docs/done-tickets/tickets/` 14 ใบ | โค้ดครบ · DoD ผ่านบน AVD แล้ว เหลือใช้จริงบนโทรศัพท์ (ดูด้านล่าง) |
 | Auth/Account | `docs/done-tickets/auth-tickets/` 01–06 | done ทุกใบ |
 | Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/done-tickets/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
-| Today (หน้าแรก) + ปรับหน้าตา | `docs/done-tickets/today-tickets/` 01–04 | done ทุกใบ (02–04 ผ่าน Android smoke) · ดีไซน์ชั่วคราว ยังไม่อนุมัติ |
-| ข้อสังเกตจาก DoD ของ v1 | `docs/done-tickets/dod-followup-tickets/` 01–02 | done ทุกใบ ผ่าน Android smoke 2026-12-05 · branch `dod-followups` |
+| Today (หน้าแรก) + ปรับหน้าตา | `docs/done-tickets/today-tickets/` 01–04 | done ทุกใบ (02–04 ผ่าน Android smoke) · หน้าตาชั่วคราว ถูกแทนที่ด้วย Pop Bento |
+| ข้อสังเกตจาก DoD ของ v1 | `docs/done-tickets/dod-followup-tickets/` 01–02 | done ทุกใบ ผ่าน Android smoke 2026-12-05 · merge เข้า `main` แล้ว |
+| Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/pop-bento-tickets/` 01–12 | **เปิดอยู่** · ยังไม่เริ่ม · ADR-0009 |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),
@@ -62,23 +66,25 @@ gh run view <run-id> --log-failed
 ## ขั้นต่อไป — ตามลำดับ
 
 1. ~~ทำ CI ให้เขียว~~ — เสร็จแล้ว 2026-12-05 ดูหัวข้อ CI ด้านบน
-2. **Merge branch `dod-followups` เข้า `main`** — โค้ด เอกสาร และ Android smoke ครบแล้ว
-3. **ใช้จริงบนโทรศัพท์ของตัวเอง** — ส่วนที่ทดสอบได้ผ่านบน AVD แล้ว
+2. ~~Merge branch `dod-followups` เข้า `main`~~ — เสร็จแล้ว 2026-12-05 (fast-forward และ push แล้ว)
+3. **ทำชุด Pop Bento** — `docs/pop-bento-tickets/` เริ่มจาก 01 (theme) แล้ว 02, 03, 04, 06, 07, 09 ทำขนานกันได้ ข้อ 10 (ข้อมูลไอคอนบริการ ซึ่งแก้ schema) ทำได้ตั้งแต่แรก
+   ใช้จริงบนโทรศัพท์ (ข้อ 4) ทำไปพร้อมกันได้ ถ้าเจอว่าอะไรในดีไซน์ไม่เวิร์คให้แก้ spec ของชุดก่อนทำ ticket ที่เกี่ยว
+4. **ใช้จริงบนโทรศัพท์ของตัวเอง** — ส่วนที่ทดสอบได้ผ่านบน AVD แล้ว
    (`docs/done-tickets/tickets/v1-dod-android-smoke.md`) ไม่เจอบั๊ก เหลือการใช้จดงานจริงตอนเป็น Guest และ User
    ซึ่ง AVD ทำแทนไม่ได้ ข้อสังเกต 3 ข้อท้ายเอกสารนั้นแก้แล้ว
    เหตุผลที่คุ้ม: บั๊กหลายตัวที่ผ่านมา (`90d7a36` นัดหมายไม่โผล่ในมุมมองวัน, `701d744` ชิปใน picker เพี้ยน,
    `92089c2` เปิดแอปออฟไลน์แล้วซิงก์ล้ม) เจอจากการใช้จริงหรือจาก smoke ทั้งหมด เทสต์ทั้งชุดจับไม่ได้
    **เจอบั๊ก → แก้และอัปเดต ticket ที่เกี่ยวกับบั๊กนั้น · ไม่เจอ → v1 จบ**
-4. **ตัดสินใจ 4 ข้อใน `docs/PRD.md` ข้อ 11** — เป้าหมายรอบหน้า (คุณภาพ MVP บน Android หรือซิงก์ข้ามเครื่อง),
+5. **ตัดสินใจ 4 ข้อใน `docs/PRD.md` ข้อ 11** — เป้าหมายรอบหน้า (คุณภาพ MVP บน Android หรือซิงก์ข้ามเครื่อง),
    แจ้งเตือนทำเลยหรือรอ, ชื่อบนสโตร์, onboarding หรือแค่ empty state
-5. **เขียน spec และ ticket ของเฟสถัดไป** (Today เขียนแล้วที่ `docs/done-tickets/today-tickets/` และเสร็จครบแล้ว) ใช้รูปแบบเดียวกับ `docs/spec-v1.md` / `docs/done-tickets/syncrls-tickets/spec.md`
+6. **เขียน spec และ ticket ของเฟสถัดไป** (Today เสร็จแล้วที่ `docs/done-tickets/today-tickets/`, Pop Bento เขียนแล้วที่ `docs/pop-bento-tickets/`) ใช้รูปแบบเดียวกับ `docs/spec-v1.md` / `docs/done-tickets/syncrls-tickets/spec.md`
    (Problem Statement, User Stories, Implementation Decisions, Testing Decisions, Out of Scope)
    แล้วแตกเป็น ticket ที่มี `Blocked by` กระบวนการนี้ใช้ได้ผลมาแล้ว 29 ใบ
-   ทำข้อ 3 ก่อน — ถ้าใช้จริงแล้วเจอว่าดีไซน์บางอย่างไม่เวิร์ค สิ่งที่ควรอยู่ในเฟสถัดไปก็จะเปลี่ยนตาม
+   ทำข้อ 4 ก่อน — ถ้าใช้จริงแล้วเจอว่าดีไซน์บางอย่างไม่เวิร์ค สิ่งที่ควรอยู่ในเฟสถัดไปก็จะเปลี่ยนตาม
 
 ## ทำก่อนปล่อยให้คนอื่นใช้ / ขึ้น Play Store
 
-- **release ยังเซ็นด้วย debug key** — `android/app/build.gradle.kts:34` ยังมี TODO ค้างอยู่
+- **release ยังเซ็นด้วย debug key** — `android/app/build.gradle.kts:32` ยังมี TODO ค้างอยู่
   อัปขึ้น Play Store ไม่ได้ ถ้าเปลี่ยนไปใช้ key จริงทีหลัง เครื่องที่ลงตัวเก่าไว้ต้องถอนแล้วลงใหม่ ข้อมูลในเครื่องจะหาย
   และต้องอัปเดต SHA-1 ใน Google Android OAuth client ให้ตรงกับ key ใหม่ ไม่งั้น Google sign-in จะใช้ไม่ได้
   (ดู `docs/done-tickets/auth-tickets/06-auth-accessibility-release-verification-android-smoke.md`)
@@ -106,7 +112,7 @@ gh run view <run-id> --log-failed
 
 ## กติกาที่ต้องจำถ้าแก้ฐานข้อมูล
 
-**Drift (ในเครื่อง)** — ตอนนี้ `schemaVersion` = 7 ตั้งแต่ `7d6d6d8` เป็นต้นมา ทุกครั้งที่ bump `schemaVersion` **ต้องมาพร้อม**:
+**Drift (ในเครื่อง)** — ตอนนี้ `schemaVersion` = 7 ตั้งแต่ `7d6d6d8` เป็นต้นมา (pop-bento ticket 10 จะ bump เป็น 8 เพื่อเพิ่ม `subscriptions.icon`) ทุกครั้งที่ bump `schemaVersion` **ต้องมาพร้อม**:
 
 1. snapshot ใหม่ใน `drift_schemas/` (ดูวิธีใน `drift_schemas/README.md`)
 2. regenerate `test/core/database/generated_migrations/`

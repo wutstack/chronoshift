@@ -13,15 +13,16 @@
 1. `docs/spec-v1.md` — spec ของ v1 เป็นเอกสารหลัก **แทนที่** `spec/CONTEXT.md` ที่เป็นเอกสารส่งมอบจากดีไซน์
 2. ถ้าแตะงาน Auth/Account ให้อ่าน `docs/spec-auth.md` เพิ่ม
    ถ้าแตะงาน Sync/RLS, Export/Import หรือ Delete Account ให้อ่าน `docs/done-tickets/syncrls-tickets/spec.md` เพิ่ม
-   ถ้าแตะงาน Today (หน้าแรก) หรือการปรับหน้าตาทั้งแอปรอบนี้ ให้อ่าน `docs/done-tickets/today-tickets/spec.md` เพิ่ม
+   ถ้าแตะงาน Today (หน้าแรก) ให้อ่าน `docs/done-tickets/today-tickets/spec.md` เพิ่ม
+   ถ้าแตะงานหน้าตาหรือ ticket ใน `docs/pop-bento-tickets/` ให้อ่าน `docs/pop-bento-tickets/spec.md` และ ADR-0009 เพิ่ม
 3. `CONTEXT.md` — glossary ใช้คำตามนี้ทั้งในโค้ดและบนจอ
 4. `docs/adr/` — เหตุผลของ decision หลัก รวมทั้ง offline-first และ Auth/Guest boundary
 5. `docs/done-tickets/` — ticket ที่ปิดแล้ว พร้อมผล Android smoke: `tickets/` (v1 ทั้ง 14 ใบ), `auth-tickets/` (Auth/Account), `syncrls-tickets/` (Phase 2 foundation: Sync/RLS → Export/Import → Delete Account), `today-tickets/` (Today หน้าแรก + ปรับหน้าตาชั่วคราว), `dod-followup-tickets/` (แก้ข้อสังเกตจาก DoD ของ v1: รอบบิลต่ออัตโนมัติ, มุมมองวันของ Time ข้ามวัน) ใช้ดูเหตุผลและหลักฐานของพฤติกรรมที่มีอยู่แล้ว
-6. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget (ยกเว้นหน้าตาของ Space ดู ADR-0006 และหน้า Today กับ shell ดู ADR-0008)
+6. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget (ยกเว้นหน้าตา: ทั้งแอปยึด Pop Bento ตาม ADR-0009 และ ADR-0006/0008 ในส่วนที่ไม่ถูกแทนที่)
 
 ## กติกาที่ห้ามแหก
 
-- งาน v1 **ไม่เพิ่ม dependency** นอกรายการใน `docs/spec-v1.md` โดยไม่ถามก่อน; งาน Auth/Account เพิ่มได้เฉพาะ dependency ที่จำเป็นต่อ provider/config ตาม `docs/spec-auth.md` และ ticket ที่กำลังทำ ห้ามพ่วงของที่ไม่เกี่ยว; งาน `docs/done-tickets/syncrls-tickets/` เพิ่มได้เฉพาะ `file_picker` (ticket 07) นอกนั้นถามก่อน; งาน `docs/done-tickets/today-tickets/` ไม่เพิ่ม dependency
+- งาน v1 **ไม่เพิ่ม dependency** นอกรายการใน `docs/spec-v1.md` โดยไม่ถามก่อน; งาน Auth/Account เพิ่มได้เฉพาะ dependency ที่จำเป็นต่อ provider/config ตาม `docs/spec-auth.md` และ ticket ที่กำลังทำ ห้ามพ่วงของที่ไม่เกี่ยว; งาน `docs/done-tickets/syncrls-tickets/` เพิ่มได้เฉพาะ `file_picker` (ticket 07) นอกนั้นถามก่อน; งาน `docs/done-tickets/today-tickets/` ไม่เพิ่ม dependency; งาน `docs/pop-bento-tickets/` ไม่เพิ่ม dependency (ฟอนต์ Prompt เป็นไฟล์ asset ไม่ใช่แพ็กเกจ)
 - **ไม่ hardcode สีหรือขนาดตัวอักษรใน widget** ทุกอย่างมาจาก `AppTheme` / จานสีใน `core/theme`
 - **กติกาโดเมนอยู่ในชั้น domain เป็น Dart ล้วน** ไม่ใช่ในวิดเจ็ต และรับ "วันนี้" เป็นพารามิเตอร์เสมอ
 - **repository อ่านข้อมูลคืนเป็น `Stream`** จาก `watch()` ของ drift ไม่ใช่ `Future`
