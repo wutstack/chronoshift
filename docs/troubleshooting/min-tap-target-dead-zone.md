@@ -34,9 +34,14 @@ Expected: <1>, Actual: <0>
 
 ทางเลือกที่พิจารณาแต่ไม่ได้ลองรัน: เติม `opaque` ทีละ call site ซึ่งเสี่ยงลืมเมื่อเพิ่มปุ่มใหม่ และไม่ได้ใช้ `ColoredBox` สีโปร่งใสเพราะโปรเจกต์ไม่ให้ระบุสีใน widget
 
+## ภาคต่อ 2026-12-05: ขอบที่หนาขึ้นกินเป้าแตะของปุ่มในช่อง
+
+pop-bento ticket 04 เปลี่ยนขอบช่องกรอกเป็น 1.5 แล้วเทสต์ "AppDateField สูงเท่ากันก่อนและหลังมีวันที่" ใน `accessibility_polish_test.dart` ล้ม ปุ่มล้างวันที่สูงเหลือ 47 สาเหตุ: `Container(height: 50, decoration: BoxDecoration(border: …))` นับความหนาของขอบเป็น padding ข้างใน `MinTapTarget` จึงได้พื้นที่ไม่ถึง 48 แก้โดยวาดขอบด้วย `foregroundDecoration` ซึ่งทับด้านบนไม่กินที่ข้างใน ช่องวันเริ่ม/วันจบของตัวเลือกวันที่ใหม่ให้ปุ่มล้างกว้าง 48 แทนระยะขอบขวาด้วยเหตุผลเดียวกัน
+
 ## ไฟล์ที่เกี่ยวข้อง
 
 - [min_tap_target.dart](../../lib/core/widgets/min_tap_target.dart)
+- [app_date_field.dart](../../lib/core/widgets/app_date_field.dart)
 - [task_card.dart](../../lib/features/space/presentation/widgets/task_card.dart)
 - [accessibility_polish_test.dart](../../test/accessibility_polish_test.dart)
 

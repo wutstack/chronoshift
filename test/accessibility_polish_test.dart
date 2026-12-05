@@ -318,9 +318,12 @@ void main() {
       );
       await tester.pump();
 
-      final inbox = tester.getCenter(find.text('กล่องเข้า'));
+      // ฟอนต์ทดสอบกว้างกว่าฟอนต์จริงมาก ชิปกล่องเข้าอาจได้แถวของตัวเอง
+      // แต่ชิปโปรเจกต์ต้องยังเรียงต่อกันในแถวเดียว ไม่ใช่แถวละตัว
       final lineOa = tester.getCenter(find.text('LINE OA'));
-      expect(inbox.dy, lineOa.dy);
+      final label2 = tester.getCenter(find.text('LABEL2'));
+      expect(lineOa.dy, label2.dy);
+      expect(lineOa.dx, lessThan(label2.dx));
     });
 
     appTestWidgets(

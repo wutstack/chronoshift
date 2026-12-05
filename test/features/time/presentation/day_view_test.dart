@@ -1,4 +1,5 @@
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/widgets/app_date_picker.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
@@ -9,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
+import '../../../helpers/date_picker_helpers.dart';
 
 /// "วันนี้" ที่ตรึงไว้ เทสต์จะได้ไม่เปลี่ยนผลตามวันที่รัน
 final _today = DateTime(2026, 8, 24);
@@ -256,10 +259,8 @@ void main() {
 
       await tester.tap(dateButton());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('28'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('ตกลง'));
-      await tester.pumpAndSettle();
+      expect(find.text('สิงหาคม 2569'), findsOneWidget);
+      await pickDayAndConfirm(tester, '28');
 
       expect(selected, [DateTime(2026, 8, 28)]);
     });
@@ -269,14 +270,16 @@ void main() {
 
       await tester.tap(dateButton());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(AppDatePickerSheet), findsNothing);
       expect(selected, isEmpty);
     });
 
     testWidgets('วันที่เก่าเกินช่วงปกติยังเปิดปฏิทินได้', (tester) async {
-      // ค่าตั้งต้นที่อยู่นอกช่วงทำให้ showDatePicker assert ทันที
+      // showDatePicker เดิม assert ทันทีถ้าค่าตั้งต้นอยู่นอกช่วง ตัวเลือกของแอป
+      // ไม่มีช่วงจำกัด ต้องเปิดที่เดือนของวันนั้นได้
       await pump(tester, date: DateTime(2001, 3, 15));
 
       await tester.tap(
@@ -285,7 +288,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('ตกลง'), findsOneWidget);
+      expect(find.text('มีนาคม 2544'), findsOneWidget);
+      expect(pickerConfirm, findsOneWidget);
     });
   });
 

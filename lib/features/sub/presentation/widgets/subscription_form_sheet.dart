@@ -310,6 +310,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
             hint: _billingCountdown,
             child: AppDateField(
               value: _nextBillingDate,
+              pickerTitle: 'วันตัดเงิน',
+              accent: subAccent,
               onChanged: (value) => setState(() => _nextBillingDate = value!),
             ),
           ),

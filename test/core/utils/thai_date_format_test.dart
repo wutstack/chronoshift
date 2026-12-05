@@ -83,6 +83,39 @@ void main() {
     });
   });
 
+  group('ข้อความของปฏิทิน', () {
+    test('หัวคอลัมน์ไม่มีจุด เริ่มวันจันทร์', () {
+      final week = [
+        for (var day = 30; day <= 36; day++)
+          thaiWeekdayNarrow(DateTime(2026, 11, day)),
+      ];
+      expect(week, ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา']);
+    });
+
+    test('หัวเดือนเป็นชื่อเต็มกับปี พ.ศ.', () {
+      expect(thaiMonthYear(DateTime(2026, 12, 4)), 'ธันวาคม 2569');
+    });
+
+    test('วันที่สำหรับ screen reader มีชื่อวัน เดือนเต็ม และปี พ.ศ.', () {
+      expect(
+        thaiSpokenDate(DateTime(2026, 12, 3)),
+        'วันพฤหัสบดีที่ 3 ธันวาคม 2569',
+      );
+    });
+
+    test('วันที่พร้อมชื่อวัน ใส่ปีเฉพาะตอนไม่ใช่ปีนี้', () {
+      final today = DateTime(2026, 12, 4);
+      expect(
+        thaiWeekdayDate(DateTime(2026, 12, 3), today: today),
+        'พฤ. 3 ธ.ค.',
+      );
+      expect(
+        thaiWeekdayDate(DateTime(2027), today: today),
+        'ศ. 1 ม.ค. 2570',
+      );
+    });
+  });
+
   group('today', () {
     test('คืนวันปัจจุบันแบบตัดเวลาออก', () {
       final now = DateTime.now();

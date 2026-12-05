@@ -5,7 +5,6 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
-import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
@@ -16,6 +15,7 @@ import 'package:chronoshifts/features/space/presentation/widgets/project_color_p
 import 'package:chronoshifts/features/space/presentation/widgets/project_form_sheet.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_picker.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_tabs.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_group_card.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../helpers/app_widget_fixture.dart';
+import '../../../helpers/date_picker_helpers.dart';
 
 List<String> _recordHaptics(WidgetTester tester) {
   final calls = <String>[];
@@ -78,6 +79,12 @@ const _nameTooLong = 'ชื่อยาวเกิน 120 ตัวอัก�
 
 Finder get _nameField => find.byType(TextField).first;
 
+/// ปุ่มหลักของฟอร์มโปรเจกต์ใหม่ จอว่างของ Space มีปุ่มชื่อเดียวกันอยู่ใต้ sheet
+Finder get _createButton => find.descendant(
+  of: find.byType(ProjectFormSheet),
+  matching: find.text('สร้างโปรเจกต์'),
+);
+
 EditableText _editable(WidgetTester tester, Finder field) =>
     tester.widget<EditableText>(
       find.descendant(of: field, matching: find.byType(EditableText)),
@@ -119,7 +126,7 @@ void main() {
         ProjectFormSheet(onSave: (_) => saved++),
       );
 
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
 
       expect(saved, 0);
@@ -136,7 +143,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, '  งานบ้าน  ');
       await tester.pump();
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
 
       expect(draft?.name, 'งานบ้าน');
@@ -184,7 +191,7 @@ void main() {
       expect(saved, 0);
     });
 
-    appTestWidgets('เลือกสีเองด้วยการลากแถบ ไม่มีช่องให้พิมพ์รหัสสี', (
+    appTestWidgets('สีกำหนดเองมีแถบเฉดสีกับความเข้มสามระดับ ไม่มีช่องรหัสสี', (
       tester,
     ) async {
       ProjectDraft? draft;
@@ -201,31 +208,36 @@ void main() {
         findsOneWidget,
         reason: 'ผู้ใช้ทั่วไปไม่ต้องรู้จักรหัสสี',
       );
-      expect(find.byType(Slider), findsNWidgets(2));
+      expect(find.byType(Slider), findsOneWidget);
+      for (final tone in ['อ่อน', 'กลาง', 'เข้ม']) {
+        expect(find.text(tone), findsOneWidget);
+      }
 
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
       final opened = draft!.color;
       expect(isCustomColor(opened), isTrue);
 
-      await tester.drag(find.byType(Slider).first, const Offset(-90, 0));
+      await tester.drag(find.byType(Slider), const Offset(-90, 0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
       final afterHue = draft!.color;
       expect(isCustomColor(afterHue), isTrue);
       expect(afterHue, isNot(opened), reason: 'ลากเฉดสีแล้วสีต้องเปลี่ยน');
 
-      await tester.drag(find.byType(Slider).last, const Offset(-60, 0));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('บันทึก'));
-      await tester.pump();
-      expect(isCustomColor(draft!.color), isTrue);
-      expect(
-        draft!.color,
-        isNot(afterHue),
-        reason: 'ลากความเข้มแล้วต้องเปลี่ยน',
-      );
+      final hue = HSLColor.fromColor(paletteColorOf(afterHue).hex).hue;
+      for (final (label, tone) in [('อ่อน', 0.0), ('เข้ม', 1.0)]) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(_createButton);
+        await tester.pump();
+        expect(
+          draft!.color,
+          colorToHex(customColorFrom(hue: hue, tone: tone)),
+          reason: '$label ใช้กติกาเดิมของ customColorFrom และเฉดเดิม',
+        );
+      }
     });
 
     appTestWidgets('เปิดแผงกำหนดเอง เริ่มจากสีเดิม ไม่กระโดดไปสีอื่น', (
@@ -258,13 +270,13 @@ void main() {
 
       await tester.enterText(_nameField, 'สี');
       await _openCustomColor(tester);
-      expect(find.byType(Slider), findsNWidgets(2));
+      expect(find.byType(Slider), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('ม่วง'));
       await tester.pumpAndSettle();
 
       expect(find.byType(Slider), findsNothing);
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
       expect(draft?.color, 'purple');
     });
@@ -280,7 +292,7 @@ void main() {
       await _openCustomColor(tester);
       await tester.drag(find.byType(Slider).first, const Offset(-90, 0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
       final picked = draft!.color;
 
@@ -288,7 +300,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openCustomColor(tester);
 
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
       expect(draft!.color, picked);
     });
@@ -306,7 +318,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(Slider), findsNWidgets(2));
+      expect(find.byType(Slider), findsOneWidget);
       await tester.tap(find.text('บันทึกการแก้ไข'));
       await tester.pump();
 
@@ -351,26 +363,99 @@ void main() {
       semantics.dispose();
     });
 
-    appTestWidgets('ตัวอย่างโปรเจกต์ตามชื่อ สี และวันที่ที่กำลังกรอก', (
+    appTestWidgets('การ์ดตัวอย่างเป็นหัวการ์ดจริงของ Space ตามชื่อและสีทันที', (
       tester,
     ) async {
       await _pumpTallForm(tester, ProjectFormSheet(onSave: (_) {}));
-      expect(find.text('โปรเจกต์ของคุณ'), findsOneWidget);
-      expect(find.text('ยังไม่กำหนดวันที่'), findsOneWidget);
-      expect(find.text('เขียว'), findsOneWidget, reason: 'ชื่อสีที่เลือกอยู่');
+      final preview = find.byType(ProjectCardHeader);
+      expect(preview, findsOneWidget);
+      Finder inPreview(Finder finder) =>
+          find.descendant(of: preview, matching: finder);
+      Finder swatchOf(Color color) => inPreview(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration! as BoxDecoration).color == color,
+        ),
+      );
+
+      expect(find.text('ตัวอย่างใน Space'), findsOneWidget);
+      expect(inPreview(find.text('โปรเจกต์ของคุณ')), findsOneWidget);
+      expect(swatchOf(projectColors.first.hex), findsOneWidget);
+      expect(
+        inPreview(find.byIcon(Icons.edit_outlined)),
+        findsNothing,
+        reason: 'การ์ดตัวอย่างแก้ไม่ได้',
+      );
 
       await tester.enterText(_nameField, 'งานบ้าน');
       await tester.pump();
+      expect(inPreview(find.text('งานบ้าน')), findsOneWidget);
       expect(find.text('โปรเจกต์ของคุณ'), findsNothing);
-      expect(
-        find.text('งานบ้าน'),
-        findsNWidgets(2),
-        reason: 'ช่องกรอก + ตัวอย่าง',
-      );
 
       await tester.tap(find.bySemanticsLabel('ม่วง'));
       await tester.pump();
-      expect(find.text('ม่วง'), findsOneWidget);
+      expect(swatchOf(paletteColorOf('purple').hex), findsOneWidget);
+
+      await _openCustomColor(tester);
+      final custom = tester
+          .widget<ProjectColorPicker>(find.byType(ProjectColorPicker))
+          .value;
+      expect(swatchOf(paletteColorOf(custom).hex), findsOneWidget);
+    });
+
+    appTestWidgets('ตั้งวันที่โปรเจกต์ผ่านตัวเลือกโหมดช่วง แล้วบันทึกตามนั้น', (
+      tester,
+    ) async {
+      ProjectDraft? draft;
+      await _pumpTallForm(
+        tester,
+        ProjectFormSheet(
+          project: _project(startDate: DateTime(2026, 6, 9)),
+          onSave: (value) => draft = value,
+        ),
+      );
+      expect(find.text('สัปดาห์หน้า'), findsNothing, reason: 'ไม่มีปุ่มลัด');
+
+      await tester.tap(find.bySemanticsLabel(RegExp('^วันจบ ')));
+      await tester.pumpAndSettle();
+      expect(find.text('วันที่ของโปรเจกต์'), findsOneWidget);
+      await pickDayAndConfirm(tester, '20');
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+
+      expect(draft?.startDate, DateTime(2026, 6, 9));
+      expect(draft?.endDate, DateTime(2026, 6, 20));
+    });
+
+    appTestWidgets('การ์ดตัวอย่างมีช่วงวันที่ของโปรเจกต์ แต่ไม่ถูกอ่านซ้ำ', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpTallForm(
+        tester,
+        ProjectFormSheet(
+          project: _project(
+            startDate: DateTime(2026, 6, 9),
+            endDate: DateTime(2026, 6, 14),
+          ),
+          onSave: (_) {},
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(ProjectCardHeader),
+          matching: find.text('9–14 มิ.ย.'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('^รีแบรนด์เว็บไซต์')),
+        findsNothing,
+        reason: 'ข้อมูลซ้ำกับช่องกรอก',
+      );
+      semantics.dispose();
     });
 
     appTestWidgets('ช่องกรอกเป็นกล่องแบบเดียวกับช่องวันที่ ไม่ใช่เส้นใต้', (
@@ -383,10 +468,13 @@ void main() {
       expect(decoration.filled, isTrue);
       expect(decoration.fillColor, tokens.inset);
       expect(decoration.enabledBorder, isA<OutlineInputBorder>());
-      expect(decoration.focusedBorder?.borderSide.color, spaceAccent.hex);
+      expect(decoration.enabledBorder?.borderSide.width, 1.5);
+      // ธีมสว่างเขียวมะนาวจางเกินบนพื้นช่อง ขอบที่โฟกัสใช้เฉดเข้ม
+      expect(decoration.focusedBorder?.borderSide.color, spaceAccent.deep);
+      expect(decoration.focusedBorder?.borderSide.width, 2);
       expect(
         tester.getSize(_nameField).height,
-        closeTo(tester.getSize(find.byType(AppDateField).first).height, 1),
+        greaterThanOrEqualTo(inputControlHeight),
       );
     });
 
@@ -442,7 +530,7 @@ void main() {
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pump();
 
-        await tester.tap(find.text('บันทึก'));
+        await tester.tap(_createButton);
         await tester.pump();
 
         expect(saved, 0);
@@ -453,7 +541,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(_nameRequired), findsNothing);
 
-        await tester.tap(find.text('บันทึก'));
+        await tester.tap(_createButton);
         await tester.pump();
         expect(saved, 1);
       },
@@ -467,7 +555,7 @@ void main() {
       await tester.pump();
       expect(find.text(_nameRequired), findsOneWidget);
 
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
       expect(saved, 0);
     });
@@ -513,7 +601,7 @@ void main() {
         reason: 'ไม่ตัดข้อความทิ้งเงียบ ๆ ให้ผู้ใช้เลือกแก้เอง',
       );
 
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
       expect(draft, isNull);
 
@@ -521,7 +609,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(_nameTooLong), findsNothing);
 
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pump();
       expect(draft?.name.length, 120);
     });
@@ -566,7 +654,7 @@ void main() {
     });
 
     appTestWidgets(
-      'แถบล่างตอนแก้ไขเรียง ลบ · ยกเลิก · บันทึก และแยกหน้าที่กัน',
+      'ตอนแก้ไขแถบล่างเป็น ลบ · บันทึกเต็มความกว้าง ปุ่มปิดอยู่บนหัว',
       (
         tester,
       ) async {
@@ -582,26 +670,31 @@ void main() {
           ),
         );
 
-        final delete = tester.getCenter(find.bySemanticsLabel('ลบ')).dx;
-        final cancel = tester.getCenter(find.text('ยกเลิก')).dx;
-        final save = tester.getCenter(find.text('บันทึกการแก้ไข')).dx;
-        expect(delete, lessThan(cancel));
-        expect(cancel, lessThan(save));
+        final delete = tester.getRect(find.bySemanticsLabel('ลบ'));
+        final save = tester.getRect(find.bySemanticsLabel('บันทึกการแก้ไข'));
+        final close = tester.getRect(find.bySemanticsLabel('ปิด'));
+        expect(delete.right, lessThan(save.left));
+        expect(find.text('ยกเลิก'), findsNothing);
+        expect(
+          close.bottom,
+          lessThan(tester.getTopLeft(find.text('ชื่อโปรเจกต์')).dy),
+        );
+        expect(save.height, greaterThanOrEqualTo(primaryButtonHeight));
 
-        await tester.tap(find.text('ยกเลิก'));
+        await tester.tap(find.bySemanticsLabel('ปิด'));
         await tester.pump();
         expect(cancelled, 1);
         expect(saved, 0);
       },
     );
 
-    appTestWidgets('ฟอร์มใหม่มีปุ่มยกเลิกแต่ไม่มีปุ่มลบ', (tester) async {
+    appTestWidgets('ฟอร์มใหม่มีปุ่มปิดแต่ไม่มีปุ่มลบ', (tester) async {
       await pumpInApp(
         tester,
         ProjectFormSheet(onSave: (_) {}, onCancel: () {}),
       );
 
-      expect(find.text('ยกเลิก'), findsOneWidget);
+      expect(find.bySemanticsLabel('ปิด'), findsOneWidget);
       expect(find.bySemanticsLabel('ลบ'), findsNothing);
     });
 
@@ -674,7 +767,6 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('ยกเลิก'), findsOneWidget);
         expect(
           tester.getBottomLeft(find.text('บันทึกการแก้ไข')).dy,
           lessThan(568 - 200),
@@ -843,7 +935,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, 'แอปมือถือ Q3');
       await tester.pump();
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pumpAndSettle();
 
       // โปรเจกต์ที่ยังไม่มีงานโผล่แค่ในแถบกรอง หัวกลุ่มจะมาเมื่อมีงาน
@@ -870,7 +962,7 @@ void main() {
       await _openCustomColor(tester);
       await tester.drag(find.byType(Slider).first, const Offset(120, 0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pumpAndSettle();
 
       // cubit อ่านจาก stream ของ drift ค่านี้จึงเป็นค่าที่ลงฐานข้อมูลแล้วจริง
@@ -883,7 +975,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byType(Slider),
-        findsNWidgets(2),
+        findsOneWidget,
         reason: 'โปรเจกต์สีกำหนดเอง เปิดมาต้องเห็นแผงพร้อมปรับต่อ',
       );
       await tester.tap(find.text('บันทึกการแก้ไข'));
@@ -947,13 +1039,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('แก้ไขโปรเจกต์'), findsOneWidget);
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
       expect(find.text('แก้ไขโปรเจกต์'), findsNothing);
       expect(find.text('สุขภาพ'), findsWidgets);
     });
 
-    appTestWidgets('แตะยกเลิกแล้วฟอร์มปิด ไม่มีโปรเจกต์ใหม่', (tester) async {
+    appTestWidgets('แตะปุ่มปิดแล้วฟอร์มปิด ไม่มีโปรเจกต์ใหม่', (tester) async {
       await tester.pumpWidget(const ChronoShiftApp());
       await tester.pump(SplashPage.total + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
@@ -963,7 +1055,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'เปลี่ยนใจ');
       await tester.pump();
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
 
       expect(find.text('โปรเจกต์ใหม่'), findsNothing);
@@ -982,7 +1074,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, 'ที่' * 41);
       await tester.pump();
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pumpAndSettle();
       expect(find.text('โปรเจกต์ใหม่'), findsOneWidget);
       expect(find.text(_nameTooLong), findsOneWidget);
@@ -990,7 +1082,7 @@ void main() {
       final longest = 'ที่' * 40;
       await tester.enterText(find.byType(TextField).first, longest);
       await tester.pump();
-      await tester.tap(find.text('บันทึก'));
+      await tester.tap(_createButton);
       await tester.pumpAndSettle();
 
       expect(find.text('โปรเจกต์ใหม่'), findsNothing);
@@ -1013,7 +1105,7 @@ Future<void> pumpAppWithProject(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).first, name);
   await tester.pump();
-  await tester.tap(find.text('บันทึก'));
+  await tester.tap(_createButton);
   await tester.pumpAndSettle();
 
   await tester.tap(find.text(name));

@@ -7,9 +7,10 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
-import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
+import 'package:chronoshifts/features/space/domain/task_grouping.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_color_picker.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_group_card.dart';
 import 'package:flutter/material.dart';
 
 /// ค่าที่ฟอร์มส่งกลับตอนกดบันทึก
@@ -39,6 +40,8 @@ class ProjectFormSheet extends StatefulWidget {
 
   /// เรียกหลังผู้ใช้ยืนยันแล้วเท่านั้น
   final VoidCallback? onDelete;
+
+  /// ปุ่มปิดบนหัวฟอร์ม `null` = ปิดด้วย Navigator
   final VoidCallback? onCancel;
 
   @override
@@ -124,30 +127,42 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
     ));
   }
 
+  /// โปรเจกต์ตามที่กรอกอยู่ ให้การ์ดตัวอย่างวาดเหมือนของจริง
+  Project get _draft {
+    final name = _name.text.trim();
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+    return Project(
+      id: widget.project?.id ?? '',
+      name: name.isEmpty ? 'โปรเจกต์ของคุณ' : name,
+      color: _color,
+      createdAt: widget.project?.createdAt ?? epoch,
+      updatedAt: widget.project?.updatedAt ?? epoch,
+      startDate: _start,
+      endDate: _end,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final color = paletteColorOf(_color);
-
     return Theme(
       data: sheetFieldTheme(context),
       child: SheetShell(
         title: _isEditing ? 'แก้ไขโปรเจกต์' : 'โปรเจกต์ใหม่',
         accent: spaceAccent,
+        icon: Icons.folder_outlined,
+        closable: true,
+        onClose: widget.onCancel,
         bottomBar: SheetSaveBar(
-          label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
+          label: _isEditing ? 'บันทึกการแก้ไข' : 'สร้างโปรเจกต์',
+          accent: spaceAccent,
           onSave: _canSave ? _submit : null,
           onDisabledTap: _revealErrors,
-          onCancel: widget.onCancel,
           onDelete: widget.onDelete == null
               ? null
               : () => unawaited(_confirmDelete()),
         ),
         children: [
-          _ProjectPreview(
-            name: _name.text.trim(),
-            color: color,
-            range: thaiRange(_start, _end),
-          ),
+          _ProjectPreview(project: _draft),
           SheetField(
             label: 'ชื่อโปรเจกต์',
             child: SheetNameField(
@@ -164,7 +179,6 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
           ),
           SheetField(
             label: 'สี',
-            hint: color.name,
             child: ProjectColorPicker(
               value: _color,
               onChanged: (value) => setState(() => _color = value),
@@ -173,8 +187,11 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
           AppDateRangeFields(
             start: _start,
             end: _end,
-            onStartChanged: (value) => setState(() => _start = value),
-            onEndChanged: (value) => setState(() => _end = value),
+            pickerTitle: 'วันที่ของโปรเจกต์',
+            onChanged: (value) => setState(() {
+              _start = value.start;
+              _end = value.end;
+            }),
           ),
           if (_rangeError != null)
             const SheetError('วันจบต้องไม่มาก่อนวันเริ่ม'),
@@ -184,73 +201,44 @@ class _ProjectFormSheetState extends State<ProjectFormSheet> {
   }
 }
 
-/// ตัวอย่างโปรเจกต์ที่กำลังกรอก เห็นสีกับชื่อที่จะได้จริงโดยไม่ต้องบันทึกก่อน
+/// การ์ดตัวอย่างใน Space: หัวการ์ดโปรเจกต์ตัวจริงที่ใส่ชื่อ สี และช่วงวันที่ที่
+/// กำลังกรอก เห็นหน้าตาที่จะได้โดยไม่ต้องบันทึกก่อน
 class _ProjectPreview extends StatelessWidget {
-  const _ProjectPreview({
-    required this.name,
-    required this.color,
-    required this.range,
-  });
+  const _ProjectPreview({required this.project});
 
-  final String name;
-  final PaletteColor color;
-  final String? range;
+  final Project project;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final text = Theme.of(context).textTheme;
 
     // ข้อมูลซ้ำกับช่องกรอกด้านล่าง screen reader ไม่ต้องอ่านอีกรอบ
     return ExcludeSemantics(
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 200),
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: t.surfaceOf(color),
-          borderRadius: BorderRadius.circular(radiusCard),
-        ),
-        child: Row(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 200),
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.hex,
-                borderRadius: BorderRadius.circular(radiusInput),
-              ),
-              child: Icon(
-                Icons.folder_rounded,
-                size: 20,
-                color: t.inkOnFill(color.hex),
+            Text(
+              'ตัวอย่างใน Space',
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                color: t.ink2,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    name.isEmpty ? 'โปรเจกต์ของคุณ' : name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodyLarge!.copyWith(color: t.inkOf(color)),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    range ?? 'ยังไม่กำหนดวันที่',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall!.copyWith(color: t.ink2),
-                  ),
-                ],
+            const SizedBox(height: 8),
+            // sheet เป็นพื้นการ์ดอยู่แล้ว การ์ดตัวอย่างจึงใช้พื้นของจอ
+            // กับเส้นขอบให้แยกจาก sheet ได้ ตาม artboard "เพิ่มโปรเจกต์"
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: t.bg,
+                border: Border.all(color: t.lineSoft),
+                borderRadius: BorderRadius.circular(radiusTile),
+              ),
+              child: ProjectCardHeader(
+                project: project,
+                summary: summarizeTasks(const [], today: today()),
+                editable: false,
               ),
             ),
           ],

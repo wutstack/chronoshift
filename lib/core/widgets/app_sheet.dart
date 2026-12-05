@@ -14,6 +14,7 @@ Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) {
+  final duration = context.motion(motionSheet);
   return showModalBottomSheet<T>(
     context: context,
     // ต้องเป็น Navigator ราก ไม่งั้น sheet ที่เปิดจากในหน้าของ Lens จะถูก push
@@ -23,6 +24,11 @@ Future<T?> showAppSheet<T>({
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
+    sheetAnimationStyle: AnimationStyle(
+      duration: duration,
+      reverseDuration: duration,
+      curve: curveSheet,
+    ),
     builder: builder,
   );
 }
@@ -47,12 +53,19 @@ Widget sheetBarTextScale({required Widget child}) =>
     MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child);
 
 /// โครงของ sheet: มือจับ หัวข้อ เนื้อที่เลื่อนได้ และแถบปุ่มด้านล่าง
+///
+/// ฟอร์มบนโครงใหม่ของ Pop Bento (ticket 04) ตั้ง [closable] หัวข้อตัวใหญ่มีปุ่ม
+/// ปิดวงกลมทางขวา และมีไอคอน [icon] ในสี่เหลี่ยมสีของชนิดถ้าส่งมา sheet ที่ยัง
+/// ไม่ย้ายเป็นหัวข้อเล็กกับจุดสีแบบเดิม
 class SheetShell extends StatelessWidget {
   const SheetShell({
     required this.title,
     required this.accent,
     required this.children,
     this.bottomBar,
+    this.icon,
+    this.closable = false,
+    this.onClose,
     super.key,
   });
 
@@ -60,6 +73,15 @@ class SheetShell extends StatelessWidget {
   final PaletteColor accent;
   final List<Widget> children;
   final Widget? bottomBar;
+
+  /// ไอคอนของชนิด เช่น เครื่องหมายถูกของงาน ใช้คู่กับ [closable]
+  final IconData? icon;
+
+  /// มีปุ่มปิดวงกลมบนหัว แทนปุ่ม "ยกเลิก" ในแถบล่าง
+  final bool closable;
+
+  /// `null` = ปิด sheet ด้วย Navigator
+  final VoidCallback? onClose;
 
   /// เหนือคีย์บอร์ดเหลือน้อยกว่านี้ หัวข้อจะกินที่จนมองไม่เห็นช่องที่กำลังพิมพ์
   static const _minVisibleHeight = 420.0;
@@ -95,30 +117,38 @@ class SheetShell extends StatelessWidget {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: accent.hex,
+            if (closable)
+              _FormHeader(
+                title: title,
+                accent: accent,
+                icon: icon,
+                onClose: onClose,
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: accent.hex,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
           Flexible(
             child: SingleChildScrollView(
@@ -131,6 +161,104 @@ class SheetShell extends StatelessWidget {
           ),
           ?bottomBar,
         ],
+      ),
+    );
+  }
+}
+
+/// หัวของฟอร์มบนโครงใหม่: ไอคอนในสี่เหลี่ยมสีของชนิด หัวข้อ และปุ่มปิดวงกลม
+class _FormHeader extends StatelessWidget {
+  const _FormHeader({
+    required this.title,
+    required this.accent,
+    required this.icon,
+    required this.onClose,
+  });
+
+  final String title;
+  final PaletteColor accent;
+  final IconData? icon;
+  final VoidCallback? onClose;
+
+  static const _iconBox = 36.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final kind = icon;
+
+    // หัวไม่เลื่อนไปกับเนื้อฟอร์ม จำกัดตัวอักษรแบบเดียวกับแถบปุ่มล่าง
+    return sheetBarTextScale(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 4, 10, 8),
+        child: Row(
+          children: [
+            if (kind != null) ...[
+              ExcludeSemantics(
+                child: Container(
+                  width: _iconBox,
+                  height: _iconBox,
+                  decoration: BoxDecoration(
+                    color: accent.hex,
+                    borderRadius: BorderRadius.circular(radiusCheckbox + 2),
+                  ),
+                  child: Icon(kind, size: 20, color: t.inkOnAccent),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Semantics(
+                // Android ประกาศ heading จาก headingLevel เท่านั้น
+                // (docs/troubleshooting/talkback-heading-not-announced.md)
+                header: true,
+                headingLevel: 2,
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SheetCloseButton(
+              onTap: onClose ?? () => unawaited(Navigator.maybePop(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// ปุ่มปิดวงกลมมุมขวาบนของ sheet
+class SheetCloseButton extends StatelessWidget {
+  const SheetCloseButton({required this.onTap, super.key});
+
+  final VoidCallback onTap;
+
+  static const _size = 44.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Semantics(
+      button: true,
+      label: 'ปิด',
+      child: GestureDetector(
+        onTap: onTap,
+        child: MinTapTarget(
+          child: Container(
+            width: _size,
+            height: _size,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: t.sunk),
+            child: ExcludeSemantics(
+              child: Icon(Icons.close_rounded, size: 20, color: t.ink),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -154,10 +282,12 @@ class SheetField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final style = Theme.of(context).textTheme.labelSmall!;
+    final style = Theme.of(
+      context,
+    ).textTheme.labelLarge!.copyWith(fontWeight: FontWeight.w600);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -174,7 +304,13 @@ class SheetField extends StatelessWidget {
                   Text(label, style: style.copyWith(color: t.ink2)),
                   // บอกข้อมูลจริง เช่น จำนวนวันที่เหลือ จึงต้องอ่านออก
                   if (hint != null)
-                    Text(hint!, style: style.copyWith(color: t.ink2)),
+                    Text(
+                      hint!,
+                      style: style.copyWith(
+                        color: t.ink2,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -207,9 +343,9 @@ ThemeData sheetFieldTheme(
 
   return theme.copyWith(
     textSelectionTheme: TextSelectionThemeData(
-      cursorColor: accent.hex,
+      cursorColor: t.accentInk(accent),
       selectionColor: accent.hex.withValues(alpha: 0.3),
-      selectionHandleColor: accent.hex,
+      selectionHandleColor: t.accentInk(accent),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       // ตัวอย่างในช่องกรอกยาวกว่าช่องตอนตัวอักษรใหญ่ ต้องอ่านครบ ไม่ถูกตัด
@@ -222,10 +358,10 @@ ThemeData sheetFieldTheme(
       errorStyle: subtext.copyWith(color: error),
       errorMaxLines: 2,
       contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
-      enabledBorder: border(t.line),
-      focusedBorder: border(accent.hex, width: 1.5),
-      errorBorder: border(error),
-      focusedErrorBorder: border(error, width: 1.5),
+      enabledBorder: border(t.line, width: 1.5),
+      focusedBorder: border(t.accentInk(accent), width: 2),
+      errorBorder: border(error, width: 1.5),
+      focusedErrorBorder: border(error, width: 2),
     ),
   );
 }
@@ -539,6 +675,9 @@ void showAppMessage(ScaffoldMessengerState messenger, String message) {
 
 const _navBarClearance = 96.0;
 
+/// ความสูงของปุ่มหลักเต็มความกว้างในฟอร์มบนโครงใหม่และตัวเลือกวันที่
+const primaryButtonHeight = 56.0;
+
 /// ข้อความที่นับเวลาอ่านเฉพาะตอนผู้ใช้มองเห็นจริง แล้วค่อยปิดตัวเอง
 ///
 /// แถบลอยอยู่ใต้ modal ทุกชนิด ถ้าใช้เวลาตายตัว มันจะหมดเวลาไปใต้ sheet
@@ -647,10 +786,15 @@ class SheetSaveBar extends StatelessWidget {
     this.onDelete,
     this.onCancel,
     this.onDisabledTap,
+    this.accent,
     super.key,
   });
 
   final String label;
+
+  /// สีของชนิดบนปุ่มหลักของฟอร์มบนโครงใหม่ (ticket 04) ปุ่มสูงขึ้น
+  /// และใช้ตัวอักษรหัวข้อ `null` = ปุ่มพื้นทึบ `solid` ของฟอร์มที่ยังไม่ย้าย
+  final PaletteColor? accent;
 
   /// `null` = ยังบันทึกไม่ได้ (เช่น ชื่อยังว่าง)
   final VoidCallback? onSave;
@@ -665,7 +809,11 @@ class SheetSaveBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final text = Theme.of(context).textTheme;
     final enabled = onSave != null;
+    final fill = accent?.hex ?? t.solid;
+    final ink = accent == null ? t.solidFg : t.inkOnAccent;
+    final labelStyle = accent == null ? text.bodyLarge! : text.titleSmall!;
 
     return sheetBarTextScale(
       child: Padding(
@@ -727,13 +875,16 @@ class SheetSaveBar extends StatelessWidget {
                 child: GestureDetector(
                   onTap: onSave ?? onDisabledTap,
                   child: Container(
+                    constraints: BoxConstraints(
+                      minHeight: accent == null ? 0 : primaryButtonHeight,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       vertical: 15,
                       horizontal: 8,
                     ),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: enabled ? t.solid : t.sunk,
+                      color: enabled ? fill : t.sunk,
                       borderRadius: BorderRadius.circular(radiusButton),
                     ),
                     // ถ้าขึ้นบรรทัดใหม่ แถบจะสูงจนฟอร์มล้นตอนคีย์บอร์ดเปิด
@@ -741,8 +892,8 @@ class SheetSaveBar extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         label,
-                        style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                          color: enabled ? t.solidFg : t.ink3,
+                        style: labelStyle.copyWith(
+                          color: enabled ? ink : t.ink3,
                         ),
                       ),
                     ),

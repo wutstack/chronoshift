@@ -5,6 +5,7 @@ import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,8 +17,10 @@ Future<void> openTaskSheet(
   DateTime? defaultDate,
 }) {
   final tasks = context.read<TasksCubit>();
-  final projects = context.read<ProjectsCubit>().projectsOrEmpty;
-  final filterId = context.read<ProjectFilterCubit>().state;
+  final projectsCubit = context.read<ProjectsCubit>();
+  final filter = context.read<ProjectFilterCubit>();
+  final projects = projectsCubit.projectsOrEmpty;
+  final filterId = filter.state;
 
   void save(TaskDraft draft) {
     if (task == null) {
@@ -50,25 +53,39 @@ Future<void> openTaskSheet(
 
   return showAppSheet<void>(
     context: context,
-    builder: (sheetContext) => TaskFormSheet(
-      projects: projects,
-      task: task,
-      // งานใหม่เกิดในโปรเจกต์ที่ผู้ใช้กรองอยู่ ไม่ใช่ตกกล่องเข้าให้ต้องย้ายเอง
-      // ตัวกรองอาจเป็นกล่องเข้าหรือโปรเจกต์ที่ไม่มีแล้ว ถ้าส่งต่อตรง ๆ
-      // repository จะปฏิเสธตอนบันทึกใน unawaited() แล้วงานหายเงียบ ๆ
-      defaultProjectId: projects.any((p) => p.id == filterId) ? filterId : null,
-      defaultDate: defaultDate,
-      onSave: (draft) {
-        Navigator.of(sheetContext).pop();
-        save(draft);
-      },
-      onCancel: () => Navigator.of(sheetContext).pop(),
-      onDelete: task == null
-          ? null
-          : () {
-              Navigator.of(sheetContext).pop();
-              unawaited(tasks.delete(task.id));
-            },
+    // sheet อยู่บน Navigator ราก มองไม่เห็น provider ของหน้า ต้องส่ง cubit เอง
+    // รายการโปรเจกต์ตามฐานข้อมูลระหว่างเปิดอยู่ โปรเจกต์ที่สร้างจากชิป
+    // "+ โปรเจกต์ใหม่" หรือที่ซิงก์เข้ามาจะขึ้นเป็นชิปทันที
+    builder: (sheetContext) => BlocBuilder<ProjectsCubit, ProjectsState>(
+      bloc: projectsCubit,
+      builder: (_, _) => TaskFormSheet(
+        projects: projectsCubit.projectsOrEmpty,
+        task: task,
+        // งานใหม่เกิดในโปรเจกต์ที่ผู้ใช้กรองอยู่
+        // ไม่ใช่ตกกล่องเข้าให้ต้องย้ายเอง
+        // ตัวกรองอาจเป็นกล่องเข้าหรือโปรเจกต์ที่ไม่มีแล้ว ถ้าส่งต่อตรง ๆ
+        // repository จะปฏิเสธตอนบันทึกใน unawaited() แล้วงานหายเงียบ ๆ
+        defaultProjectId: projects.any((p) => p.id == filterId)
+            ? filterId
+            : null,
+        defaultDate: defaultDate,
+        onSave: (draft) {
+          Navigator.of(sheetContext).pop();
+          save(draft);
+        },
+        onCancel: () => Navigator.of(sheetContext).pop(),
+        onDelete: task == null
+            ? null
+            : () {
+                Navigator.of(sheetContext).pop();
+                unawaited(tasks.delete(task.id));
+              },
+        onCreateProject: () => showProjectSheet(
+          sheetContext,
+          projects: projectsCubit,
+          filter: filter,
+        ),
+      ),
     ),
   );
 }

@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../helpers/app_widget_fixture.dart';
+import '../../../helpers/date_picker_helpers.dart';
 
 /// เปิดแอปแล้วสลับไป Lens Time
 Future<void> pumpToTime(
@@ -607,14 +608,10 @@ void main() {
         currentDate.day + 1,
       );
       if (targetDate.month != currentDate.month) {
-        await tester.tap(find.byIcon(Icons.chevron_right).last);
+        await tester.tap(find.bySemanticsLabel('เดือนถัดไป'));
         await tester.pumpAndSettle();
       }
-      await tester.tap(
-        find.text('${targetDate.day}', skipOffstage: false).last,
-      );
-      await tester.tap(find.text('ตกลง', skipOffstage: false));
-      await tester.pumpAndSettle();
+      await pickDayAndConfirm(tester, '${targetDate.day}');
 
       await tapSave(tester);
 
@@ -643,14 +640,10 @@ void main() {
         currentDate.day + 1,
       );
       if (targetDate.month != currentDate.month) {
-        await tester.tap(find.byIcon(Icons.chevron_right).last);
+        await tester.tap(find.bySemanticsLabel('เดือนถัดไป'));
         await tester.pumpAndSettle();
       }
-      await tester.tap(
-        find.text('${targetDate.day}', skipOffstage: false).last,
-      );
-      await tester.tap(find.text('ตกลง', skipOffstage: false));
-      await tester.pumpAndSettle();
+      await pickDayAndConfirm(tester, '${targetDate.day}');
 
       await tapSave(tester, 'บันทึกการแก้ไข');
 
@@ -733,7 +726,12 @@ void main() {
       await tester.tap(find.text('เพิ่มงาน'));
       await tester.pumpAndSettle();
       expect(find.text('งานใหม่'), findsOneWidget);
-      expect(find.text(thaiFullDate(tomorrow)), findsNWidgets(3));
+      // หัววัน + วันเริ่มกับวันจบของฟอร์มที่แสดงชื่อวันแบบสั้น
+      expect(find.text(thaiFullDate(tomorrow)), findsOneWidget);
+      expect(
+        find.text(thaiWeekdayDate(tomorrow, today: today())),
+        findsNWidgets(2),
+      );
 
       await tester.enterText(find.byType(TextField).first, 'งานของพรุ่งนี้');
       await tester.pump();
@@ -773,10 +771,7 @@ void main() {
       await tester.pumpAndSettle();
       // วันที่ 15 กับ 16 มีครบทุกเดือน และอย่างน้อยหนึ่งวันไม่ใช่วันปัจจุบัน
       final target = current.day == 15 ? 16 : 15;
-      await tester.tap(find.text('$target'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('ตกลง'));
-      await tester.pumpAndSettle();
+      await pickDayAndConfirm(tester, '$target');
 
       expect(
         getIt<DayCubit>().state.date,

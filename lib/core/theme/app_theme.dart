@@ -79,7 +79,7 @@ ThemeData _buildTheme(AppTokens t) {
   final primary = t.dark ? spaceAccent.hex : spaceAccent.deep;
   final scheme = ColorScheme(
     brightness: t.dark ? Brightness.dark : Brightness.light,
-    // ตัวเลขบนวันที่เลือกในปฏิทินอยู่บนสีนี้
+    // ตัวควบคุมของ Material เช่น สวิตช์และนาฬิกาเลือกเวลา วาดด้วยสีนี้
     // เขียวมะนาวเป็นตัวอักษรบนพื้นขาวไม่ได้ ธีมสว่างจึงใช้เฉดเข้ม
     primary: primary,
     onPrimary: t.inkOnFill(primary),
@@ -136,14 +136,6 @@ ThemeData _buildTheme(AppTokens t) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(foregroundColor: t.inkOf(spaceAccent)),
     ),
-    datePickerTheme: DatePickerThemeData(
-      subHeaderForegroundColor: t.ink2,
-      todayForegroundColor: WidgetStateColor.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? scheme.onPrimary
-            : t.inkOf(spaceAccent),
-      ),
-    ),
     dialogTheme: DialogThemeData(
       backgroundColor: t.surface,
       surfaceTintColor: Colors.transparent,
@@ -172,6 +164,7 @@ TextTheme _displayRoles(TextTheme text) {
     headlineMedium: prompt(text.headlineMedium),
     headlineSmall: prompt(text.headlineSmall),
     titleLarge: prompt(text.titleLarge),
+    titleSmall: prompt(text.titleSmall),
   );
 }
 
@@ -227,6 +220,12 @@ TextTheme _textTheme(Color ink) => TextTheme(
     fontSize: 24,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
+    color: ink,
+  ),
+  // ปุ่มหลักของฟอร์ม และวันที่ในช่องวันที่ของฟอร์ม
+  titleSmall: TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
     color: ink,
   ),
   // หัวข้อรอง เช่น วันที่ในมุมมองรายวัน

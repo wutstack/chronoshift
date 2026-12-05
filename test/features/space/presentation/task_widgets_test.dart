@@ -4,7 +4,9 @@ import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/app_date_picker.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/date_status_chip.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
@@ -15,9 +17,11 @@ import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cu
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/project_form_sheet.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_picker.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_form_sheet.dart';
+import 'package:chronoshifts/features/space/presentation/widgets/task_group_card.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -106,7 +110,13 @@ Future<void> addProject(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).first, name);
   await tester.pump();
-  await tester.tap(find.text('บันทึก'));
+  // จอว่างของ Space มีปุ่มชื่อเดียวกันอยู่ใต้ sheet
+  await tester.tap(
+    find.descendant(
+      of: find.byType(ProjectFormSheet),
+      matching: find.text('สร้างโปรเจกต์'),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -163,6 +173,232 @@ void main() {
   });
 
   group('TaskFormSheet', () {
+    appTestWidgets('หัวฟอร์มมีไอคอนงานในสี่เหลี่ยมสี Space และปุ่มปิด', (
+      tester,
+    ) async {
+      var cancelled = 0;
+      await pumpInApp(
+        tester,
+        TaskFormSheet(
+          projects: const [],
+          onSave: (_) {},
+          onCancel: () => cancelled++,
+        ),
+      );
+
+      final iconBox = find.ancestor(
+        of: find.byIcon(Icons.check_rounded),
+        matching: find.byType(Container),
+      );
+      expect(
+        (tester.widget<Container>(iconBox.first).decoration! as BoxDecoration)
+            .color,
+        spaceAccent.hex,
+      );
+      expect(find.text('ยกเลิก'), findsNothing);
+      final save = tester.widget<Container>(
+        find
+            .ancestor(of: find.text('บันทึก'), matching: find.byType(Container))
+            .first,
+      );
+      expect(
+        (save.decoration! as BoxDecoration).color,
+        tester.element(find.text('บันทึก')).tokens.sunk,
+        reason: 'ชื่อยังว่าง ปุ่มยังเป็นสีปิด',
+      );
+
+      await tester.tap(find.bySemanticsLabel('ปิด'));
+      expect(cancelled, 1);
+    });
+
+    appTestWidgets('หัวข้อฟอร์มเป็น heading ที่ TalkBack ประกาศได้', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpInApp(
+        tester,
+        TaskFormSheet(projects: const [], onSave: (_) {}),
+      );
+
+      final title = tester.getSemantics(find.text('งานใหม่'));
+      expect(title, isSemantics(isHeader: true));
+      // Android ตั้ง isHeading จาก headingLevel เท่านั้น
+      // (docs/troubleshooting/talkback-heading-not-announced.md)
+      expect(title.getSemanticsData().headingLevel, 2);
+      handle.dispose();
+    });
+
+    appTestWidgets('ปุ่มบันทึกเต็มความกว้างเป็นสี Space เมื่อบันทึกได้', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        TaskFormSheet(projects: const [], task: _task(), onSave: (_) {}),
+      );
+
+      final button = find
+          .ancestor(
+            of: find.text('บันทึกการแก้ไข'),
+            matching: find.byType(Container),
+          )
+          .first;
+      expect(
+        (tester.widget<Container>(button).decoration! as BoxDecoration).color,
+        spaceAccent.hex,
+      );
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(56));
+    });
+
+    appTestWidgets('ปุ่มลัดตั้งวันเริ่มและวันจบในแตะเดียว แล้วบันทึกตามนั้น', (
+      tester,
+    ) async {
+      TaskDraft? draft;
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(
+          projects: const [],
+          task: _task(),
+          onSave: (value) => draft = value,
+        ),
+      );
+
+      final tomorrow = DateTime(
+        today().year,
+        today().month,
+        today().day + 1,
+      );
+      await tester.tap(find.text('พรุ่งนี้'));
+      await tester.pump();
+      expect(find.byType(AppDatePickerSheet), findsNothing);
+      expect(
+        find.text(thaiWeekdayDate(tomorrow, today: today())),
+        findsNWidgets(2),
+      );
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      expect(draft?.startDate, tomorrow);
+      expect(draft?.endDate, tomorrow);
+
+      await tester.tap(find.text('ยังไม่กำหนดวันที่'));
+      await tester.pump();
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      expect(draft?.startDate, isNull);
+      expect(draft?.endDate, isNull);
+    });
+
+    appTestWidgets('ช่องวันที่ล้างทีละข้างได้', (tester) async {
+      TaskDraft? draft;
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(
+          projects: const [],
+          task: _task(
+            startDate: DateTime(2026, 8, 24),
+            endDate: DateTime(2026, 8, 28),
+          ),
+          onSave: (value) => draft = value,
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('ล้างวันเริ่ม'));
+      await tester.pump();
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+
+      expect(draft?.startDate, isNull);
+      expect(draft?.endDate, DateTime(2026, 8, 28));
+    });
+
+    appTestWidgets('ชิปโปรเจกต์ใหม่เลือกโปรเจกต์ที่เพิ่งสร้างให้ทันที', (
+      tester,
+    ) async {
+      TaskDraft? draft;
+      var asked = 0;
+      final created = _project(id: 'new', name: 'โปรเจกต์ที่เพิ่งสร้าง');
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(
+          projects: [_project()],
+          onSave: (value) => draft = value,
+          onCreateProject: () async {
+            asked++;
+            return created;
+          },
+        ),
+      );
+
+      final chip = find.bySemanticsLabel('สร้างโปรเจกต์ใหม่');
+      expect(chip, findsOneWidget);
+      expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+      await tester.tap(chip);
+      await tester.pump();
+
+      expect(asked, 1);
+      // รายการจากฐานข้อมูลยังไม่ตามมา ชิปของโปรเจกต์ใหม่ต้องขึ้นแล้ว
+      expect(find.text('โปรเจกต์ที่เพิ่งสร้าง'), findsOneWidget);
+      expect(
+        tester.getSemantics(
+          find.ancestor(
+            of: find.text('โปรเจกต์ที่เพิ่งสร้าง'),
+            matching: find.byType(Semantics),
+          ).first,
+        ),
+        isSemantics(isSelected: true),
+      );
+
+      await tester.enterText(_titleField, 'งานแรกของโปรเจกต์');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      expect(draft?.projectId, 'new');
+    });
+
+    appTestWidgets('ปิดฟอร์มโปรเจกต์ไปเฉย ๆ โปรเจกต์ที่เลือกไม่เปลี่ยน', (
+      tester,
+    ) async {
+      TaskDraft? draft;
+      await _pumpTallTaskForm(
+        tester,
+        TaskFormSheet(
+          projects: [_project()],
+          defaultProjectId: 'p1',
+          onSave: (value) => draft = value,
+          onCreateProject: () async => null,
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('สร้างโปรเจกต์ใหม่'));
+      await tester.pump();
+      await tester.enterText(_titleField, 'งาน');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      expect(draft?.projectId, 'p1');
+    });
+
+    appTestWidgets('ปุ่มล้างชื่องาน ล้างแล้วเตือนและพาเคอร์เซอร์กลับ', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        TaskFormSheet(projects: const [], task: _task(), onSave: (_) {}),
+      );
+
+      await tester.tap(find.bySemanticsLabel('ล้างชื่องาน'));
+      await tester.pump();
+
+      expect(_editable(tester, _titleField).controller.text, isEmpty);
+      expect(find.text('ใส่ชื่องานก่อนบันทึก'), findsOneWidget);
+      expect(_hasFocus(tester, _titleField), isTrue);
+    });
+
+    appTestWidgets('ไม่ส่ง onCreateProject มา ไม่มีชิปโปรเจกต์ใหม่', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        TaskFormSheet(projects: const [], onSave: (_) {}),
+      );
+
+      expect(find.bySemanticsLabel('สร้างโปรเจกต์ใหม่'), findsNothing);
+    });
+
     appTestWidgets('ชื่อยังว่าง กดบันทึกไม่ได้', (tester) async {
       var saved = 0;
       await pumpInApp(
@@ -374,7 +610,8 @@ void main() {
 
         expect(find.text('รายละเอียดงาน'), findsOneWidget);
         expect(find.text('หมายเหตุ'), findsOneWidget);
-        expect(find.text('ไม่บังคับ'), findsNWidgets(2));
+        // วันที่ รายละเอียดงาน และหมายเหตุ
+        expect(find.text('ไม่บังคับ'), findsNWidgets(3));
 
         for (final field in [_detailField, _noteField]) {
           final editable = _editable(tester, field);
@@ -520,7 +757,11 @@ void main() {
           .decoration;
       expect(decoration.filled, isTrue);
       expect(decoration.enabledBorder, isA<OutlineInputBorder>());
-      expect(decoration.focusedBorder?.borderSide.color, spaceAccent.hex);
+      expect(
+        decoration.focusedBorder?.borderSide.color,
+        tester.element(_detailField).tokens.accentInk(spaceAccent),
+      );
+      expect(decoration.focusedBorder?.borderSide.width, 2);
     });
 
     appTestWidgets('กดลบต้องยืนยันก่อน', (tester) async {
@@ -926,6 +1167,86 @@ void main() {
       configureDependencies(database: AppDatabase(NativeDatabase.memory()));
     });
 
+    appTestWidgets('สร้างโปรเจกต์จากในฟอร์มงาน แล้วงานไปอยู่ในโปรเจกต์นั้น', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpToSpace(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(LensNavBar),
+          matching: find.byIcon(Icons.add_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(_titleField, 'ร่างหน้าแรก');
+      await tester.pump();
+
+      await tester.tap(find.bySemanticsLabel('สร้างโปรเจกต์ใหม่'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProjectFormSheet), findsOneWidget);
+      expect(find.byType(TaskFormSheet), findsOneWidget, reason: 'ซ้อนอยู่');
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(ProjectFormSheet),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'เว็บใหม่',
+      );
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ProjectFormSheet),
+          matching: find.text('สร้างโปรเจกต์'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProjectFormSheet), findsNothing);
+      final chip = find.descendant(
+        of: find.byType(ProjectPicker),
+        matching: find.text('เว็บใหม่'),
+      );
+      expect(chip, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(TaskFormSheet), matching: _titleField),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: _titleField,
+                matching: find.byType(EditableText),
+              ),
+            )
+            .controller
+            .text,
+        'ร่างหน้าแรก',
+        reason: 'ชื่องานที่พิมพ์ไว้ยังอยู่',
+      );
+
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      expect(getIt<ProjectsCubit>().projectsOrEmpty.single.name, 'เว็บใหม่');
+      // งานอยู่ในการ์ดของโปรเจกต์ใหม่ ไม่ใช่กล่องเข้า
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('ร่างหน้าแรก'),
+            matching: find.byType(TaskGroupCard),
+          ),
+          matching: find.text('เว็บใหม่'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     appTestWidgets('เพิ่มงานจากปุ่ม + แล้วมันโผล่ใต้กล่องเข้าทันที', (
       tester,
     ) async {
@@ -1281,13 +1602,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('แก้ไขงาน'), findsOneWidget);
 
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
       expect(find.text('แก้ไขงาน'), findsNothing);
       expect(find.text('ยังไม่ลบ'), findsOneWidget);
     });
 
-    appTestWidgets('แตะยกเลิกในฟอร์มงาน ไม่มีงานใหม่เกิดขึ้น', (tester) async {
+    appTestWidgets('แตะปุ่มปิดในฟอร์มงาน ไม่มีงานใหม่เกิดขึ้น', (tester) async {
       await pumpToSpace(tester);
       await tester.tap(
         find.descendant(
@@ -1299,7 +1620,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'เปลี่ยนใจ');
       await tester.pump();
 
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
 
       expect(find.text('งานใหม่'), findsNothing);

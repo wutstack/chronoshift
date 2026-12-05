@@ -269,6 +269,7 @@ class _EventFormSheetState extends State<EventFormSheet> {
               child: ProjectPicker(
                 projects: widget.projects,
                 selectedId: _projectId,
+                accent: timeAccent,
                 onSelect: (id) => setState(() => _projectId = id),
               ),
             ),
@@ -276,6 +277,8 @@ class _EventFormSheetState extends State<EventFormSheet> {
             label: 'วันที่',
             child: AppDateField(
               value: _date,
+              pickerTitle: 'วันที่ของนัด',
+              accent: timeAccent,
               // นัดที่ไม่มีวันที่ไม่มีความหมาย ต่างจากงานที่ยังไม่มีกำหนดได้
               onChanged: (value) => setState(() => _date = value!),
             ),

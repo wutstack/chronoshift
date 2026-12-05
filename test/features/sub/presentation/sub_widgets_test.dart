@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../helpers/app_widget_fixture.dart';
+import '../../../helpers/date_picker_helpers.dart';
 
 final _utc = DateTime.utc(2026, 8, 23);
 
@@ -604,10 +605,7 @@ void main() {
       await tester.ensureVisible(dateField);
       await tester.tap(dateField);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('1').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('ตกลง'));
-      await tester.pumpAndSettle();
+      await pickDayAndConfirm(tester, '1');
 
       await tester.ensureVisible(find.text('บันทึก'));
       await tester.tap(find.text('บันทึก'));

@@ -236,6 +236,91 @@ void main() {
           expect(contrastRatio(t.ink3, base), greaterThanOrEqualTo(3));
         }
       });
+
+      void expectMark(Color fg, Color bg, String why) => expect(
+        contrastRatio(fg, bg),
+        greaterThanOrEqualTo(3),
+        reason: '$name: $why',
+      );
+
+      // ticket 04: โครงฟอร์มร่วม ตัวเลือกวันที่ และฟอร์มงาน/โปรเจกต์
+      test('หัวฟอร์ม ปุ่มปิด ป้ายเหนือช่อง และปุ่มหลักอ่านออก', () {
+        expectText(t.ink, t.surface, 'หัวข้อฟอร์ม');
+        expectText(t.ink2, t.surface, 'ป้ายเหนือช่องและไม่บังคับ');
+        expectText(t.ink, t.sunk, 'ปุ่มปิดวงกลม');
+        for (final lens in Lens.values) {
+          final accent = lens.accent;
+          expectMark(t.inkOnAccent, accent.hex, 'ไอคอนชนิด ${lens.name}');
+          expectText(t.inkOnAccent, accent.hex, 'ปุ่มหลัก ${lens.name}');
+        }
+      });
+
+      test('ขอบช่องที่โฟกัสเห็นบนพื้นช่องและพื้น sheet', () {
+        for (final lens in Lens.values) {
+          final stroke = t.accentInk(lens.accent);
+          expectMark(stroke, t.inset, 'ขอบโฟกัส ${lens.name} บนช่อง');
+          expectMark(stroke, t.surface, 'ขอบโฟกัส ${lens.name} บน sheet');
+          // ป้ายของช่องวันที่ที่กำลังตั้งในตัวเลือก
+          expectText(stroke, t.inset, 'ชื่อช่องที่กำลังตั้ง ${lens.name}');
+        }
+      });
+
+      test('ปุ่มลัดและชิปโปรเจกต์อ่านออกทั้งตอนเลือกและไม่เลือก', () {
+        expectText(t.ink, t.sunk, 'ปุ่มลัดที่ไม่ได้เลือก');
+        expectText(t.ink, t.surface, 'ชิปโปรเจกต์ที่ไม่ได้เลือก');
+        expectText(t.ink2, t.surface, 'ชิป + โปรเจกต์ใหม่');
+        expectMark(t.controlBorder, t.surface, 'เส้นประของชิปโปรเจกต์ใหม่');
+        for (final lens in [Lens.space, Lens.time, Lens.sub]) {
+          expectText(t.inkOnAccent, lens.accent.hex, 'เลือกแล้ว ${lens.name}');
+        }
+        for (final color in projectColors) {
+          final border = t.swatchBorderOf(color);
+          expectMark(border ?? color.hex, t.surface, 'จุดสีบนชิป ${color.id}');
+        }
+      });
+
+      test('ช่องวันเริ่ม/วันจบและจำนวนวันอ่านออก', () {
+        expectText(t.ink, t.inset, 'วันที่ในช่อง');
+        expectText(t.ink2, t.inset, 'ชื่อช่องและยังไม่กำหนดวันที่');
+        expectText(t.ink2, t.surface, 'ช่องว่างเส้นประ');
+        expectMark(t.controlBorder, t.surface, 'เส้นประของช่องว่าง');
+        expectText(t.ink2, t.sunk, 'จำนวนวัน');
+        expectMark(t.ink3, t.inset, 'ปุ่มล้างช่อง');
+      });
+
+      test('วันในปฏิทินอ่านออกทุกสถานะ', () {
+        expectText(t.ink3, t.surface, 'หัวคอลัมน์ จ–อา');
+        expectText(t.ink, t.surface, 'เลขวัน');
+        expectText(t.ink, t.sunk, 'ลูกศรเปลี่ยนเดือน');
+        for (final lens in [Lens.space, Lens.time, Lens.sub]) {
+          final accent = lens.accent;
+          final band = over(t.rangeBandOf(accent), t.surface);
+          expectText(t.ink, band, 'วันในแถบช่วง ${lens.name}');
+          expectText(t.inkOnAccent, accent.hex, 'วันที่เลือก ${lens.name}');
+          // จุดบอกวันนี้ต้องเห็นทั้งบนพื้นปกติ บนแถบช่วง และในวงที่เลือก
+          expectMark(t.accentInk(todayAccent), band, 'วันนี้ในแถบ');
+          expectMark(t.inkOnAccent, accent.hex, 'วันนี้ในวงที่เลือก');
+        }
+        expectMark(t.accentInk(todayAccent), t.surface, 'จุดบอกวันนี้');
+      });
+
+      test('วงสีสำเร็จรูป วงที่เลือก และแผงกำหนดเองเห็นชัด', () {
+        expectText(t.ink2, t.surface, 'ชื่อสีใต้วง');
+        expectText(t.ink, t.surface, 'ชื่อสีที่เลือก');
+        expectMark(t.ink, t.surface, 'วงล้อมสีที่เลือก');
+        for (final color in projectColors) {
+          expectMark(
+            t.swatchBorderOf(color) ?? color.hex,
+            t.surface,
+            'วงสี ${color.id}',
+          );
+          expectMark(t.inkOnFill(color.hex), color.hex, 'ถูกบนวง ${color.id}');
+        }
+        expectText(t.ink2, t.inset, 'ชื่อแถบในแผงกำหนดเอง');
+        expectText(t.ink2, t.bg, 'ระดับความเข้มที่ไม่ได้เลือก');
+        expectMark(t.controlBorder, t.inset, 'ขอบตัวเลือกความเข้ม');
+        expectText(t.solidFg, t.solid, 'ระดับความเข้มที่เลือก');
+      });
     });
   }
 }

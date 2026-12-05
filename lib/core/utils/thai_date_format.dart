@@ -25,6 +25,33 @@ String thaiMonth(DateTime date) => DateFormat('MMM', _thai).format(date);
 /// ชื่อวันเต็ม เช่น `วันอังคาร`
 String thaiWeekday(DateTime date) => DateFormat('EEEE', _thai).format(date);
 
+/// ชื่อวันแบบสั้นที่สุด เช่น `พฤ` ใช้เป็นหัวคอลัมน์ของปฏิทิน
+String thaiWeekdayNarrow(DateTime date) =>
+    DateFormat('EEEEE', _thai).format(date);
+
+/// เดือนเต็มพร้อมปี พ.ศ. เช่น `ธันวาคม 2569` ใช้เป็นหัวของปฏิทิน
+String thaiMonthYear(DateTime date) =>
+    '${DateFormat('MMMM', _thai).format(date)} ${buddhistYear(date)}';
+
+/// วันที่ที่อ่านออกเสียงได้ครบ เช่น `วันพฤหัสบดีที่ 3 ธันวาคม 2569`
+/// ใช้กับ screen reader ไม่ใช่ข้อความบนจอ
+String thaiSpokenDate(DateTime date) =>
+    "${DateFormat("EEEE'ที่' d MMMM", _thai).format(date)} "
+    '${buddhistYear(date)}';
+
+/// วันที่แบบสั้น ใส่ปี พ.ศ. เมื่อไม่ใช่ปีของ [today] เช่น `3 ธ.ค.` หรือ
+/// `1 ม.ค. 2570`
+String thaiDayOfYear(DateTime date, {required DateTime today}) =>
+    date.year == today.year
+    ? thaiDay(date)
+    : '${thaiDay(date)} ${buddhistYear(date)}';
+
+/// วันที่พร้อมชื่อวันแบบสั้น เช่น `พฤ. 3 ธ.ค.` ใส่ปี พ.ศ. เมื่อไม่ใช่ปีของ
+/// [today] เช่น `ศ. 1 ม.ค. 2570`
+String thaiWeekdayDate(DateTime date, {required DateTime today}) =>
+    '${DateFormat('E', _thai).format(date)} '
+    '${thaiDayOfYear(date, today: today)}';
+
 /// ช่วงวันที่แบบย่อ คืน `null` เมื่อไม่มีวันที่ทั้งสองฝั่ง
 ///
 /// - `9 มิ.ย.` — มีข้างเดียว หรือเป็นวันเดียวกัน

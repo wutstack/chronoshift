@@ -195,6 +195,17 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// "Space" ธีมสว่างใช้สีพื้นหลังของจอ
   Color get cardBand => dark ? const Color(0xFF13131A) : bg;
 
+  /// สีของชนิดเมื่อเป็นตัวอักษร เส้น หรือเครื่องหมายบนพื้นของธีม
+  /// เช่น ขอบช่องที่โฟกัส และจุดบอกวันนี้ในปฏิทิน
+  ///
+  /// ธีมมืดใช้สีสด ([PaletteColor.light] ของ Time/Sub สว่างกว่า `hex` นิดหนึ่ง)
+  /// ธีมสว่างใช้ [PaletteColor.deep] เพราะสีสดส่วนใหญ่จางเกินบนพื้นขาว
+  Color accentInk(PaletteColor color) => dark ? color.light : color.deep;
+
+  /// แถบโยงช่วงวันในปฏิทิน วางหลังเลขวันที่ใช้ [ink]
+  Color rangeBandOf(PaletteColor color) =>
+      dark ? color.hex.withValues(alpha: 0.18) : color.soft;
+
   /// เส้นขอบของสี่เหลี่ยมสีโปรเจกต์บนพื้นของธีม
   ///
   /// ธีมมืดไม่ต้องมี สีสดทุกสีเด่นบนพื้นเกือบดำอยู่แล้ว ธีมสว่างใช้ [inkOf]

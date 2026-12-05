@@ -392,7 +392,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('แก้ไขโปรเจกต์'), findsOneWidget);
 
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
       expect(find.text('งานในเว็บ'), findsOneWidget);
     });
@@ -453,7 +453,7 @@ void main() {
       await tester.tap(find.text('เพิ่มงานแรก'));
       await tester.pumpAndSettle();
       expect(find.text('งานใหม่'), findsOneWidget);
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('สร้างโปรเจกต์'));

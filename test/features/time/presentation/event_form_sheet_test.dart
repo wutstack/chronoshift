@@ -9,6 +9,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../helpers/date_picker_helpers.dart';
+
 final _defaultDate = DateTime(2026, 8, 26);
 final _utc = DateTime.utc(2026, 8, 23);
 
@@ -203,10 +205,8 @@ void main() {
         find.bySemanticsLabel('เลือกวันที่ ปัจจุบันคือ 26 ส.ค. 2569'),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('28'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('ตกลง'));
-      await tester.pumpAndSettle();
+      expect(find.text('วันที่ของนัด'), findsOneWidget);
+      await pickDayAndConfirm(tester, '28');
 
       expect(find.text('28 ส.ค. 2569'), findsOneWidget);
 

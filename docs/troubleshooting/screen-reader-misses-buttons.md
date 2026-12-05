@@ -72,3 +72,13 @@ Regression: `today_page_test.dart` ตรวจว่ากรอบของ "�
 
 Regression: `space_page_test.dart` "การ์ดที่มีงานเดียว แถวงานเป็นโหนดของตัวเอง ไม่กินทั้งการ์ด" ถอด `container` แล้วล้ม (`Expected: a value less than <115.0> Actual: <155.0>`)
 
+## อาการ 5: ปฏิทินบอก "In list. 35 items" ทั้งที่เดือนมี 31 วัน (2026-12-05)
+
+พบใน Android smoke ของ pop-bento ticket 04 ด้วย TalkBack (log `Speaking fragment text`): แตะวันที่ 10 ในตัวเลือกวันที่ของเดือนธันวาคม 2569 แล้วได้ยิน "วันพฤหัสบดีที่ 10 ธันวาคม 2569 · Button. In list. 35 items"
+
+สาเหตุ: ตารางวันเป็น `GridView.builder` ที่มีช่องว่างก่อนวันที่ 1 และหลังวันสุดท้ายให้ครบแถว (1 + 31 + 3 = 35) `GridView` นับทุกช่องเป็นรายการและห่อแต่ละช่องด้วย `IndexedSemantics` ตามลำดับช่อง ลำดับของวันจึงเลื่อนไปตามช่องว่างด้วย
+
+แก้: `addSemanticIndexes: false` กับ `semanticChildCount` เท่าจำนวนวัน และวาง `IndexedSemantics(index: วันที่ - 1)` ไว้ใต้ `Semantics(container: true)` ของวัน (ถ้าวางไว้นอก container ค่า index ไม่ถึงโหนดของวัน `indexInParent` เป็น `null`) build ใหม่แล้ว TalkBack อ่าน "In list. 31 items"
+
+Regression: `app_date_picker_test.dart` "ตารางวันเป็นรายการเท่าจำนวนวัน ไม่นับช่องว่าง" ถอดสองบรรทัดนั้นแล้วล้ม
+

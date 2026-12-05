@@ -160,7 +160,11 @@ class _DateNavigator extends StatelessWidget {
   final ValueChanged<DateTime> onSelectDate;
 
   Future<void> _pick(BuildContext context) async {
-    final picked = await pickAppDate(context, initial: date);
+    final picked = await pickAppDate(
+      context,
+      initial: date,
+      accent: timeAccent,
+    );
     if (picked != null) onSelectDate(picked);
   }
 

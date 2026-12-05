@@ -370,7 +370,10 @@ void main() {
       expect(find.text('งานใหม่'), findsOneWidget);
       // วันเริ่มและวันจบ
       expect(
-        find.descendant(of: form, matching: find.text(thaiFullDate(_today))),
+        find.descendant(
+          of: form,
+          matching: find.text(thaiWeekdayDate(_today, today: _today)),
+        ),
         findsNWidgets(2),
       );
 

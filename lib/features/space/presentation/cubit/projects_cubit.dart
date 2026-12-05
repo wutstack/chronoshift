@@ -49,7 +49,8 @@ class ProjectsCubit extends Cubit<ProjectsState> {
     );
   }
 
-  Future<void> create({
+  /// คืนโปรเจกต์ที่สร้าง ฟอร์มงานที่เปิดฟอร์มนี้ซ้อนจะเลือกโปรเจกต์ใหม่ให้เลย
+  Future<Project> create({
     required String name,
     required String color,
     DateTime? startDate,

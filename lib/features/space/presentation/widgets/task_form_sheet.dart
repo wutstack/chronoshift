@@ -33,6 +33,7 @@ class TaskFormSheet extends StatefulWidget {
     this.defaultDate,
     this.onDelete,
     this.onCancel,
+    this.onCreateProject,
     super.key,
   });
 
@@ -50,7 +51,13 @@ class TaskFormSheet extends StatefulWidget {
 
   /// เรียกหลังผู้ใช้ยืนยันแล้วเท่านั้น
   final VoidCallback? onDelete;
+
+  /// ปุ่มปิดบนหัวฟอร์ม `null` = ปิดด้วย Navigator
   final VoidCallback? onCancel;
+
+  /// ชิป "+ โปรเจกต์ใหม่" เปิดฟอร์มโปรเจกต์ คืนโปรเจกต์ที่สร้าง หรือ `null`
+  /// เมื่อผู้ใช้ปิดไป `null` = ไม่มีชิปนี้
+  final Future<Project?> Function()? onCreateProject;
 
   @override
   State<TaskFormSheet> createState() => _TaskFormSheetState();
@@ -87,7 +94,20 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
   bool _titleTouched = false;
   bool _submitAttempted = false;
 
+  /// โปรเจกต์ที่เพิ่งสร้างจากชิป "+ โปรเจกต์ใหม่" รายการจากฐานข้อมูลอาจยัง
+  /// ตามมาไม่ทัน ชิปต้องขึ้นทันทีพร้อมถูกเลือกไว้
+  Project? _created;
+
   bool get _isEditing => widget.task != null;
+
+  List<Project> get _projects {
+    final created = _created;
+    final projects = widget.projects;
+    if (created == null || projects.any((p) => p.id == created.id)) {
+      return projects;
+    }
+    return [...projects, created];
+  }
 
   DateRangeError? get _rangeError => validateDateRange(_start, _end);
 
@@ -126,6 +146,15 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
     _titleFocus.requestFocus();
   }
 
+  Future<void> _createProject() async {
+    final created = await widget.onCreateProject!();
+    if (created == null || !mounted) return;
+    setState(() {
+      _created = created;
+      _projectId = created.id;
+    });
+  }
+
   Future<void> _confirmDelete() async {
     final confirmed = await confirmSheetDelete(
       context,
@@ -154,11 +183,14 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
       child: SheetShell(
         title: _isEditing ? 'แก้ไขงาน' : 'งานใหม่',
         accent: spaceAccent,
+        icon: Icons.check_rounded,
+        closable: true,
+        onClose: widget.onCancel,
         bottomBar: SheetSaveBar(
           label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
+          accent: spaceAccent,
           onSave: _canSave ? _submit : null,
           onDisabledTap: _revealErrors,
-          onCancel: widget.onCancel,
           onDelete: widget.onDelete == null
               ? null
               : () => unawaited(_confirmDelete()),
@@ -181,16 +213,23 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
           SheetField(
             label: 'โปรเจกต์',
             child: ProjectPicker(
-              projects: widget.projects,
+              projects: _projects,
               selectedId: _projectId,
               onSelect: (id) => setState(() => _projectId = id),
+              onCreate: widget.onCreateProject == null
+                  ? null
+                  : () => unawaited(_createProject()),
             ),
           ),
           AppDateRangeFields(
             start: _start,
             end: _end,
-            onStartChanged: (value) => setState(() => _start = value),
-            onEndChanged: (value) => setState(() => _end = value),
+            pickerTitle: 'วันที่ของงาน',
+            showShortcuts: true,
+            onChanged: (value) => setState(() {
+              _start = value.start;
+              _end = value.end;
+            }),
           ),
           if (_rangeError != null)
             const SheetError('วันจบต้องไม่มาก่อนวันเริ่ม'),

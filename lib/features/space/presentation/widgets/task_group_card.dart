@@ -227,14 +227,15 @@ class _TaskGroupCardState extends State<TaskGroupCard>
 
 /// หัวการ์ดโปรเจกต์: สี่เหลี่ยมสีโปรเจกต์ ชื่อ และจำนวนงานค้าง
 ///
-/// เป็น heading ให้ screen reader กระโดดไปทีละโปรเจกต์ได้ ฟอร์มโปรเจกต์ (ticket
-/// 04) จะใช้ตัวเดียวกันนี้เป็นการ์ดตัวอย่าง
+/// เป็น heading ให้ screen reader กระโดดไปทีละโปรเจกต์ได้ ฟอร์มโปรเจกต์
+/// ใช้ตัวเดียวกันนี้เป็นการ์ดตัวอย่าง (ticket 04) โดยไม่มีปุ่มแก้ไข
 class ProjectCardHeader extends StatelessWidget {
   const ProjectCardHeader({
     required this.project,
     required this.summary,
     this.collapsed = false,
     this.onToggleCollapsed,
+    this.editable = true,
     super.key,
   });
 
@@ -245,6 +246,9 @@ class ProjectCardHeader extends StatelessWidget {
 
   /// `null` = ยุบไม่ได้
   final VoidCallback? onToggleCollapsed;
+
+  /// มีปุ่มดินสอแก้โปรเจกต์ไหม การ์ดตัวอย่างในฟอร์มโปรเจกต์ไม่มี
+  final bool editable;
 
   /// ชื่อโปรเจกต์ต้องเหลือกว้างอย่างน้อยเท่านี้ (ขยายตามตัวอักษร) จำนวนงาน
   /// ถึงวางข้างชื่อได้ ไม่งั้นจำนวนลงไปอยู่บรรทัดย่อยใต้ชื่อ
@@ -275,8 +279,9 @@ class ProjectCardHeader extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     final metaStyle = text.bodySmall!.copyWith(color: t.ink2);
+    final canEdit = current != null && editable;
     final trailing =
-        (current == null ? 0.0 : 48.0) + (toggle == null ? 0.0 : _chevronWidth);
+        (canEdit ? 48.0 : 0.0) + (toggle == null ? 0.0 : _chevronWidth);
 
     final header = Padding(
       padding: EdgeInsets.fromLTRB(16, 12, trailing > 0 ? 4 : 16, 12),
@@ -334,7 +339,8 @@ class ProjectCardHeader extends StatelessWidget {
                 const SizedBox(width: 10),
                 ExcludeSemantics(child: Text(count, style: countStyle)),
               ],
-              if (current != null) _EditProjectButton(project: current),
+              if (current != null && editable)
+                _EditProjectButton(project: current),
               if (toggle != null)
                 ExcludeSemantics(
                   child: SizedBox(

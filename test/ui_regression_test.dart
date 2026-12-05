@@ -10,6 +10,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
+import 'package:chronoshifts/core/widgets/app_date_picker.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/app_time_field.dart';
 import 'package:chronoshifts/core/widgets/settings_row.dart';
@@ -51,6 +52,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/widgets/text_width_test.dart' show NonlinearScaler;
 import 'helpers/app_fonts.dart';
 import 'helpers/app_widget_fixture.dart';
+import 'helpers/date_picker_helpers.dart';
 
 final _utc = DateTime.utc(2026);
 final _day = DateTime(2026, 11, 7);
@@ -414,7 +416,7 @@ void main() {
 
       _activate(tester, find.bySemanticsLabel(RegExp('เปิดปฏิทิน')));
       await _settle(tester);
-      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(find.byType(AppDatePickerSheet), findsOneWidget);
       handle.dispose();
     });
 
@@ -553,10 +555,13 @@ void main() {
         ),
       );
 
-      final fields = find.byType(AppDateField);
+      final start = find.bySemanticsLabel(RegExp('^วันเริ่ม '));
+      final end = find.bySemanticsLabel(RegExp('^วันจบ '));
+      expect(tester.getTopLeft(start).dy, tester.getTopLeft(end).dy);
+      expect(find.text('7 พ.ย.'), findsNothing);
       expect(
-        tester.getTopLeft(fields.first).dy,
-        tester.getTopLeft(fields.last).dy,
+        find.text(thaiWeekdayDate(_day, today: today())),
+        findsNWidgets(2),
       );
     });
 
@@ -747,8 +752,10 @@ void main() {
     });
   });
 
-  group('picker ของ Material', () {
-    testWidgets('ปฏิทินที่ตัวอักษร 200% ยังวาดเลขวันครบ', (tester) async {
+  group('ตัวเลือกวันที่ของแอป ตัวอักษร 200%', () {
+    testWidgets('ตารางวันจำกัดตัวอักษรที่ 130% เลขวันสองหลักไม่ล้นวง', (
+      tester,
+    ) async {
       _setView(tester, width: 320, height: 640, scale: 2);
       await tester.pumpWidget(
         _app(AppDateField(value: _day, onChanged: (_) {})),
@@ -757,11 +764,14 @@ void main() {
       await _settle(tester);
 
       expect(
-        MediaQuery.textScalerOf(tester.element(find.text('10'))).scale(10),
+        MediaQuery.textScalerOf(tester.element(pickerDay('10'))).scale(10),
         lessThanOrEqualTo(13),
       );
+      expect(tester.takeException(), isNull);
     });
+  });
 
+  group('picker ของ Material', () {
     testWidgets('นาฬิกาที่ตัวอักษร 200% เลขไม่ทับกัน', (tester) async {
       _setView(tester, width: 320, height: 640, scale: 2);
       await tester.pumpWidget(
@@ -819,8 +829,9 @@ void main() {
         ),
       );
 
-      expect(theme.textSelectionTheme.selectionHandleColor, subAccent.hex);
-      expect(theme.textSelectionTheme.cursorColor, subAccent.hex);
+      // ธีมสว่าง ชมพูสดจางเกินบนพื้นช่อง ใช้เฉดเข้มของสีเดียวกัน
+      expect(theme.textSelectionTheme.selectionHandleColor, subAccent.deep);
+      expect(theme.textSelectionTheme.cursorColor, subAccent.deep);
     });
   });
 
@@ -1028,55 +1039,71 @@ void main() {
   });
 
   group('ปฏิทิน 320px ตัวอักษร 130%', () {
-    Future<void> openCalendar(WidgetTester tester, double width) async {
+    final title = find.text('พฤศจิกายน 2569');
+
+    Future<void> openCalendar(
+      WidgetTester tester,
+      double width, {
+      ValueChanged<DateTime?>? onChanged,
+    }) async {
       _setView(tester, width: width, height: 640, scale: 1.3);
       await tester.pumpWidget(
-        _app(AppDateField(value: DateTime(2026, 11, 3), onChanged: (_) {})),
+        _app(
+          AppDateField(
+            value: DateTime(2026, 11, 3),
+            onChanged: onChanged ?? (_) {},
+          ),
+        ),
       );
       await tester.tap(find.byType(AppDateField));
       await _settle(tester);
     }
 
-    testWidgets('ชื่อเดือนยาวสุดไม่ถูกตัด', (tester) async {
+    testWidgets('ชื่อเดือนยาวสุดไม่ถูกตัด และไม่ทับปุ่มเปลี่ยนเดือน', (
+      tester,
+    ) async {
       await openCalendar(tester, 320);
-      expect(find.text('พฤศจิกายน 2026'), findsOneWidget);
-      expect(_truncated(tester), isNot(contains('พฤศจิกายน 2026')));
+      expect(title, findsOneWidget);
+      expect(_truncated(tester), isNot(contains('พฤศจิกายน 2569')));
+      expect(
+        tester.getRect(title).right,
+        lessThanOrEqualTo(
+          tester.getRect(find.bySemanticsLabel('เดือนก่อนหน้า')).left,
+        ),
+      );
     });
 
     testWidgets('ย่อเท่าที่จำเป็น ยังใหญ่กว่าขนาดปกติ', (tester) async {
       await openCalendar(tester, 320);
-      final label = tester.renderObject<RenderParagraph>(
-        find.text('พฤศจิกายน 2026'),
-      );
-      final size = label.textScaler.scale(label.text.style!.fontSize!);
-      expect(size, greaterThan(14));
+      final label = tester.renderObject<RenderParagraph>(title);
+      final shrink = tester.getRect(title).width / tester.getSize(title).width;
+      final rendered = label.textScaler.scale(label.text.style!.fontSize!);
+      expect(shrink * rendered, greaterThan(label.text.style!.fontSize!));
     });
 
     testWidgets('จอกว้างพอไม่ย่อเลย', (tester) async {
       await openCalendar(tester, 412);
-      final label = tester.renderObject<RenderParagraph>(
-        find.text('พฤศจิกายน 2026'),
+      expect(
+        tester.getRect(title).width,
+        closeTo(tester.getSize(title).width, 0.01),
       );
-      expect(label.text.style!.fontSize, 14);
     });
 
-    testWidgets('เลือกวัน เปิดรายการปี และป้อนวันที่เองยังทำงาน', (
+    testWidgets('ข้ามปีด้วยปุ่มเปลี่ยนเดือน แล้วเลือกวันของปีใหม่ได้', (
       tester,
     ) async {
-      await openCalendar(tester, 320);
-      await tester.tap(find.text('พฤศจิกายน 2026'));
-      await _settle(tester);
-      expect(find.text('2027'), findsOneWidget);
-      await tester.tap(find.text('2027'));
-      await _settle(tester);
-      expect(find.text('พฤศจิกายน 2027'), findsOneWidget);
-      expect(_truncated(tester), isNot(contains('พฤศจิกายน 2027')));
+      final picked = <DateTime?>[];
+      await openCalendar(tester, 320, onChanged: picked.add);
 
-      await tester.tap(find.text('15'));
-      await _settle(tester);
-      await tester.tap(find.byIcon(Icons.edit_outlined));
-      await _settle(tester);
-      expect(find.byType(TextField), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.bySemanticsLabel('เดือนถัดไป'));
+        await _settle(tester);
+      }
+      expect(find.text('มกราคม 2570'), findsOneWidget);
+      expect(_truncated(tester), isNot(contains('มกราคม 2570')));
+
+      await pickDayAndConfirm(tester, '15');
+      expect(picked.single, DateTime(2027, 1, 15));
     });
   });
 
@@ -1154,10 +1181,21 @@ void main() {
   group('ปฏิทินบนจอเตี้ย 320×480', () {
     final selected = DateTime(2026, 11, 3);
 
-    Finder dayCell(String day) => find.ancestor(
-      of: find.text(day),
-      matching: find.byWidgetPredicate((widget) => widget is InkResponse),
-    );
+    Finder circleOf(String day) => find
+        .ancestor(
+          of: pickerDay(day),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+          ),
+        )
+        .first;
+
+    Finder cellOf(String day) => find
+        .ancestor(of: pickerDay(day), matching: find.byType(GestureDetector))
+        .first;
 
     Future<void> open(
       WidgetTester tester, {
@@ -1186,25 +1224,21 @@ void main() {
         ) async {
           await open(tester, scale: scale, theme: theme);
 
-          final cell = tester.getRect(dayCell('3').first);
-          // แถวของ Material สูง 48 ถ้าถูกบีบจะเหลือราว 28
+          // แถวไม่หดตามความสูงจอ ถ้าถูกบีบแบบ Material จะเหลือราว 28
+          final cell = tester.getRect(cellOf('3'));
           expect(cell.height, greaterThanOrEqualTo(44));
 
-          // Material เว้น 4 รอบวง เส้นผ่านศูนย์กลางจึงเล็กกว่าช่องแปด
-          final circle = cell.deflate(4);
-          final digit = tester.renderObject<RenderParagraph>(find.text('3'));
+          final circle = tester.getRect(circleOf('3'));
+          final digit = tester.renderObject<RenderParagraph>(pickerDay('3'));
           final fontSize = digit.textScaler.scale(digit.text.style!.fontSize!);
           expect(fontSize, lessThanOrEqualTo(circle.shortestSide * 0.7));
-          expect(
-            circle.contains(tester.getCenter(find.text('3'))),
-            isTrue,
-          );
+          expect(circle.contains(tester.getCenter(pickerDay('3'))), isTrue);
           expect(tester.takeException(), isNull);
         });
       }
     }
 
-    testWidgets('เลื่อนลงกดเลือกวันท้ายเดือนและตกลงได้', (tester) async {
+    testWidgets('เลื่อนลงกดเลือกวันท้ายเดือนและยืนยันได้', (tester) async {
       final picked = <DateTime?>[];
       await open(
         tester,
@@ -1213,31 +1247,24 @@ void main() {
         onChanged: picked.add,
       );
 
-      await tester.drag(find.text('เลือกวันที่'), const Offset(0, -400));
-      await _settle(tester);
-      await tester.tap(find.text('30'));
-      await _settle(tester);
-      await tester.tap(find.text('ตกลง'));
-      await _settle(tester);
+      await pickDayAndConfirm(tester, '30');
 
       expect(picked.single, DateTime(2026, 11, 30));
     });
 
-    testWidgets('รายการปียังเลือกได้ แล้วกลับมาเดือนเดิมของปีใหม่', (
-      tester,
-    ) async {
+    testWidgets('เปลี่ยนเดือนบนจอเตี้ยได้ ไม่ล้น', (tester) async {
       await open(tester, scale: 2, theme: buildDarkTheme());
 
-      await tester.tap(find.text('พฤศจิกายน 2026'));
-      await _settle(tester);
-      await tester.tap(find.text('2027'));
+      await tester.tap(find.bySemanticsLabel('เดือนถัดไป'));
       await _settle(tester);
 
-      expect(find.text('พฤศจิกายน 2027'), findsOneWidget);
+      expect(find.text('ธันวาคม 2569'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('ป้อนวันที่เองได้ทั้งตอนคีย์บอร์ดเปิด', (tester) async {
+    testWidgets('คีย์บอร์ดเปิดค้างจากฟอร์ม ตัวเลือกไม่ล้นและยังยืนยันได้', (
+      tester,
+    ) async {
       final picked = <DateTime?>[];
       await open(
         tester,
@@ -1246,22 +1273,14 @@ void main() {
         onChanged: picked.add,
       );
 
-      await tester.tap(find.byIcon(Icons.edit_outlined));
-      await _settle(tester);
       tester.view.viewInsets = const FakeViewPadding(bottom: 220);
       await _settle(tester);
       expect(tester.takeException(), isNull);
+      expect(tester.getRect(pickerConfirm).bottom, lessThan(480 - 220));
 
-      await tester.enterText(find.byType(TextField), '15/11/2026');
+      await tester.tap(pickerConfirm);
       await _settle(tester);
-      tester.view.viewInsets = FakeViewPadding.zero;
-      await _settle(tester);
-      await tester.ensureVisible(find.text('ตกลง'));
-      await _settle(tester);
-      await tester.tap(find.text('ตกลง'));
-      await _settle(tester);
-
-      expect(picked.single, DateTime(2026, 11, 15));
+      expect(picked.single, selected);
     });
 
     testWidgets('จอสูงพอไม่มีการเลื่อนเพิ่ม แตะนอกกล่องยังปิดได้', (
@@ -1274,16 +1293,19 @@ void main() {
       await tester.tap(find.byType(AppDateField));
       await _settle(tester);
 
-      expect(
-        find.descendant(
-          of: find.byType(Dialog),
-          matching: find.byType(SingleChildScrollView),
-        ),
-        findsNothing,
+      final scrollable = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(AppDatePickerSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
+      expect(scrollable.position.maxScrollExtent, 0);
+
       await tester.tapAt(const Offset(4, 4));
       await _settle(tester);
-      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(find.byType(AppDatePickerSheet), findsNothing);
     });
 
     testWidgets('หมุนจอไม่ทำวันที่เลือกไว้หาย', (tester) async {
@@ -1294,13 +1316,13 @@ void main() {
         theme: buildLightTheme(),
         onChanged: picked.add,
       );
-      await tester.tap(find.text('10'));
+      await tester.tap(pickerDay('10'));
       await _settle(tester);
 
       tester.view.physicalSize = const Size(780, 360);
       await _settle(tester);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('ตกลง'));
+      await tester.tap(pickerConfirm);
       await _settle(tester);
 
       expect(picked.single, DateTime(2026, 11, 10));
@@ -1754,11 +1776,296 @@ void main() {
     }
   });
 
+  group('ฟอร์มงาน โปรเจกต์ และตัวเลือกวันที่ด้วยฟอนต์จริง', () {
+    final now = today();
+    final start = DateTime(2026, 11, 30);
+    final end = DateTime(2026, 12, 6);
+    final projects = [
+      Project(
+        id: 'p1',
+        name: 'ChronoShift',
+        color: 'green',
+        createdAt: _utc,
+        updatedAt: _utc,
+      ),
+      Project(
+        id: 'p2',
+        name: 'เว็บไซต์บริษัท',
+        color: '#5CC8FF',
+        startDate: start,
+        endDate: end,
+        createdAt: _utc,
+        updatedAt: _utc,
+      ),
+    ];
+
+    /// อยู่บรรทัดเดียวเต็มคำ ไม่ถูกตัด ไม่หักลงบรรทัดใหม่
+    bool fitsOneLine(WidgetTester tester, Finder finder) {
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
+      final length = paragraph.text.toPlainText().length;
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: length),
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      return lines.length == 1 &&
+          !paragraph.didExceedMaxLines &&
+          paragraph.getMaxIntrinsicWidth(double.infinity) <=
+              paragraph.size.width + 0.5;
+    }
+
+    /// วันที่บนช่องวันเริ่ม/วันจบ ช่องแคบตัดชื่อวันออกได้
+    Finder tileDate(DateTime date) => find.byWidgetPredicate(
+      (widget) =>
+          widget is Text &&
+          (widget.data == thaiWeekdayDate(date, today: now) ||
+              widget.data == thaiDayOfYear(date, today: now)),
+    );
+
+    /// อัตราที่ `FittedBox` ย่อข้อความ 1 = ไม่ย่อ
+    double shrinkOf(WidgetTester tester, Finder finder) =>
+        tester.getRect(finder).width / tester.getSize(finder).width;
+
+    Future<void> pump(
+      WidgetTester tester,
+      Widget child, {
+      required double width,
+      required TextScaler scaler,
+      required ThemeData theme,
+    }) async {
+      _setView(tester, width: width, height: 1600);
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: scaler),
+              child: child,
+            ),
+          ),
+          theme: theme,
+        ),
+      );
+      await tester.pump();
+    }
+
+    for (final (width, scaler, besides) in [
+      (390.0, TextScaler.noScaling, true),
+      (320.0, const TextScaler.linear(1.3), false),
+    ]) {
+      testWidgets('ปุ่มของตัวเลือกวางคู่เมื่อพอ ซ้อนเมื่อไม่พอ $width', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          AppDatePickerSheet(
+            mode: AppDatePickerMode.range,
+            start: DateTime(2026, 12, 3),
+            end: DateTime(2026, 12, 8),
+            clearable: true,
+            today: DateTime(2026, 12, 4),
+          ),
+          width: width,
+          scaler: scaler,
+          theme: buildDarkTheme(),
+        );
+
+        final clear = tester.getRect(find.text('ยังไม่กำหนดวันที่').last);
+        final confirm = tester.getRect(find.text('ใช้ 3–8 ธ.ค.'));
+        if (besides) {
+          expect(clear.center.dy, closeTo(confirm.center.dy, 1));
+          expect(clear.right, lessThan(confirm.left));
+        } else {
+          expect(confirm.top, greaterThan(clear.bottom));
+        }
+        expect(shrinkOf(tester, find.text('ใช้ 3–8 ธ.ค.')), 1);
+        expect(shrinkOf(tester, find.text('ยังไม่กำหนดวันที่').last), 1);
+      });
+    }
+
+    for (final width in [320.0, 360.0]) {
+      for (final (scaleName, scaler) in [
+        ('100%', TextScaler.noScaling),
+        ('130%', const TextScaler.linear(1.3)),
+        ('แบบ Android 14', const NonlinearScaler()),
+      ]) {
+        for (final (themeName, theme) in [
+          ('สว่าง', buildLightTheme()),
+          ('มืด', buildDarkTheme()),
+        ]) {
+          final variant = '$width $scaleName ธีม$themeName';
+
+          testWidgets('ฟอร์มงาน $variant', (tester) async {
+            await pump(
+              tester,
+              TaskFormSheet(
+                projects: projects,
+                task: Task(
+                  id: 't',
+                  title: 'ออกแบบหน้าแรก',
+                  done: false,
+                  projectId: 'p2',
+                  startDate: start,
+                  endDate: end,
+                  createdAt: _utc,
+                  updatedAt: _utc,
+                ),
+                onSave: (_) {},
+                onDelete: () {},
+                onCreateProject: () async => null,
+              ),
+              width: width,
+              scaler: scaler,
+              theme: theme,
+            );
+
+            expect(tester.takeException(), isNull);
+            for (final text in [
+              'แก้ไขงาน',
+              'วันนี้',
+              'พรุ่งนี้',
+              'สุดสัปดาห์นี้',
+              'สัปดาห์หน้า',
+              'ยังไม่กำหนดวันที่',
+              'โปรเจกต์ใหม่',
+              'กล่องเข้า',
+              'เว็บไซต์บริษัท',
+            ]) {
+              expect(
+                fitsOneLine(tester, find.text(text)),
+                isTrue,
+                reason: text,
+              );
+            }
+            for (final date in [start, end]) {
+              expect(fitsOneLine(tester, tileDate(date)), isTrue);
+            }
+            expect(shrinkOf(tester, find.text('บันทึกการแก้ไข')), 1);
+            // ตัวอักษรปกติช่องวันเริ่ม/วันจบต้องยังวางคู่กันได้ทั้ง 320 และ 360
+            // ถ้าไม่พอคั่นจำนวนวันกลาง จำนวนวันย้ายไปต่อท้ายชื่อช่องวันจบ
+            if (scaler == TextScaler.noScaling) {
+              final start = find.bySemanticsLabel(RegExp('^วันเริ่ม '));
+              final end = find.bySemanticsLabel(RegExp('^วันจบ'));
+              expect(tester.getTopLeft(start).dy, tester.getTopLeft(end).dy);
+            }
+            expect(find.textContaining('7 วัน'), findsOneWidget);
+          });
+
+          testWidgets('ฟอร์มโปรเจกต์ สีกำหนดเอง $variant', (tester) async {
+            await pump(
+              tester,
+              ProjectFormSheet(
+                project: projects.last,
+                onSave: (_) {},
+                onDelete: () {},
+              ),
+              width: width,
+              scaler: scaler,
+              theme: theme,
+            );
+
+            expect(tester.takeException(), isNull);
+            expect(find.byType(Slider), findsOneWidget);
+            for (final text in [
+              'แก้ไขโปรเจกต์',
+              'ตัวอย่างใน Space',
+              for (final color in projectColors) color.name,
+              'กำหนดเอง',
+              'เฉดสี',
+              'ความเข้ม',
+              'อ่อน',
+              'กลาง',
+              'เข้ม',
+            ]) {
+              expect(
+                fitsOneLine(tester, find.text(text)),
+                isTrue,
+                reason: text,
+              );
+            }
+            expect(fitsOneLine(tester, tileDate(start)), isTrue);
+            // ชื่อสีไม่ล้นออกนอกช่องของตัวเอง
+            final swatch = tester.getRect(find.bySemanticsLabel('เขียวมรกต'));
+            final name = tester.getRect(find.text('เขียวมรกต'));
+            expect(name.left, greaterThanOrEqualTo(swatch.left - 0.5));
+            expect(name.right, lessThanOrEqualTo(swatch.right + 0.5));
+            expect(shrinkOf(tester, find.text('บันทึกการแก้ไข')), 1);
+          });
+
+          for (final mode in AppDatePickerMode.values) {
+            testWidgets('ตัวเลือกวันที่ ${mode.name} $variant', (
+              tester,
+            ) async {
+              await pump(
+                tester,
+                AppDatePickerSheet(
+                  mode: mode,
+                  start: start,
+                  end: end,
+                  clearable: mode == AppDatePickerMode.range,
+                  title: 'วันที่ของงาน',
+                  today: DateTime(2026, 12, 4),
+                ),
+                width: width,
+                scaler: scaler,
+                theme: theme,
+              );
+
+              expect(tester.takeException(), isNull);
+              final range = mode == AppDatePickerMode.range;
+              for (final text in [
+                'วันที่ของงาน',
+                'วันนี้',
+                'พรุ่งนี้',
+                if (range) ...[
+                  'สุดสัปดาห์นี้',
+                  'สัปดาห์หน้า',
+                  'ยังไม่กำหนดวันที่',
+                ],
+              ]) {
+                expect(
+                  fitsOneLine(tester, find.text(text)),
+                  isTrue,
+                  reason: text,
+                );
+              }
+              if (range) {
+                for (final date in [start, end]) {
+                  expect(fitsOneLine(tester, tileDate(date)), isTrue);
+                }
+              }
+              final confirm = range ? 'ใช้ 30 พ.ย. – 6 ธ.ค.' : 'ใช้ 30 พ.ย.';
+              expect(shrinkOf(tester, find.text(confirm)), 1, reason: confirm);
+              expect(
+                _truncated(tester),
+                isNot(contains('พฤศจิกายน 2569')),
+              );
+              expect(
+                tester.getRect(find.text('พฤศจิกายน 2569')).right,
+                lessThanOrEqualTo(
+                  tester.getRect(find.bySemanticsLabel('เดือนก่อนหน้า')).left,
+                ),
+              );
+            });
+          }
+        }
+      }
+    }
+  });
+
   group('ปฏิทินบนจอเตี้ย: การใช้งานรอบกล่อง', () {
-    Future<void> open(WidgetTester tester) async {
+    Future<void> open(
+      WidgetTester tester, {
+      ValueChanged<DateTime?>? onChanged,
+    }) async {
       _setView(tester, width: 320, height: 480, scale: 2);
       await tester.pumpWidget(
-        _app(AppDateField(value: DateTime(2026, 11, 3), onChanged: (_) {})),
+        _app(
+          AppDateField(
+            value: DateTime(2026, 11, 3),
+            onChanged: onChanged ?? (_) {},
+          ),
+        ),
       );
       await tester.tap(find.byType(AppDateField));
       await _settle(tester);
@@ -1766,71 +2073,58 @@ void main() {
 
     testWidgets('แตะนอกกล่องยังปิดปฏิทินได้', (tester) async {
       await open(tester);
-      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(find.byType(AppDatePickerSheet), findsOneWidget);
 
-      await tester.tapAt(const Offset(4, 240));
+      // sheet สูงไม่เกิน 90% ของจอ เหนือมันเป็นฉากหลังที่แตะแล้วปิด
+      await tester.tapAt(const Offset(4, 20));
       await _settle(tester);
 
-      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(find.byType(AppDatePickerSheet), findsNothing);
     });
 
-    testWidgets(
-      'เลื่อนสุดแล้วปุ่มตกลงอยู่ถัดจากแถววันสุดท้าย ไม่มีที่ว่างเกิน',
-      (
-        tester,
-      ) async {
-        await open(tester);
+    testWidgets('ปุ่มยืนยันอยู่ในจอเสมอ ไม่ต้องเลื่อนหา', (tester) async {
+      final picked = <DateTime?>[];
+      await open(tester, onChanged: picked.add);
 
-        expect(
-          tester.getSize(find.byType(Dialog)).height,
-          lessThanOrEqualTo(616),
-        );
-      },
-    );
+      final confirm = tester.getRect(pickerConfirm);
+      expect(confirm.top, greaterThanOrEqualTo(0));
+      expect(confirm.bottom, lessThanOrEqualTo(480));
+
+      await tester.tap(pickerConfirm);
+      await _settle(tester);
+      expect(picked.single, DateTime(2026, 11, 3));
+    });
 
     testWidgets('แตะในกล่องที่ไม่ใช่ปุ่มไม่ปิดปฏิทิน', (tester) async {
       await open(tester);
 
-      await tester.tap(find.text('เลือกวันที่'));
+      await tester.tap(find.text('พฤศจิกายน 2569'));
       await _settle(tester);
 
-      expect(find.byType(DatePickerDialog), findsOneWidget);
+      expect(find.byType(AppDatePickerSheet), findsOneWidget);
     });
 
-    testWidgets('กล่องป้อนวันที่อยู่กลางจอและพอดีจอ', (tester) async {
+    testWidgets('เลื่อนตารางแล้วหัวกับปุ่มยืนยันอยู่กับที่', (tester) async {
       await open(tester);
+      final title = tester.getRect(find.text('เลือกวันที่'));
+      final confirm = tester.getRect(pickerConfirm);
 
-      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.drag(find.text('พฤศจิกายน 2569'), const Offset(0, -300));
       await _settle(tester);
 
-      final material = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(Dialog),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(material.top, greaterThanOrEqualTo(0));
-      expect(material.bottom, lessThanOrEqualTo(480));
-      expect((material.center.dy - 240).abs(), lessThan(4));
+      expect(tester.getRect(find.text('เลือกวันที่')), title);
+      expect(tester.getRect(pickerConfirm), confirm);
     });
 
-    testWidgets('มีแถบเลื่อนบอกว่าปุ่มตกลงอยู่ด้านล่าง', (tester) async {
+    testWidgets('เลื่อนลงไปถึงแถวสุดท้ายได้ ไม่ถูกแถบปุ่มบัง', (tester) async {
       await open(tester);
+
+      await tester.ensureVisible(pickerDay('30'));
+      await _settle(tester);
 
       expect(
-        tester
-            .widget<Scrollbar>(
-              find
-                  .ancestor(
-                    of: find.byType(DatePickerDialog),
-                    matching: find.byType(Scrollbar),
-                  )
-                  .first,
-            )
-            .thumbVisibility,
-        isTrue,
+        tester.getRect(pickerDay('30')).bottom,
+        lessThanOrEqualTo(tester.getRect(pickerConfirm).top),
       );
     });
   });
