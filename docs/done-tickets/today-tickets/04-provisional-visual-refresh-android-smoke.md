@@ -2,7 +2,7 @@
 
 ใช้ตรวจ ticket 04 บน Android หลัง automated verification ผ่านแล้ว สิ่งที่เทสต์อัตโนมัติพิสูจน์แทนไม่ได้คือเงา ความเบลอของแถบล่าง การไล่เฉดบนเครื่องจริง ตัวอักษรขยายแบบไม่เป็นเส้นตรงของ Android 14+ และค่าลดการเคลื่อนไหวของระบบ
 
-> Source of truth: [04-provisional-visual-refresh.md](04-provisional-visual-refresh.md), [spec.md](spec.md), [ADR-0008](../adr/0008-today-lens-is-home.md)
+> Source of truth: [04-provisional-visual-refresh.md](04-provisional-visual-refresh.md), [spec.md](spec.md), [ADR-0008](../../adr/0008-today-lens-is-home.md)
 
 ## สถานะ
 

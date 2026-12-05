@@ -2,7 +2,7 @@
 
 ใช้ตรวจ ticket 02 บน Android หลัง automated verification ผ่านแล้ว สิ่งที่เทสต์อัตโนมัติพิสูจน์แทนไม่ได้คือการเรนเดอร์บนเครื่องจริง, TalkBack, ตัวจับเวลาตอนแอปอยู่เบื้องหลังจริง และการข้ามเที่ยงคืนบนนาฬิกาของเครื่อง
 
-> Source of truth: [02-today-lens-and-four-slot-nav.md](02-today-lens-and-four-slot-nav.md), [spec.md](spec.md), [ADR-0008](../adr/0008-today-lens-is-home.md)
+> Source of truth: [02-today-lens-and-four-slot-nav.md](02-today-lens-and-four-slot-nav.md), [spec.md](spec.md), [ADR-0008](../../adr/0008-today-lens-is-home.md)
 
 ## สถานะ
 
@@ -14,7 +14,7 @@
 - อุปกรณ์: Pixel AVD `sdk_gphone64_x86_64` Android 16 (Google Play image) 1280×2856 density 480 เป็น Guest ไม่ได้เข้าสู่ระบบ ข้อมูลเริ่มว่าง จึงนำเข้าข้อมูลทดสอบได้โดยไม่ซิงก์ขึ้น cloud
 - build: branch `today-home` (working tree หลัง `50e62d9`) `flutter build apk --release --split-per-abi --target-platform android-x64 --dart-define-from-file=dart_defines.local.json` — APK แบบ debug (210MB) และ release ทุก ABI (65MB) ติดตั้งไม่ได้เพราะเครื่องเหลือที่ 402MB (`INSTALL_FAILED_INSUFFICIENT_STORAGE`)
 - ข้อมูล: นำเข้าไฟล์ export ผ่าน ตั้งค่า → นำเข้าข้อมูล (เพิ่ม 12 · แก้ไข 0 · ข้าม 0) — 2 โปรเจกต์, งานเลยกำหนด/ครบกำหนด/ช่วงทำงาน/อนาคต, นัด 09:00 (จบแล้ว), 23:35 ออนไซต์เดินทาง 25 นาที, 23:45 ออนไลน์มีลิงก์ (ชนกับ 23:35), บริการตัดเงินวันนี้/พรุ่งนี้/อีก 3 วัน
-- ขับด้วย adb อ่านผลจากภาพหน้าจอ, `uiautomator dump` และ TalkBack log ตาม [ขับ TalkBack ผ่าน adb](../troubleshooting/driving-talkback-over-adb.md)
+- ขับด้วย adb อ่านผลจากภาพหน้าจอ, `uiautomator dump` และ TalkBack log ตาม [ขับ TalkBack ผ่าน adb](../../troubleshooting/driving-talkback-over-adb.md)
 
 | # | ผล | หลักฐาน |
 | --- | --- | --- |
@@ -34,8 +34,8 @@
 
 ## สิ่งที่ smoke เจอและแก้แล้ว
 
-1. **หัวจอและคอลัมน์เวลาไม่ปรับตามตัวอักษรขยายของ Android 14+** — เกณฑ์ `TextScaler.scale(ความยาว)` ใช้ไม่ได้กับการขยายแบบไม่เป็นเส้นตรง กระทบหัวจอ Space ที่มีอยู่ก่อนด้วย แก้ทั้ง 7 จุด ดู [nonlinear-font-scale-layout-thresholds.md](../troubleshooting/nonlinear-font-scale-layout-thresholds.md)
-2. **ปุ่ม "ดูทั้งหมด" ได้กรอบ semantics ทั้งแถวหัวหมวด** — ใส่ `container: true` ดู [screen-reader-misses-buttons.md](../troubleshooting/screen-reader-misses-buttons.md) อาการ 3
+1. **หัวจอและคอลัมน์เวลาไม่ปรับตามตัวอักษรขยายของ Android 14+** — เกณฑ์ `TextScaler.scale(ความยาว)` ใช้ไม่ได้กับการขยายแบบไม่เป็นเส้นตรง กระทบหัวจอ Space ที่มีอยู่ก่อนด้วย แก้ทั้ง 7 จุด ดู [nonlinear-font-scale-layout-thresholds.md](../../troubleshooting/nonlinear-font-scale-layout-thresholds.md)
+2. **ปุ่ม "ดูทั้งหมด" ได้กรอบ semantics ทั้งแถวหัวหมวด** — ใส่ `container: true` ดู [screen-reader-misses-buttons.md](../../troubleshooting/screen-reader-misses-buttons.md) อาการ 3
 3. **ช่องติ๊กใน Today ไม่บอกชื่องาน** — เพิ่ม `taskTitle` ให้ `TaskDoneBox` เฉพาะ Today ส่วน Space อ่านเหมือนเดิม
 
 ## คืนค่าเครื่องหลังตรวจ

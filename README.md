@@ -8,7 +8,7 @@
 เข้าสู่ระบบด้วย Google เพื่อซิงก์ข้ามเครื่องได้ตามต้องการ — เหตุผลอยู่ใน [`docs/adr/`](docs/adr)
 ขอบเขตอยู่ใน [`docs/spec-v1.md`](docs/spec-v1.md), [`docs/spec-auth.md`](docs/spec-auth.md),
 [`docs/done-tickets/syncrls-tickets/spec.md`](docs/done-tickets/syncrls-tickets/spec.md)
-และ [`docs/today-tickets/spec.md`](docs/today-tickets/spec.md)
+และ [`docs/done-tickets/today-tickets/spec.md`](docs/done-tickets/today-tickets/spec.md)
 
 ## เริ่มต้น
 
@@ -65,8 +65,8 @@ dart run tool/check_coverage.dart      # บอกว่าผ่านไหม
 
 ## แผนงาน
 
-ตั๋วงานที่ปิดแล้วอยู่ใน [`docs/done-tickets/`](docs/done-tickets) (v1, Auth/Account, Phase 2 foundation)
-ตั๋วชุดล่าสุดอยู่ใน [`docs/today-tickets/`](docs/today-tickets) (หน้า Today + ปรับหน้าตา ปิดครบแล้ว ดีไซน์ยังเป็นทิศทางชั่วคราว)
+ตั๋วงานที่ปิดแล้วอยู่ใน [`docs/done-tickets/`](docs/done-tickets) (v1, Auth/Account, Phase 2 foundation,
+หน้า Today + ปรับหน้าตา ซึ่งดีไซน์ยังเป็นทิศทางชั่วคราว) ตอนนี้ยังไม่มีชุดตั๋วที่เปิดอยู่
 สถานะล่าสุดและขั้นต่อไปอยู่ใน [`docs/NEXT.md`](docs/NEXT.md)
 กติกาสำหรับ agent ที่มาทำต่ออยู่ใน [`AGENTS.md`](AGENTS.md) และคำศัพท์ของโดเมน
 อยู่ใน [`CONTEXT.md`](CONTEXT.md)

@@ -13,7 +13,7 @@
 
 - อุปกรณ์: AVD `Pixel_10_Pro` (`sdk_gphone64_x86_64`) Android 16, 1280×2856 density 480, TalkBack 16.0.0 เป็น Guest ข้อมูลทดสอบชุดเดิมจาก smoke ของ ticket 02
 - build: `main` ที่ `5878443` `flutter build apk --release --split-per-abi --target-platform android-x64 --dart-define-from-file=dart_defines.local.json` (24.4MB) แล้ว `adb install -r` ทับตัวเดิม ข้อมูลในเครื่องอยู่ครบ
-- ขับด้วย `adb shell input` อ่านผลจาก `uiautomator dump` และภาพหน้าจอ ส่วน TalkBack ใช้การแตะผ่าน console ของ emulator ตาม [ขับ TalkBack ผ่าน adb](../troubleshooting/driving-talkback-over-adb.md)
+- ขับด้วย `adb shell input` อ่านผลจาก `uiautomator dump` และภาพหน้าจอ ส่วน TalkBack ใช้การแตะผ่าน console ของ emulator ตาม [ขับ TalkBack ผ่าน adb](../../troubleshooting/driving-talkback-over-adb.md)
 
 | # | ผล | หลักฐาน |
 | --- | --- | --- |

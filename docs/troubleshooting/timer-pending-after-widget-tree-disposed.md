@@ -81,4 +81,4 @@ SettingsRepositoryImpl.saveHideSub ← SubVisibilityCubit.setHidden ← _hideSub
 .fvm/flutter_sdk/bin/flutter test --coverage --timeout 60s
 ```
 
-ผลรอบแก้ (2026-12-04): `test/features/today` 62 เทสต์ผ่าน · ทั้งชุดไม่มีข้อความ `Timer is still pending` (ผลทั้งชุดล่าสุดดูใน `docs/today-tickets/02-today-lens-and-four-slot-nav.md`)
+ผลรอบแก้ (2026-12-04): `test/features/today` 62 เทสต์ผ่าน · ทั้งชุดไม่มีข้อความ `Timer is still pending` (ผลทั้งชุดล่าสุดดูใน `docs/done-tickets/today-tickets/02-today-lens-and-four-slot-nav.md`)
