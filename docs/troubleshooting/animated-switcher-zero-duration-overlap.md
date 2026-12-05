@@ -1,6 +1,6 @@
 # ลดการเคลื่อนไหวแล้ว `AnimatedSwitcher` ยังค้างเนื้อหาเดิมหนึ่งเฟรม
 
-วันที่ตรวจ: 2026-12-03 · สถานะ: แก้ในขั้นตอนลบบัญชีแล้ว ยังไม่ได้ตรวจจุดอื่น
+วันที่ตรวจ: 2026-12-03 · สถานะ: แก้ในขั้นตอนลบบัญชีแล้ว · Space แก้ 2026-12-05
 
 ## อาการ
 
@@ -27,11 +27,13 @@ Expected: no matching candidates
 
 เมื่อ `MediaQuery.disableAnimationsOf(context)` เป็นจริง ให้คืน child ตรง ๆ ไม่ผ่าน `AnimatedSwitcher` ดู `_StepTransition` ใน `delete_account_sheet.dart`
 
-`AnimatedContainer`, `AnimatedSize` และ `AnimatedRotation` ที่ตั้ง duration ศูนย์ไม่มีปัญหานี้ เพราะไม่มี child สองตัว
+`AnimatedContainer` และ `AnimatedRotation` ที่ตั้ง duration ศูนย์ไม่มีปัญหานี้ เพราะไม่มี child สองตัว
 
-## ยังไม่ได้ตรวจ
+**แก้ 2026-12-05:** `AnimatedSize` ที่ duration ศูนย์ไม่ค้าง child เดิม แต่ล้มตอนขนาดของ child เปลี่ยน ดู [เคสนั้น](animated-size-zero-duration-layout-error.md) ข้อความเดิมที่ว่า `AnimatedSize` ไม่มีปัญหาผิด
 
-`space_page.dart` ใช้ `AnimatedSwitcher` กับ duration ศูนย์แบบเดียวกัน น่าจะค้างหนึ่งเฟรมเหมือนกัน แต่ยังไม่ได้เขียนเทสต์ยืนยัน
+## จุดอื่นที่แก้แล้ว
+
+`space_page.dart` (สลับจอว่างกับรายการ) เปลี่ยนเป็น `_EmptySwap` ที่คืนเนื้อหาตรง ๆ เมื่อลดการเคลื่อนไหว ใน pop-bento ticket 03 (2026-12-05) เทสต์ "ลดการเคลื่อนไหว เพิ่มงานแรกแล้วจอว่างหายทันที" และ "แอนิเมชันของการ์ดกลุ่มจบทันที" (ไม่มี `AnimatedSwitcher` ใน tree)
 
 ## แนวทางที่ลองแล้วไม่ได้ผล
 

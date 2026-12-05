@@ -61,3 +61,14 @@ fvm flutter test test/ui_regression_test.dart --plain-name "หัวจอไ�
 แก้: ใส่ `container: true` ให้ปุ่ม กรอบเหลือ `[1004,1290][1232,1434]` และ TalkBack อ่าน "เปิด Space, Button, Double-tap to activate" ส่วนหัวหมวดยังอ่าน "งานวันนี้ 3 รายการ, Heading"
 
 Regression: `today_page_test.dart` ตรวจว่ากรอบของ "เปิด Space/Time/Sub" กว้างน้อยกว่า 200 ถอด `container` ออกแล้วเทสต์ล้ม (กว้าง 368)
+
+## อาการ 4: TalkBack ไฮไลต์ทั้งการ์ดเป็นงานแถวเดียว และอ่านงานก่อนหัวการ์ด (2026-12-05)
+
+พบใน Android smoke ของ pop-bento ticket 03 ด้วย `uiautomator dump`: การ์ดโปรเจกต์ใน Space ที่มีงานค้างแถวเดียว ได้โหนด `content-desc="ส่งแบบร่างให้ลูกค้า\n30 พ.ย. – 7 ธ.ค.\nกำลังทำ"` ที่กรอบ `[48,1467][1232,2064]` เท่าการ์ดทั้งใบ และโหนดนี้มาก่อนหัวการ์ด "ChronoShift ค้าง 1 งาน"
+
+สาเหตุ: `ListView.builder` ห่อแต่ละรายการด้วย `IndexedSemantics` ซึ่งเป็นขอบ semantics ของการ์ด หัวการ์ดเป็น `container` จึงแยกออกไป แถวงานที่เป็น `Semantics(button: true)` เฉย ๆ แถวแรกที่ไม่ชนกับใครจึงรวมเข้ากับโหนดของการ์ด (การ์ดที่มีหลายแถว แถวที่สองเป็นต้นไปชนกันเรื่อง action แตะจึงแยกเอง อาการเลยเห็นชัดแค่การ์ดที่มีแถวเดียว)
+
+แก้: `TaskCard` ใส่ `container: true` หลังแก้แถวได้กรอบของตัวเอง
+
+Regression: `space_page_test.dart` "การ์ดที่มีงานเดียว แถวงานเป็นโหนดของตัวเอง ไม่กินทั้งการ์ด" ถอด `container` แล้วล้ม (`Expected: a value less than <115.0> Actual: <155.0>`)
+

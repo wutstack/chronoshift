@@ -160,7 +160,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get heroInk => inkOnAccent;
 
   /// ตัวอักษรรองบน [heroFill]
-  Color get heroInk2 => const Color(0xE60D0D12);
+  Color get heroInk2 => inkOnAccent2;
 
   /// ตัวอักษรบนป้ายพื้น [heroInk] ในการ์ดนัดถัดไป เช่น ป้าย "ถัดไป"
   Color get heroButtonInk => timeAccent.hex;
@@ -189,6 +189,17 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   /// เส้นขอบของ [raised] — ธีมมืดไม่มีเส้น
   Color? get raisedBorder => dark ? null : sunk;
+
+  /// พื้นของแถบท้ายการ์ด เช่น แถบ "เสร็จแล้ว" ของการ์ดโปรเจกต์ใน Space และงาน
+  /// ที่เสร็จซึ่งกางอยู่ใต้แถบนั้น — จมกว่า [surface] นิดหนึ่ง ตาม artboard
+  /// "Space" ธีมสว่างใช้สีพื้นหลังของจอ
+  Color get cardBand => dark ? const Color(0xFF13131A) : bg;
+
+  /// เส้นขอบของสี่เหลี่ยมสีโปรเจกต์บนพื้นของธีม
+  ///
+  /// ธีมมืดไม่ต้องมี สีสดทุกสีเด่นบนพื้นเกือบดำอยู่แล้ว ธีมสว่างใช้ [inkOf]
+  /// เพราะเขียวมะนาวกับเหลืองต่ำกว่า 3:1 บนพื้นขาว สี่เหลี่ยมจะจางจนเห็นไม่ชัด
+  Color? swatchBorderOf(PaletteColor color) => dark ? null : inkOf(color);
 
   /// พื้นหลังอ่อนของสีจากจานสี
   ///
@@ -232,6 +243,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// เกือบดำทั้งสองธีมเพราะพื้นที่มันวางอยู่คือ `hex` ซึ่งเป็นสีสดเดียวกัน
   /// ทั้งสองธีม — ตัวที่เปลี่ยนตามธีมคือพื้นอ่อน ไม่ใช่พื้นทึบ
   Color get inkOnAccent => const Color(0xFF0D0D12);
+
+  /// ตัวอักษรรองบนพื้นทึบสีสด เช่น คำบรรยายในการ์ดสรุปของ Space
+  Color get inkOnAccent2 => const Color(0xE60D0D12);
 
   /// เส้นขอบของตัวควบคุมที่ยังไม่ถูกเลือก เช่น ช่องติ๊กที่ยังไม่ติ๊ก
   ///

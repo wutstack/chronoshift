@@ -48,6 +48,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'core/widgets/text_width_test.dart' show NonlinearScaler;
 import 'helpers/app_fonts.dart';
 import 'helpers/app_widget_fixture.dart';
 
@@ -1593,6 +1594,164 @@ void main() {
         tester.getTopLeft(find.text('รายปี')).dy,
       );
     });
+  });
+
+  group('การ์ดโปรเจกต์ของ Space ด้วยฟอนต์จริง', () {
+    int lineCount(WidgetTester tester, String text) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+      return paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: text.length),
+          )
+          .map((box) => box.top.round())
+          .toSet()
+          .length;
+    }
+
+    bool staysWhole(WidgetTester tester, String full, String word) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(full));
+      final at = full.indexOf(word);
+      return paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: at, extentOffset: at + word.length),
+              )
+              .map((box) => box.top.round())
+              .toSet()
+              .length ==
+          1;
+    }
+
+    Task task(
+      String id,
+      String title, {
+      DateTime? start,
+      DateTime? end,
+      bool done = false,
+      String note = '',
+      String? projectId = 'p',
+    }) => Task(
+      id: id,
+      title: title,
+      done: done,
+      projectId: projectId,
+      note: note,
+      startDate: start,
+      endDate: end,
+      createdAt: _utc,
+      updatedAt: _utc,
+    );
+
+    final project = Project(
+      id: 'p',
+      name: 'ChronoShift',
+      color: 'green',
+      startDate: DateTime(2026, 11, 3),
+      endDate: DateTime(2026, 12, 30),
+      createdAt: _utc,
+      updatedAt: _utc,
+    );
+    final tasks = [
+      task(
+        't1',
+        'ส่งแบบร่างให้ลูกค้า',
+        start: DateTime(2026, 10, 28),
+        end: DateTime(2026, 11, 2),
+      ),
+      task(
+        't2',
+        'ออกแบบหน้า Onboarding',
+        start: DateTime(2026, 11, 3),
+        end: DateTime(2026, 11, 8),
+        note: 'รอไฟล์',
+      ),
+      task('t3', 'รวบรวมตัวเลขยอดขาย'),
+      task('t4', 'จ่ายค่าไฟ', done: true),
+      task('t5', 'ตอบอีเมลลูกค้า', done: true),
+    ];
+    final inbox = [
+      task(
+        'i1',
+        'ซื้อของขวัญวันเกิดแม่',
+        end: DateTime(2026, 11, 20),
+        projectId: null,
+      ),
+      for (var i = 0; i < 4; i++)
+        task('i${i + 2}', 'งานเสร็จ $i', done: true, projectId: null),
+    ];
+
+    for (final (themeName, theme) in [
+      ('สว่าง', buildLightTheme()),
+      ('มืด', buildDarkTheme()),
+    ]) {
+      for (final width in [320.0, 360.0]) {
+        for (final (scaleName, scaler) in [
+          ('1.0', TextScaler.noScaling),
+          ('1.3', const TextScaler.linear(1.3)),
+          ('แบบ Android 14', const NonlinearScaler()),
+        ]) {
+          testWidgets(
+            'ธีม$themeName $width × $scaleName ไม่ล้นและไม่หักคำ',
+            (tester) async {
+              _setView(tester, width: width, height: 1400);
+              await tester.pumpWidget(
+                _app(
+                  Builder(
+                    builder: (context) => MediaQuery(
+                      data: MediaQuery.of(
+                        context,
+                      ).copyWith(textScaler: scaler),
+                      child: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          TaskGroupCard(
+                            group: (project: null, tasks: inbox),
+                            today: _day,
+                            doneExpanded: false,
+                            onToggleDoneSection: () {},
+                            onToggleCollapsed: () {},
+                          ),
+                          TaskGroupCard(
+                            group: (project: project, tasks: tasks),
+                            today: _day,
+                            doneExpanded: true,
+                            onToggleDoneSection: () {},
+                            onToggleCollapsed: () {},
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  theme: theme,
+                ),
+              );
+
+              expect(tester.takeException(), isNull);
+              // ไม่พอบรรทัดเดียวขึ้นบรรทัดใหม่ทั้งก้อน ไม่ใช่ "กล่อง/เข้า"
+              for (final piece in [
+                'เสร็จแล้ว 2 งาน',
+                'ใน ChronoShift',
+                'เสร็จแล้ว 4 งาน',
+                'ในกล่องเข้า',
+              ]) {
+                expect(lineCount(tester, piece), 1, reason: piece);
+              }
+              expect(
+                staysWhole(tester, 'ส่งแบบร่างให้ลูกค้า', 'ลูกค้า'),
+                isTrue,
+              );
+              const chips = ['เลยกำหนด', 'กำลังทำ', 'ไม่มีวันที่', 'อนาคต'];
+              for (final chip in chips) {
+                expect(lineCount(tester, chip), 1, reason: chip);
+              }
+              final range = thaiRange(project.startDate, project.endDate)!;
+              expect(lineCount(tester, range), 1);
+              expect(lineCount(tester, '3 งาน'), 1);
+              expect(lineCount(tester, 'ChronoShift'), 1);
+            },
+          );
+        }
+      }
+    }
   });
 
   group('ปฏิทินบนจอเตี้ย: การใช้งานรอบกล่อง', () {

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/core/lens.dart';
@@ -7,6 +6,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
+import 'package:chronoshifts/core/widgets/collapsing_row.dart';
 import 'package:chronoshifts/core/widgets/dashed_border.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart' show paletteColorOf;
@@ -378,11 +378,7 @@ class _TodayTaskListState extends State<TodayTaskList>
   final _ticked = <String>{};
 
   /// งานที่ติ๊กแล้วหลุดจากรายการแล้ว กำลังค้างหรือยุบอยู่ที่ตำแหน่งเดิม
-  final _leaving = <String, _LeavingRow>{};
-
-  /// ไม่มีแอนิเมชัน = แถวที่ไม่ได้กำลังยุบ ห่อแบบเดียวกันเพื่อให้ element เดิม
-  /// ถูกใช้ต่อ ช่องติ๊กจะได้เคลื่อนจากยังไม่ติ๊กไปติ๊กแล้วจริง
-  static const _shown = AlwaysStoppedAnimation<double>(1);
+  final _leaving = <String, LeavingRow<TodayTask>>{};
 
   @override
   void didUpdateWidget(TodayTaskList oldWidget) {
@@ -402,17 +398,14 @@ class _TodayTaskListState extends State<TodayTaskList>
       final id = row.task.id;
       if (present.contains(id) || !_ticked.remove(id)) continue;
       if (collapse == Duration.zero) continue;
-      final controller = AnimationController(
-        vsync: this,
-        duration: hold + collapse,
-      );
-      _leaving[id] = _LeavingRow(
-        row: row,
+      final leaving = _leaving[id] = LeavingRow(
+        item: row,
         index: index,
-        controller: controller,
-        holdFraction: hold.inMicroseconds / (hold + collapse).inMicroseconds,
+        vsync: this,
+        hold: hold,
+        collapse: collapse,
       );
-      unawaited(controller.forward().whenComplete(() => _finish(id)));
+      unawaited(leaving.controller.forward().whenComplete(() => _finish(id)));
     }
   }
 
@@ -437,16 +430,19 @@ class _TodayTaskListState extends State<TodayTaskList>
     unawaited(context.read<TasksCubit>().toggleDone(row.task));
   }
 
-  Widget _row(TodayTask row, {_LeavingRow? leaving}) {
-    return _CollapsingRow(
+  Widget _row(TodayTask row, {LeavingRow<TodayTask>? leaving}) {
+    return CollapsingRow(
       key: ValueKey(row.task.id),
-      sizeFactor: leaving?.sizeFactor ?? _shown,
+      sizeFactor: leaving?.sizeFactor ?? CollapsingRow.shown,
       interactive: leaving == null,
-      child: _TaskRow(
-        row: row,
-        done: leaving != null,
-        project: projectLook(widget.projects, row.task.projectId),
-        onToggle: () => _tick(row),
+      child: Padding(
+        padding: const EdgeInsets.only(top: _rowGap),
+        child: _TaskRow(
+          row: row,
+          done: leaving != null,
+          project: projectLook(widget.projects, row.task.projectId),
+          onToggle: () => _tick(row),
+        ),
       ),
     );
   }
@@ -464,7 +460,7 @@ class _TodayTaskListState extends State<TodayTaskList>
     for (final item in leaving) {
       rows.insert(
         item.index.clamp(0, rows.length),
-        _row(item.row, leaving: item),
+        _row(item.item, leaving: item),
       );
     }
 
@@ -474,81 +470,6 @@ class _TodayTaskListState extends State<TodayTaskList>
         ...rows,
         if (tasks.more > 0) _MoreLine(count: tasks.more, onTap: widget.onMore),
       ],
-    );
-  }
-}
-
-/// แถวที่ติ๊กแล้ว กำลังค้างให้เห็นเครื่องหมายถูกแล้วยุบ พร้อมตำแหน่งเดิม
-class _LeavingRow {
-  _LeavingRow({
-    required this.row,
-    required this.index,
-    required this.controller,
-    required double holdFraction,
-  }) : _curve = CurvedAnimation(
-         parent: controller,
-         // ค้างเต็มแถวจนครบ motionCollapseHold แล้วค่อยยุบ
-         curve: Interval(holdFraction, 1, curve: curveCollapse),
-       );
-
-  final TodayTask row;
-  final int index;
-  final AnimationController controller;
-  final CurvedAnimation _curve;
-
-  /// 1 = สูงเต็มแถว ลดลงเป็น 0 เมื่อยุบเสร็จ
-  late final Animation<double> sizeFactor = ReverseAnimation(_curve);
-
-  void dispose() {
-    _curve.dispose();
-    controller.dispose();
-  }
-}
-
-/// ห่อแถวงานทุกแถวด้วยโครงเดียวกัน ไม่ว่าจะกำลังยุบหรือไม่
-///
-/// ช่องว่างเหนือการ์ดอยู่ในส่วนที่ยุบด้วย การ์ดที่หายจะไม่ทิ้งช่องว่างไว้
-class _CollapsingRow extends StatelessWidget {
-  const _CollapsingRow({
-    required this.sizeFactor,
-    required this.interactive,
-    required this.child,
-    super.key,
-  });
-
-  final Animation<double> sizeFactor;
-
-  /// แถวที่กำลังยุบแตะไม่ได้ และ screen reader ไม่อ่าน เพราะงานเสร็จไปแล้ว
-  final bool interactive;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: !interactive,
-      child: ExcludeSemantics(
-        excluding: !interactive,
-        // ตัดขอบเฉพาะตอนยุบ แถวปกติต้องไม่ตัด ไม่งั้นเงาการ์ดในธีมสว่างถูกตัด
-        // เป็นแถบเหลี่ยมใต้การ์ด (SizeTransition ตัดขอบเสมอ จึงไม่ใช้)
-        child: ClipRect(
-          clipBehavior: interactive ? Clip.none : Clip.hardEdge,
-          child: AnimatedBuilder(
-            animation: sizeFactor,
-            builder: (context, child) => Align(
-              alignment: Alignment.topLeft,
-              heightFactor: math.max(sizeFactor.value, 0),
-              child: child,
-            ),
-            child: FadeTransition(
-              opacity: sizeFactor,
-              child: Padding(
-                padding: const EdgeInsets.only(top: _rowGap),
-                child: child,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

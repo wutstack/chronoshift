@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 /// การ์ดสรุปบนสุดของ Space: วันนี้ คืบหน้าไปแค่ไหน และมีอะไรต้องรีบ
 ///
 /// เลื่อนหายไปกับรายการ พื้นที่จอจึงกลับไปเป็นของงานทันทีที่ผู้ใช้เริ่มไล่ดู
+/// พื้นทึบสี Space ตัวอักษรเกือบดำ แบบเดียวกับกล่อง "งานวันนี้" บน Today
+/// พื้นอ่อนแบบเดิมกลืนกับพื้นหลังของจอในธีมสว่าง
 class SpaceOverviewCard extends StatelessWidget {
   const SpaceOverviewCard({
     required this.summary,
@@ -30,7 +32,7 @@ class SpaceOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
-    final ink = t.inkOf(spaceAccent);
+    final ink = t.inkOnAccent;
     final percent = (summary.progress * 100).round();
     final date = '${thaiWeekday(today)} ${thaiDay(today)}';
 
@@ -43,11 +45,11 @@ class SpaceOverviewCard extends StatelessWidget {
           '${DateStatus.future.label} ${summary.upcoming}',
       child: ExcludeSemantics(
         child: Container(
-          margin: const EdgeInsets.only(bottom: 14),
+          margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: t.surfaceOf(spaceAccent),
-            borderRadius: BorderRadius.circular(radiusCard),
+            color: spaceAccent.hex,
+            borderRadius: BorderRadius.circular(radiusTile),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,10 +74,12 @@ class SpaceOverviewCard extends StatelessWidget {
                                   value: value,
                                   strokeWidth: 6,
                                   strokeCap: StrokeCap.round,
-                                  // เขียวมะนาวกลืนกับพื้นอ่อนของตัวเอง
-                                  // ในธีมสว่าง ใช้เฉดที่อ่านออก
-                                  color: t.inkOf(spaceAccent),
-                                  backgroundColor: t.surface,
+                                  color: ink,
+                                  // รางจางของสีเดียวกัน วงที่ 0% ยังเห็น
+                                  // ว่าเป็นวง
+                                  backgroundColor: ink.withValues(
+                                    alpha: 0.16,
+                                  ),
                                 ),
                           ),
                         ),
@@ -101,13 +105,20 @@ class SpaceOverviewCard extends StatelessWidget {
                       children: [
                         Text(
                           date,
-                          style: text.bodySmall!.copyWith(color: ink),
+                          style: text.bodySmall!.copyWith(
+                            color: t.inkOnAccent2,
+                          ),
                         ),
                         const SizedBox(height: 1),
-                        Text(_headline, style: text.titleMedium),
+                        Text(
+                          _headline,
+                          style: text.titleMedium!.copyWith(color: ink),
+                        ),
                         Text(
                           _subline,
-                          style: text.bodySmall!.copyWith(color: t.ink2),
+                          style: text.bodySmall!.copyWith(
+                            color: t.inkOnAccent2,
+                          ),
                         ),
                       ],
                     ),

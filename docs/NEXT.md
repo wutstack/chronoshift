@@ -1,12 +1,12 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-12-05 · HEAD ตอนเขียน: `255e428` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01 และ 02 อยู่บน branch นี้ ยังไม่ merge
+อัปเดตล่าสุด: 2026-12-05 · HEAD ตอนเขียน: `db78791` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01–03 อยู่บน branch นี้ ยังไม่ merge
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
 ## สรุปสั้น
 
-มีชุดที่เปิดอยู่ 1 ชุด: **Pop Bento — ดีไซน์ใหม่ทั้งแอป** ที่ `docs/pop-bento-tickets/` (12 ใบ — 01 theme และ 02 Today/shell เสร็จแล้ว 2026-12-05 ใบถัดไปคือ 03, 04, 06, 07, 09 ซึ่งทำขนานกันได้ หรือ 10)
+มีชุดที่เปิดอยู่ 1 ชุด: **Pop Bento — ดีไซน์ใหม่ทั้งแอป** ที่ `docs/pop-bento-tickets/` (12 ใบ — 01 theme, 02 Today/shell และ 03 Space เสร็จแล้ว 2026-12-05 ใบถัดไปคือ 04, 06, 07, 09 ซึ่งทำขนานกันได้ หรือ 10)
 ดีไซน์อนุมัติแล้ว (ADR-0009) ภาพอยู่บน canvas https://claude.ai/artifact/SEEhNFbNPNK7S4WFMfPpuh ลำดับ ticket อยู่ท้าย `spec.md` ของชุด
 
 ชุดอื่นปิดครบทุกใบและย้ายไปไว้ใน `docs/done-tickets/` แล้ว
@@ -15,7 +15,7 @@ merge branch `dod-followups` เข้า `main` แล้ว (fast-forward) แ
 
 ชุดก่อนหน้าคือ **Today (หน้าแรก) + ปรับหน้าตาทั้งแอป** ที่ `docs/done-tickets/today-tickets/` (ADR-0008) ปิดครบทั้ง 4 ใบ ทำบน `main` โดยตรง (`today-home` ถูก merge แล้ว)
 02–04 ผ่าน Android smoke (02 วันที่ 2026-12-04, 03 และ 04 วันที่ 2026-12-05)
-สีและฟอนต์ของแอปเป็น Pop Bento แล้วตั้งแต่ pop-bento ticket 01 (token ทั้งหมดอยู่ใน `core/theme` ตามหัวข้อ Theme ของ `docs/pop-bento-tickets/spec.md`) Today และ shell (หัวจอ แถบล่าง ปุ่ม +) เป็นโครงใหม่ตั้งแต่ ticket 02 จออื่นยังเป็นโครงของชุดนี้จนกว่า ticket 03–11 จะเสร็จ
+สีและฟอนต์ของแอปเป็น Pop Bento แล้วตั้งแต่ pop-bento ticket 01 (token ทั้งหมดอยู่ใน `core/theme` ตามหัวข้อ Theme ของ `docs/pop-bento-tickets/spec.md`) Today และ shell (หัวจอ แถบล่าง ปุ่ม +) เป็นโครงใหม่ตั้งแต่ ticket 02 และ Space (การ์ดต่อโปรเจกต์) ตั้งแต่ ticket 03 จออื่นยังเป็นโครงของชุดนี้จนกว่า ticket 04–11 จะเสร็จ
 
 | ชุดงาน | ticket | สถานะ |
 |---|---|---|
@@ -24,7 +24,7 @@ merge branch `dod-followups` เข้า `main` แล้ว (fast-forward) แ
 | Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/done-tickets/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
 | Today (หน้าแรก) + ปรับหน้าตา | `docs/done-tickets/today-tickets/` 01–04 | done ทุกใบ (02–04 ผ่าน Android smoke) · หน้าตาชั่วคราว ถูกแทนที่ด้วย Pop Bento |
 | ข้อสังเกตจาก DoD ของ v1 | `docs/done-tickets/dod-followup-tickets/` 01–02 | done ทุกใบ ผ่าน Android smoke 2026-12-05 · merge เข้า `main` แล้ว |
-| Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/pop-bento-tickets/` 01–12 | **เปิดอยู่** · 01, 02 done (ผ่าน Android smoke 2026-12-05) · ADR-0009 |
+| Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/pop-bento-tickets/` 01–12 | **เปิดอยู่** · 01–03 done (ผ่าน Android smoke 2026-12-05) · ADR-0009 |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),

@@ -203,6 +203,34 @@ void main() {
         }
       });
 
+      test('การ์ดโปรเจกต์ของ Space อ่านออกทั้งแถวงานและแถบเสร็จแล้ว', () {
+        // วันที่ใต้ชื่องานเป็นข้อความ ไม่ใช่ไอคอน ต้องได้ 4.5:1
+        for (final base in [t.surface, t.cardBand]) {
+          expectText(t.ink3, base, 'วันที่ใต้ชื่องาน');
+          expectText(t.ink2, base, 'ชื่องานที่เสร็จ แถบเสร็จแล้ว จำนวนงาน');
+          expectText(t.ink, base, 'ชื่องาน');
+        }
+        expectText(t.inkOnAccent, spaceAccent.hex, 'ชิปกรองที่เลือก');
+        expectText(t.inkOnAccent2, spaceAccent.hex, 'คำบรรยายในการ์ดสรุป');
+        expectText(t.ink, t.bg, 'ชิปกรองที่ไม่ได้เลือก');
+        expect(
+          contrastRatio(t.inkOnAccent, spaceAccent.hex),
+          greaterThanOrEqualTo(3),
+          reason: '$name: เครื่องหมายถูกบนแถบเสร็จแล้ว',
+        );
+      });
+
+      test('สี่เหลี่ยมสีโปรเจกต์เห็นบนการ์ดทุกสี', () {
+        for (final color in projectColors) {
+          final border = t.swatchBorderOf(color);
+          expect(
+            contrastRatio(border ?? color.hex, t.surface),
+            greaterThanOrEqualTo(3),
+            reason: '$name: สี่เหลี่ยมสี ${color.id}',
+          );
+        }
+      });
+
       test('ไอคอนจางยังเห็นบนพื้นที่แถวปุ่มใช้', () {
         for (final base in surfaces.values) {
           expect(contrastRatio(t.ink3, base), greaterThanOrEqualTo(3));

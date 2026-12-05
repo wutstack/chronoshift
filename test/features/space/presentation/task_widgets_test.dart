@@ -4,7 +4,6 @@ import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
-import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/date_status_chip.dart';
@@ -27,6 +26,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../core/widgets/text_width_test.dart' show NonlinearScaler;
 import '../../../helpers/app_widget_fixture.dart';
 
 /// "วันนี้" ที่ตรึงไว้ให้เทสต์การ์ด — ไม่อ่านนาฬิกาจริง เทสต์จะได้ไม่เปลี่ยนผล
@@ -652,21 +652,14 @@ void main() {
       expect(find.text('หมายเหตุ'), findsNothing);
     });
 
-    appTestWidgets('งานที่เสร็จแล้ว ชิปทิ้งสีสถานะไปใช้สีเทา', (tester) async {
+    appTestWidgets('งานที่เสร็จแล้วไม่มีชิปสถานะ แต่ยังเห็นช่วงวันที่', (
+      tester,
+    ) async {
       final overdue = _task(title: 'เลยกำหนด').copyWith(
         startDate: _fixedToday.subtract(const Duration(days: 3)),
         endDate: _fixedToday.subtract(const Duration(days: 1)),
       );
-
-      Color chipColor(WidgetTester tester) => tester
-          .widget<Text>(
-            find.descendant(
-              of: find.byType(DateStatusChip),
-              matching: find.byType(Text),
-            ),
-          )
-          .style!
-          .color!;
+      final range = thaiRange(overdue.startDate, overdue.endDate)!;
 
       await pumpInApp(
         tester,
@@ -677,7 +670,7 @@ void main() {
           onToggleDone: () {},
         ),
       );
-      final live = chipColor(tester);
+      expect(find.byType(DateStatusChip), findsOneWidget);
 
       await pumpInApp(
         tester,
@@ -691,9 +684,8 @@ void main() {
 
       // งานที่ปิดไปแล้วแต่เลยกำหนด ห้ามยังโชว์ชิปแดง ไม่งั้นผู้ใช้กวาดตาแล้ว
       // เห็นของค้างที่ไม่มีอยู่จริง
-      expect(chipColor(tester), isNot(live));
-      final tokens = buildLightTheme().extension<AppTokens>()!;
-      expect(chipColor(tester), tokens.ink2);
+      expect(find.byType(DateStatusChip), findsNothing);
+      expect(find.text(range), findsOneWidget);
     });
 
     appTestWidgets('รายละเอียดยาวถูกตัดท้ายบรรทัดเดียว', (tester) async {
@@ -781,7 +773,10 @@ void main() {
       expect(find.byType(Opacity), findsNothing);
     });
 
-    appTestWidgets('ชิปแสดงช่วงวันที่และ semantics ของสถานะ', (tester) async {
+    appTestWidgets('ช่วงวันที่อยู่ใต้ชื่อ ชิปบอกสถานะ อ่านรวมในแถวเดียว', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
       final current = _fixedToday;
       final start = current.subtract(const Duration(days: 2));
       final end = current.subtract(const Duration(days: 1));
@@ -797,12 +792,27 @@ void main() {
 
       final range = thaiRange(start, end)!;
       expect(find.text(range), findsOneWidget);
-      expect(find.bySemanticsLabel('$range เลยกำหนด'), findsOneWidget);
+      expect(find.text('เลยกำหนด'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(range)).dy,
+        greaterThan(tester.getBottomLeft(find.text('ออกแบบหน้าแรก')).dy - 1),
+        reason: 'วันที่อยู่ใต้ชื่องาน',
+      );
+      expect(
+        tester.getTopLeft(find.byType(DateStatusChip)).dx,
+        greaterThan(tester.getTopRight(find.text('ออกแบบหน้าแรก')).dx),
+        reason: 'จอกว้าง ชิปอยู่ขวาของชื่องาน',
+      );
+      final row = tester.getSemantics(find.text('ออกแบบหน้าแรก')).label;
+      expect(row, contains(range));
+      expect(row, contains('เลยกำหนด'));
+      semantics.dispose();
     });
 
-    appTestWidgets('งานไม่มีวันที่แสดงข้อความและ semantics ว่าไม่มีวันที่', (
+    appTestWidgets('งานไม่มีวันที่ ชิปบอกว่าไม่มีวันที่ ไม่มีบรรทัดวันที่', (
       tester,
     ) async {
+      final semantics = tester.ensureSemantics();
       await pumpInApp(
         tester,
         TaskCard(
@@ -814,10 +824,14 @@ void main() {
       );
 
       expect(find.text('ไม่มีวันที่'), findsOneWidget);
-      expect(find.bySemanticsLabel('ไม่มีวันที่'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('ออกแบบหน้าแรก')).label,
+        contains('ไม่มีวันที่'),
+      );
+      semantics.dispose();
     });
 
-    appTestWidgets('ชิปสถานะกำลังทำและอนาคตอ่าน semantics ได้', (tester) async {
+    appTestWidgets('ชิปสถานะกำลังทำและอนาคตใช้คำเดิมของแอป', (tester) async {
       final current = _fixedToday;
       final todayRange = thaiRange(current, current)!;
       await pumpInApp(
@@ -830,11 +844,10 @@ void main() {
         ),
       );
       expect(find.text(todayRange), findsOneWidget);
-      expect(find.bySemanticsLabel('$todayRange กำลังทำ'), findsOneWidget);
+      expect(find.text('กำลังทำ'), findsOneWidget);
 
       final futureStart = current.add(const Duration(days: 1));
       final futureEnd = current.add(const Duration(days: 2));
-      final futureRange = thaiRange(futureStart, futureEnd)!;
       await pumpInApp(
         tester,
         TaskCard(
@@ -844,9 +857,67 @@ void main() {
           onToggleDone: () {},
         ),
       );
-      expect(find.text(futureRange), findsOneWidget);
-      expect(find.bySemanticsLabel('$futureRange อนาคต'), findsOneWidget);
+      expect(find.text(thaiRange(futureStart, futureEnd)!), findsOneWidget);
+      expect(find.text('อนาคต'), findsOneWidget);
     });
+
+    for (final (label, scaler) in [
+      ('1.3 เท่า', const TextScaler.linear(1.3)),
+      ('แบบ Android 14', const NonlinearScaler()),
+    ]) {
+      appTestWidgets('จอ 320 ตัวอักษร $label ชิปลงไปต่อท้ายวันที่ ไม่บีบชื่อ', (
+        tester,
+      ) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(320, 640);
+        addTearDown(tester.view.reset);
+        final start = _fixedToday.subtract(const Duration(days: 2));
+        final end = _fixedToday.subtract(const Duration(days: 1));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildLightTheme(),
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: const Size(320, 640),
+                textScaler: scaler,
+              ),
+              child: Scaffold(
+                body: Padding(
+                  // ขอบของรายการและการ์ดบนจอจริง
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TaskCard(
+                    task: _task(
+                      title: 'ส่งแบบร่างให้ลูกค้า',
+                      startDate: start,
+                      endDate: end,
+                    ),
+                    today: _fixedToday,
+                    onTap: () {},
+                    onToggleDone: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+        // ชิปลงไปอยู่ในบรรทัดเดียวกับวันที่ใต้ชื่อ ไม่ได้ตั้งอยู่ข้างชื่อ
+        expect(
+          find.ancestor(
+            of: find.byType(DateStatusChip),
+            matching: find.byType(Wrap),
+          ),
+          findsOneWidget,
+          reason: 'ชิปต้องลงไปอยู่ใต้ชื่องาน',
+        );
+        expect(
+          tester.getTopLeft(find.byType(DateStatusChip)).dy,
+          greaterThan(tester.getTopLeft(find.text('ส่งแบบร่างให้ลูกค้า')).dy),
+        );
+      });
+    }
   });
 
   group('โฟลว์จริงทั้งเส้น', () {
@@ -888,14 +959,18 @@ void main() {
       // ไม่งั้นการ์ดยังไม่ถูกวาด เทสต์จะไปตกที่ finder แทนที่จะทดสอบ foreground
       await tester.pumpAndSettle();
 
-      final range = thaiRange(current, current)!;
-      expect(find.bySemanticsLabel('$range กำลังทำ'), findsOneWidget);
+      // การ์ดสรุปบนสุดก็มีคำเดียวกัน ดูเฉพาะชิปของแถวงาน
+      Finder chip(String label) => find.descendant(
+        of: find.byType(DateStatusChip),
+        matching: find.text(label),
+      );
+      expect(chip('กำลังทำ'), findsOneWidget);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       current = current.add(const Duration(days: 1));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
 
-      expect(find.bySemanticsLabel('$range เลยกำหนด'), findsOneWidget);
+      expect(chip('เลยกำหนด'), findsOneWidget);
     });
 
     appTestWidgets('งานบนจอเรียงตามสถานะและวันเริ่ม', (tester) async {
@@ -957,7 +1032,7 @@ void main() {
         ),
       );
 
-      final doneBar = find.text('เสร็จแล้ว 2 รายการ');
+      final doneBar = find.bySemanticsLabel('เสร็จแล้ว 2 งานในกล่องเข้า');
       expect(
         tester.getTopLeft(cardWithTitle('ไม่มีวันที่')).dy,
         lessThan(tester.getTopLeft(doneBar).dy),
@@ -1276,9 +1351,12 @@ void main() {
       // งานที่ติ๊กหลุดจากรายการหลัก เหลือแต่ตัวที่ยังต้องทำ
       expect(find.text('ซ่อมก๊อกน้ำ'), findsNothing);
       expect(find.text('ซื้อของเข้าบ้าน'), findsOneWidget);
-      expect(find.text('เสร็จแล้ว 1 รายการ'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('เสร็จแล้ว 1 งานในกล่องเข้า'),
+        findsOneWidget,
+      );
 
-      await tester.tap(find.text('เสร็จแล้ว 1 รายการ'));
+      await tester.tap(find.bySemanticsLabel('เสร็จแล้ว 1 งานในกล่องเข้า'));
       await tester.pumpAndSettle();
 
       expect(find.text('ซ่อมก๊อกน้ำ'), findsOneWidget);
@@ -1293,7 +1371,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('เสร็จแล้ว 1 รายการ'));
+      await tester.tap(find.bySemanticsLabel('เสร็จแล้ว 1 งานในกล่องเข้า'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.bySemanticsLabel('เสร็จแล้ว'));
@@ -1310,7 +1388,7 @@ void main() {
       await addTask(tester, 'ซ่อมก๊อกน้ำ');
       await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('เสร็จแล้ว 1 รายการ'));
+      await tester.tap(find.bySemanticsLabel('เสร็จแล้ว 1 งานในกล่องเข้า'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(Lens.time.label));
@@ -1338,7 +1416,10 @@ void main() {
         // กลุ่มยังมีงานอยู่ แค่เสร็จหมด — กล่อง "ยังไม่มีงานในโปรเจกต์นี้"
         // ที่ใช้กับกลุ่มที่ว่างจริงต้องไม่โผล่มาหลอกว่างานหายไปไหน
         expect(find.text('งานบ้าน'), findsNWidgets(2));
-        expect(find.text('เสร็จแล้ว 1 รายการ'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('เสร็จแล้ว 1 งานใน งานบ้าน'),
+          findsOneWidget,
+        );
         expect(find.textContaining('ยังไม่มีงานในโปรเจกต์นี้'), findsNothing);
         expect(find.text('ยังไม่มีงาน'), findsNothing);
       },
@@ -1368,9 +1449,17 @@ void main() {
       await tester.tap(find.bySemanticsLabel('ยังไม่เสร็จ').first);
       await tester.pumpAndSettle();
 
-      expect(find.text('เสร็จแล้ว 1 รายการ'), findsNWidgets(2));
+      // แต่ละแถบบอกชื่อกลุ่มของตัวเอง
+      expect(
+        find.bySemanticsLabel('เสร็จแล้ว 1 งานในกล่องเข้า'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('เสร็จแล้ว 1 งานใน งานบ้าน'),
+        findsOneWidget,
+      );
 
-      await tester.tap(find.text('เสร็จแล้ว 1 รายการ').first);
+      await tester.tap(find.bySemanticsLabel('เสร็จแล้ว 1 งานในกล่องเข้า'));
       await tester.pumpAndSettle();
 
       expect(find.text('งานในกล่องเข้า'), findsOneWidget);

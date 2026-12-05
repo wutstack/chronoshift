@@ -121,17 +121,14 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
               : context.read<ProjectFilterCubit>().select(id),
         ),
         Expanded(
-          child: AnimatedSwitcher(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 180),
+          child: _EmptySwap(
             child: groups.isEmpty
                 ? const _SpaceEmpty(key: ValueKey('space-empty'))
                 : ListView.builder(
                     // แต่ละตัวกรองจำตำแหน่งเลื่อนของตัวเอง
                     // ไม่ลากตำแหน่งจากกลุ่มยาวไปใช้กับกลุ่มสั้น
                     key: PageStorageKey(filterId ?? 'space-all'),
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 132),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 132),
                     itemCount: groups.length + overviewCount,
                     itemBuilder: (context, index) {
                       if (showOverview && index == 0) {
@@ -164,6 +161,28 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// สลับระหว่างจอว่างกับรายการด้วยการจางตาม [motionPage]
+///
+/// ลดการเคลื่อนไหวแล้วคืนเนื้อหาตรง ๆ ไม่ผ่าน `AnimatedSwitcher` เพราะระยะศูนย์
+/// ยังค้างเนื้อหาเดิมไว้หนึ่งเฟรม
+/// (docs/troubleshooting/animated-switcher-zero-duration-overlap.md)
+class _EmptySwap extends StatelessWidget {
+  const _EmptySwap({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = context.motion(motionPage);
+    if (duration == Duration.zero) return child;
+    return AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: curvePage,
+      child: child,
     );
   }
 }

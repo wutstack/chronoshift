@@ -1,70 +1,65 @@
 import 'package:chronoshifts/core/domain/date_status.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
-import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:flutter/material.dart';
 
-/// ชิปช่วงวันที่ — ข้อความคือช่วงวันที่ ส่วนสีคือสถานะ
+/// ชิปสถานะของช่วงวันที่ ("เลยกำหนด", "กำลังทำ", "อนาคต", "ไม่มีวันที่")
 ///
-/// ไทม์ไลน์ (ticket 07) กับมุมมองวัน (ticket 08) จะใช้ตัวเดียวกันนี้
+/// ตัวช่วงวันที่อยู่ใต้ชื่องานเป็นข้อความธรรมดา ชิปบอกแค่สถานะ ตาม artboard
+/// "Space" ของ Pop Bento แถว "วันนี้" ของ Time (ticket 06) จะใช้ตัวเดียวกัน
 class DateStatusChip extends StatelessWidget {
-  const DateStatusChip({
-    required this.start,
-    required this.end,
-    required this.today,
-    this.dim = false,
-    super.key,
-  });
+  const DateStatusChip({required this.status, super.key});
 
-  final DateTime? start;
-  final DateTime? end;
-  final DateTime today;
+  final DateStatus status;
 
-  /// งานที่เสร็จแล้วทิ้งสีสถานะไปใช้สีเทาแทน
-  ///
-  /// ไม่ใช่แค่เรื่องความสวย — งานที่ปิดไปแล้วแต่เลยกำหนดยังโชว์ชิปแดงอยู่
-  /// จะทำให้ผู้ใช้กวาดตาแล้วเห็นของค้างที่ไม่มีอยู่จริง
-  final bool dim;
+  static const _padding = EdgeInsets.symmetric(horizontal: 9, vertical: 3);
+  static const _iconSize = 12.0;
+  static const _iconGap = 4.0;
+
+  static TextStyle _style(BuildContext context) =>
+      Theme.of(context).textTheme.labelSmall!;
+
+  /// ความกว้างที่ชิปต้องใช้ ณ ขนาดตัวอักษรปัจจุบัน ให้แถวตัดสินได้ว่าวางชิป
+  /// ข้างชื่องานได้ไหม
+  static double widthOf(BuildContext context, DateStatus status) =>
+      singleLineWidth(context, status.label, _style(context)) +
+      _padding.horizontal +
+      (status == DateStatus.overdue ? _iconSize + _iconGap : 0);
 
   @override
   Widget build(BuildContext context) {
-    final status = dateStatus(start, end, today: today);
-    final range = thaiRange(start, end);
-    final text = range ?? status.label;
-    final semanticLabel = range == null
-        ? status.label
-        : '$range ${status.label}';
-    final t = context.tokens;
-    final colors = t.statusChipColors(status);
+    final colors = context.tokens.statusChipColors(status);
 
+    // ไม่เป็นโหนดแยก คำสถานะรวมเข้ากับแถวที่ชิปอยู่ screen reader จึงได้ยิน
+    // ชื่องาน วันที่ และสถานะในครั้งเดียว
     return Semantics(
-      container: true,
-      label: semanticLabel,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: dim ? t.inset : colors.background,
-          borderRadius: BorderRadius.circular(radiusStatusChip),
-        ),
-        child: ExcludeSemantics(
+      label: status.label,
+      child: ExcludeSemantics(
+        child: Container(
+          padding: _padding,
+          decoration: BoxDecoration(
+            color: colors.background,
+            borderRadius: BorderRadius.circular(radiusStatusChip),
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               // ไอคอนกำกับเพราะเลยกำหนดเป็นเรื่องเดียวที่ต้องรีบ
               // ผู้ที่แยกสีแดงไม่ออกต้องเห็นเหมือนกัน
-              if (!dim && status == DateStatus.overdue) ...[
+              if (status == DateStatus.overdue) ...[
                 Icon(
                   Icons.error_outline_rounded,
-                  size: 12,
+                  size: _iconSize,
                   color: colors.foreground,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: _iconGap),
               ],
+              // ตัวอักษร 2 เท่าบนจอ 320 ชิปที่ลงไปอยู่ใต้ชื่ออาจยังกว้างเกินแถว
+              // ให้ตัดบรรทัดในชิปดีกว่าล้น
               Flexible(
                 child: Text(
-                  text,
-                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                    color: dim ? t.ink2 : colors.foreground,
-                  ),
+                  status.label,
+                  style: _style(context).copyWith(color: colors.foreground),
                 ),
               ),
             ],
