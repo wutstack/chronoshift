@@ -25,31 +25,14 @@ ticket **ทุกชุดปิดครบทุกใบ** และย้�
 และบน branch `today-home`: วางแผน Today (`840d65a`), กติกา Today ในชั้น domain (`50e62d9`),
 Lens Today + แถบล่างสี่ช่อง พร้อมแก้เกณฑ์ความกว้างทั้งแอปให้ใช้ได้กับตัวอักษรขยายแบบไม่เป็นเส้นตรงของ Android 14+
 
-## ด่วน — CI บน `main` แดงมาตั้งแต่ 2026-09-29
+## CI — เขียวแล้วตั้งแต่ 2026-12-05
 
-workflow `ci` มีสอง job:
+workflow `ci` ทั้งสอง job ผ่าน (run `47494344040` ที่ `ca9210d`) เป็นครั้งแรกตั้งแต่ 2026-09-29
 
-- `analyze-and-test` **ผ่าน** — 964 เทสต์ผ่าน ข้าม 2, coverage 95.2% (run `47171862142` ที่ `debad20`)
-- `database-tests` **ล้มทุกรอบ** ตั้งแต่ `d8ccae6` (syncrls ticket 03) จนถึง HEAD
-  pgTAP ผ่าน แต่ step `Run SyncRemote contract against local Supabase` ล้มทั้ง 2 เทสต์ใน
-  `test/features/sync/supabase_sync_remote_contract_test.dart`:
-
-  ```
-  'package:gotrue/src/gotrue_client.dart': Failed assertion: line 478 pos 7: '_asyncStorage != null':
-  You need to provide asyncStorage to perform pkce flow.
-  GoTrueClient.signUp  ←  _authenticate (supabase_sync_remote_contract_test.dart:12)
-  ```
-
-**ยืนยันแล้ว:** ล้มด้วย assertion เดียวกันทั้ง 3 รอบที่สุ่มเปิดดู (`d8ccae6`, `09cedf1`, `0bad987`)
-
-**ข้อสันนิษฐาน (ยังไม่ได้ลอง):** เทสต์สร้าง `SupabaseClient(_url, _anonKey)` ตรง ๆ โดยไม่ส่ง
-`asyncStorage` ขณะที่ gotrue ใช้ PKCE เป็นค่าเริ่มต้น จึงไปสะดุด assertion ตอน `signUp`
-ทางที่น่าลองคือให้ client ในเทสต์ใช้ implicit flow
-(`authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit)`)
-
-**ผลกระทบ:** เอกสาร smoke ของ syncrls ticket 03 และ 04 อ้างว่า contract test นี้พิสูจน์ batch fallback
-และการ reject รายแถวบน Supabase จริง แต่ใน CI เทสต์นี้ยังไม่เคยผ่านเลย ยังไม่รู้ว่าเคยรันผ่านในเครื่องหรือไม่
-แก้แล้วให้บันทึกเคสลง `docs/troubleshooting/`
+`database-tests` เคยล้มทุกรอบตั้งแต่ `d8ccae6` เพราะ contract test ของ sync สร้าง `SupabaseClient` เองโดยไม่มีที่เก็บของ PKCE
+จึงล้มที่ `signUp` ก่อนถึงโค้ด sync แก้โดยให้ client ในเทสต์ใช้ implicit flow ไม่ได้แตะโค้ดของแอป
+รายละเอียดและวิธีรันในเครื่องอยู่ที่ [`docs/troubleshooting/contract-test-pkce-async-storage.md`](troubleshooting/contract-test-pkce-async-storage.md)
+ข้อควรรู้: ในเครื่องต้อง `npx --yes supabase db reset` ก่อนรันทุกครั้ง เพราะเทสต์ใช้ id ตายตัว
 
 ตรวจซ้ำ:
 
@@ -58,22 +41,13 @@ gh run list --limit 5
 gh run view <run-id> --log-failed
 ```
 
-รันในเครื่องผ่าน Git Bash (ต้องเปิด Docker Desktop) ใช้คำสั่งเดียวกับ step ใน `.github/workflows/ci.yml`:
-
-```
-npx --yes supabase start
-eval "$(npx --yes supabase status -o env)"
-flutter test test/features/sync/supabase_sync_remote_contract_test.dart \
-  --dart-define=SUPABASE_TEST_URL="$API_URL" --dart-define=SUPABASE_TEST_ANON_KEY="$ANON_KEY"
-```
-
 ## Definition of Done ของ v1 — ผ่านบน AVD แล้ว
 
 จำลองการใช้งานหนึ่งวันบน Pixel_10_Pro AVD เมื่อ 2026-12-05 ผลและวิธีตรวจอยู่ที่ [`docs/done-tickets/tickets/v1-dod-android-smoke.md`](done-tickets/tickets/v1-dod-android-smoke.md)
 
 | ข้อ | สถานะ |
 |---|---|
-| `flutter analyze` สะอาด + coverage ≥ 80% ใน CI | ✅ job `analyze-and-test` ผ่าน (1049 เทสต์, 95.7%) — แต่ workflow ทั้งตัวแดงเพราะ `database-tests` |
+| `flutter analyze` สะอาด + coverage ≥ 80% ใน CI | ✅ workflow `ci` เขียวทั้งสอง job (1049 เทสต์, 95.7%, run `47494344040`) |
 | ติดตั้งบน Android ใช้ได้ทั้งวันแบบออฟไลน์ ข้อมูลอยู่ครบ | ✅ บน AVD ออฟไลน์ทั้งวัน ข้อมูลครบหลัง force-stop, หลัง Android ฆ่าแอปตอนอยู่เบื้องหลัง และหลังเครื่องปิดสนิทแล้วบูตใหม่ · ยังไม่ได้ลองบนโทรศัพท์จริงและโหมด User |
 | สาม Lens อ่านข้อมูลชุดเดียวกันและอัปเดตตามกัน | ✅ เพิ่ม/แก้/ติ๊ก/ลบจาก Lens หนึ่งแล้วอีก Lens เห็นทันที |
 | ไม่มี overflow ที่ตัวอักษร 1.0 และ 1.3 เท่า | ✅ ทุกจอรวมส่วนที่ต้องเลื่อน ฟอร์ม และแผงตั้งค่า |
@@ -84,7 +58,7 @@ flutter test test/features/sync/supabase_sync_remote_contract_test.dart \
 
 ## ขั้นต่อไป — ตามลำดับ
 
-1. **ทำ CI ให้เขียว** (หัวข้อด่วนด้านบน) — ตราบใดที่ CI แดงอยู่ตลอด regression ใหม่จะจมหายไปกับความแดงเดิม
+1. ~~ทำ CI ให้เขียว~~ — เสร็จแล้ว 2026-12-05 ดูหัวข้อ CI ด้านบน
 2. **ใช้จริงบนโทรศัพท์ของตัวเองและตัดสินใจข้อสังเกตจาก DoD** — ส่วนที่ทดสอบได้ผ่านบน AVD แล้ว
    (`docs/done-tickets/tickets/v1-dod-android-smoke.md`) ไม่เจอบั๊ก เหลือการใช้จดงานจริงตอนเป็น Guest และ User
    ซึ่ง AVD ทำแทนไม่ได้ และข้อสังเกต 3 ข้อท้ายเอกสารนั้นว่าจะแก้หรือปล่อยตาม spec

@@ -252,6 +252,8 @@ User signed in, online และมีข้อมูลที่ sync ได้
 5. **exact LWW edit/edit และ edit/delete ordering** — automated two-device tests ใช้ timestamp ที่ deterministic จึงพิสูจน์กติกาได้ดีกว่าการพยายามกด Android ให้ต่างกันระดับเวลา; ครอบใน `test/features/sync/all_tables_sync_test.dart` และ Project LWW ใน `test/features/sync/project_sync_service_test.dart`.
 6. **Supabase contract/RLS-level malformed or wrong-owner write** — ใช้ local Supabase contract/database tests ไม่แก้ production DB เพื่อสร้าง invalid row.
 
+> **แก้ไขข้อเท็จจริง (2026-12-05):** ข้อ 1 และ 6 อ้าง `supabase_sync_remote_contract_test.dart` แต่เทสต์นั้นไม่เคยรันผ่านใน CI จนถึง 2026-12-05 เพราะล้มที่ `signUp` ด้วย assert ของ PKCE ก่อนถึงโค้ด sync หลังแก้ใน `ca9210d` ผ่านครบทั้งสองเทสต์ (CI run `47494344040`) จึงเพิ่งเป็นหลักฐานจริงตั้งแต่วันนั้น ดู `docs/troubleshooting/contract-test-pkce-async-storage.md` ส่วน pgTAP ของ RLS ผ่านมาตลอด
+
 ## Final manual gate
 
 Ticket 04 manual smoke ถือว่า **PASS** เมื่อ Scenario 1–6 ผ่านทั้งหมด และไม่มี data loss, wrong-owner data, duplicate จาก sync, stale Project relation หรือ unexpected sign-out ระหว่าง network interruption

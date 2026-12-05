@@ -61,7 +61,8 @@ dart run tool/check_coverage.dart      # บอกว่าผ่านไหม
 ไม่ได้ commit ลง git จึงต้องให้ CI สร้างเองก่อน analyze เสมอ
 
 อีก job คือ `database-tests` รันเทสต์ pgTAP และ contract test ของการซิงก์กับ Supabase
-ที่เปิดในเครื่องของ CI (ตอนนี้แดงอยู่ ดู [`docs/NEXT.md`](docs/NEXT.md))
+ที่เปิดในเครื่องของ CI ถ้ารันเองในเครื่องต้องเปิด Docker Desktop และ `supabase db reset` ก่อน
+ดู [`docs/troubleshooting/contract-test-pkce-async-storage.md`](docs/troubleshooting/contract-test-pkce-async-storage.md)
 
 ## แผนงาน
 

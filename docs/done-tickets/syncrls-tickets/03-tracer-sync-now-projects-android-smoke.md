@@ -23,6 +23,8 @@ fvm flutter run --dart-define=SUPABASE_URL=<url> --dart-define=SUPABASE_PUBLISHA
 
 ก่อนเริ่ม ให้แน่ใจว่า automated verification ของ working tree นี้ผ่านแล้ว โดยเฉพาะ `project_sync_service_test.dart`, `auth_widgets_test.dart` และ real-remote contract test ใน CI/local Supabase
 
+> **แก้ไขข้อเท็จจริง (2026-12-05):** real-remote contract test (`supabase_sync_remote_contract_test.dart`) ไม่เคยรันผ่านใน CI ตั้งแต่ ticket นี้จนถึง 2026-12-05 เพราะล้มที่ `signUp` ด้วย assert ของ PKCE ก่อนถึงโค้ด sync ส่วนที่อ้างว่าเทสต์นี้พิสูจน์แล้วจึงเพิ่งเป็นจริงหลังแก้ใน `ca9210d` (CI run `47494344040`) ดู `docs/troubleshooting/contract-test-pkce-async-storage.md`
+
 ## 2. กติกาการเตรียมข้อมูล
 
 เพื่อไม่ให้ข้อมูลจากรอบก่อนทำให้ผลกำกวม ให้ใช้ชื่อ Project ที่ไม่ซ้ำกันในแต่ละ scenario เช่น `T03-S1-A`, `T03-S2-CLOUD` และจดชื่อที่ใช้จริงไว้

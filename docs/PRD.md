@@ -121,7 +121,7 @@ ChronoShift รวมสามอย่างนี้ในแอปเดี�
 - [x] ทุก Lens อัปเดตตามกันทันที
 - [x] ไม่ overflow ที่ขนาดตัวอักษรปกติและ ~1.3×
 - [x] ธีมสว่าง/มืดถูก และจำค่าได้
-- [x] `flutter analyze` สะอาด; coverage ≥ 80% (หลังตัดไฟล์ codegen) ผ่าน CI — job `analyze-and-test` ผ่าน แต่ workflow ยังแดงเพราะ `database-tests`
+- [x] `flutter analyze` สะอาด; coverage ≥ 80% (หลังตัดไฟล์ codegen) ผ่าน CI — workflow เขียวทั้งสอง job ตั้งแต่ 2026-12-05
 - [x] Guest ใช้ได้โดยไม่บังคับ Login; เส้นทาง Account ใน Settings ชัด — รอบ DoD ใช้เป็น Guest ทั้งวัน
 - [ ] (ถ้าเปิด sync ในบิลด์) ซิงก์ไม่ปนชุดข้อมูลคนละ User
 
