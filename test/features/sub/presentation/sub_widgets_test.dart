@@ -60,9 +60,10 @@ abstract final class UpcomingFixture {
   static SubscriptionSummary summary(String name) => SubscriptionSummary(
     chargedThisMonth: 1299900,
     chargedItemCount: 12,
+    averageDaily: 12999,
     averageMonthly: 129990,
     averageYearly: 1299900,
-    yearlyTotal: 2859780,
+    yearlyTotal: 7604415,
     upcoming: UpcomingSubscriptionCharge(
       subscription: _subscription(name: name),
       days: 30,

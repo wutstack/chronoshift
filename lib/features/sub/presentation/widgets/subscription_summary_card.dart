@@ -71,23 +71,10 @@ class SubscriptionSummaryCard extends StatelessWidget {
           const SizedBox(height: 11),
           Divider(height: 1, color: t.line),
           const SizedBox(height: 11),
-          _SummaryRow(
-            label: 'เฉลี่ยต่อเดือน (รายเดือน)',
-            value: '${formatBaht(summary.averageMonthly)}/เดือน',
-            color: accentInk,
-          ),
-          const SizedBox(height: 7),
-          _SummaryRow(
-            label: 'เฉลี่ยต่อปี (รายปี)',
-            value: '${formatBaht(summary.averageYearly)}/ปี',
-            color: accentInk,
-          ),
-          const SizedBox(height: 7),
-          _SummaryRow(
-            label: 'รายจ่ายต่อปี',
-            value: '${formatBaht(summary.yearlyTotal)}/ปี',
-            color: accentInk,
-          ),
+          for (final (index, row) in _rows(summary).indexed) ...[
+            if (index > 0) const SizedBox(height: 7),
+            _SummaryRow(label: row.label, value: row.value, color: accentInk),
+          ],
           if (upcoming != null) ...[
             const SizedBox(height: 7),
             // จอแคบหรือตัวอักษรใหญ่ ข้อความสองป้ายจะเบียดชื่อบริการจนล้น
@@ -126,6 +113,27 @@ class SubscriptionSummaryCard extends StatelessWidget {
     );
   }
 }
+
+/// แถวยอดระยะยาว — รอบบิลที่ไม่มียอดไม่ต้องขึ้น ยกเว้นรายจ่ายต่อปีที่เป็น
+/// ยอดรวม ขึ้นศูนย์ได้ (เจ้าของงานขอ 2026-12-05)
+List<({String label, String value})> _rows(SubscriptionSummary summary) => [
+  if (summary.averageDaily > 0)
+    (
+      label: 'เฉลี่ยต่อวัน (รายวัน)',
+      value: '${formatBaht(summary.averageDaily)}/วัน',
+    ),
+  if (summary.averageMonthly > 0)
+    (
+      label: 'เฉลี่ยต่อเดือน (รายเดือน)',
+      value: '${formatBaht(summary.averageMonthly)}/เดือน',
+    ),
+  if (summary.averageYearly > 0)
+    (
+      label: 'เฉลี่ยต่อปี (รายปี)',
+      value: '${formatBaht(summary.averageYearly)}/ปี',
+    ),
+  (label: 'รายจ่ายต่อปี', value: '${formatBaht(summary.yearlyTotal)}/ปี'),
+];
 
 class _SummaryRow extends StatelessWidget {
   const _SummaryRow({

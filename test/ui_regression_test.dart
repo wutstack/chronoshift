@@ -601,7 +601,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(
-        tester.getSize(find.text('เฉลี่ยต่อเดือน (รายเดือน)')).width,
+        tester.getSize(find.text('เฉลี่ยต่อปี (รายปี)')).width,
         greaterThan(100),
       );
     });
@@ -1401,7 +1401,10 @@ void main() {
               // ขอบเท่าหน้า Sub ที่กว้างเต็มจอจะไม่เห็นป้ายขึ้นสองบรรทัด
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: SubscriptionSummaryCard(
-                summary: buildSubscriptionSummary([_sub()], today: _day)!,
+                // ครบทุกรอบบิล ทุกแถวจึงขึ้น
+                summary: buildSubscriptionSummary([
+                  for (final cycle in BillingCycle.values) _sub(cycle: cycle),
+                ], today: _day)!,
                 today: _day,
               ),
             ),
@@ -1409,6 +1412,7 @@ void main() {
         );
 
         for (final label in const [
+          'เฉลี่ยต่อวัน (รายวัน)',
           'เฉลี่ยต่อเดือน (รายเดือน)',
           'เฉลี่ยต่อปี (รายปี)',
           'รายจ่ายต่อปี',

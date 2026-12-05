@@ -64,9 +64,10 @@ void main() {
       final summary = SubscriptionSummary(
         chargedThisMonth: 578,
         chargedItemCount: 2,
+        averageDaily: 10,
         averageMonthly: 1578,
         averageYearly: 4188,
-        yearlyTotal: 23124,
+        yearlyTotal: 26774,
         upcoming: UpcomingSubscriptionCharge(
           subscription: subscription,
           days: 1,
@@ -78,12 +79,25 @@ void main() {
       expect(find.text('ตัดเงินจริงในเดือนก.ย.'), findsOneWidget);
       expect(find.text('฿578'), findsOneWidget);
       expect(find.text('2 รายการเดือนนี้'), findsOneWidget);
+      expect(find.text('เฉลี่ยต่อวัน (รายวัน)'), findsOneWidget);
+      expect(find.text('฿10/วัน'), findsOneWidget);
       expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsOneWidget);
       expect(find.text('฿1,578/เดือน'), findsOneWidget);
       expect(find.text('เฉลี่ยต่อปี (รายปี)'), findsOneWidget);
       expect(find.text('฿4,188/ปี'), findsOneWidget);
       expect(find.text('รายจ่ายต่อปี'), findsOneWidget);
-      expect(find.text('฿23,124/ปี'), findsOneWidget);
+      expect(find.text('฿26,774/ปี'), findsOneWidget);
+      // เรียงจากรอบสั้นไปยาว แล้วปิดท้ายด้วยยอดรวม
+      final tops = [
+        for (final label in const [
+          'เฉลี่ยต่อวัน (รายวัน)',
+          'เฉลี่ยต่อเดือน (รายเดือน)',
+          'เฉลี่ยต่อปี (รายปี)',
+          'รายจ่ายต่อปี',
+        ])
+          tester.getTopLeft(find.text(label)).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
       expect(find.text('ตัดเงินถัดไป'), findsOneWidget);
       expect(find.text('ฟังเพลง Premium'), findsOneWidget);
       expect(find.text('· พรุ่งนี้'), findsOneWidget);
@@ -97,6 +111,7 @@ void main() {
         const summary = SubscriptionSummary(
           chargedThisMonth: 0,
           chargedItemCount: 0,
+          averageDaily: 0,
           averageMonthly: 100,
           averageYearly: 0,
           yearlyTotal: 1200,
@@ -115,10 +130,55 @@ void main() {
       },
     );
 
+    appTestWidgets('รอบบิลที่ยอดเป็นศูนย์ไม่ขึ้น แต่รายจ่ายต่อปียังขึ้นศูนย์', (
+      tester,
+    ) async {
+      // บริการฟรีที่บันทึกไว้เฉย ๆ: ทุกยอดเป็นศูนย์
+      const summary = SubscriptionSummary(
+        chargedThisMonth: 0,
+        chargedItemCount: 0,
+        averageDaily: 0,
+        averageMonthly: 0,
+        averageYearly: 0,
+        yearlyTotal: 0,
+        upcoming: null,
+      );
+
+      await _pumpCard(tester, summary: summary, today: DateTime(2026, 9, 12));
+
+      expect(find.text('เฉลี่ยต่อวัน (รายวัน)'), findsNothing);
+      expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsNothing);
+      expect(find.text('เฉลี่ยต่อปี (รายปี)'), findsNothing);
+      expect(find.text('รายจ่ายต่อปี'), findsOneWidget);
+      expect(find.text('฿0/ปี'), findsOneWidget);
+    });
+
+    appTestWidgets('มีแต่รายเดือน ขึ้นแค่แถวรายเดือนกับรายจ่ายต่อปี', (
+      tester,
+    ) async {
+      const summary = SubscriptionSummary(
+        chargedThisMonth: 100,
+        chargedItemCount: 1,
+        averageDaily: 0,
+        averageMonthly: 100,
+        averageYearly: 0,
+        yearlyTotal: 1200,
+        upcoming: null,
+      );
+
+      await _pumpCard(tester, summary: summary, today: DateTime(2026, 9, 12));
+
+      expect(find.text('เฉลี่ยต่อวัน (รายวัน)'), findsNothing);
+      expect(find.text('฿100/เดือน'), findsOneWidget);
+      expect(find.text('เฉลี่ยต่อปี (รายปี)'), findsNothing);
+      expect(find.text('฿1,200/ปี'), findsOneWidget);
+    });
+
     appTestWidgets('ธีมมืดใช้สีข้อความม่วงอ่อนตามดีไซน์', (tester) async {
       const summary = SubscriptionSummary(
         chargedThisMonth: 100,
         chargedItemCount: 1,
+        averageDaily: 0,
         averageMonthly: 100,
         averageYearly: 0,
         yearlyTotal: 1200,
@@ -166,7 +226,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SubscriptionSummaryCard), findsOneWidget);
-        expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsOneWidget);
+        // ไม่ได้ใส่ราคา แถวรายเดือนจึงไม่ขึ้น เหลือรายจ่ายต่อปีที่ขึ้นเสมอ
+        expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsNothing);
+        expect(find.text('รายจ่ายต่อปี'), findsOneWidget);
       },
     );
 

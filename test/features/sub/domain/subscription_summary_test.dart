@@ -180,7 +180,7 @@ void main() {
       expect(summary.chargedItemCount, 2);
     });
 
-    test('แยกรายเดือน (รายวันเกลี่ย ×30) รายปี และรายจ่ายทั้งปี', () {
+    test('แยกยอดรายวัน รายเดือน รายปี และรายจ่ายทั้งปี', () {
       final summary = buildSubscriptionSummary(
         [
           _subscription(
@@ -205,8 +205,9 @@ void main() {
         today: DateTime(2026, 9, 12),
       )!;
 
-      // รายปีไม่ถูกหารสิบสองมาปนในยอดต่อเดือน
-      expect(summary.averageMonthly, 10 * 30 + 200);
+      // แต่ละรอบบิลไม่ถูกเกลี่ยมาปนในยอดของรอบอื่น
+      expect(summary.averageDaily, 10);
+      expect(summary.averageMonthly, 200);
       expect(summary.averageYearly, 1200);
       // รายวันทั้งปีคือ 365 วัน ไม่ใช่ 30 × 12
       expect(summary.yearlyTotal, 10 * 365 + 200 * 12 + 1200);
@@ -238,7 +239,7 @@ void main() {
       expect(summary.yearlyTotal, 209 * 12 + 4188);
     });
 
-    test('ไม่มีบริการรายปี ยอดรายปีเป็นศูนย์', () {
+    test('ไม่มีบริการรายวันและรายปี ยอดของสองรอบนั้นเป็นศูนย์', () {
       final summary = buildSubscriptionSummary(
         [
           _subscription(
@@ -251,6 +252,7 @@ void main() {
         today: DateTime(2026, 9, 12),
       )!;
 
+      expect(summary.averageDaily, 0);
       expect(summary.averageYearly, 0);
       expect(summary.yearlyTotal, 2400);
     });
