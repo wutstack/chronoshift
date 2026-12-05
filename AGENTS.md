@@ -16,7 +16,7 @@
    ถ้าแตะงาน Today (หน้าแรก) หรือการปรับหน้าตาทั้งแอปรอบนี้ ให้อ่าน `docs/done-tickets/today-tickets/spec.md` เพิ่ม
 3. `CONTEXT.md` — glossary ใช้คำตามนี้ทั้งในโค้ดและบนจอ
 4. `docs/adr/` — เหตุผลของ decision หลัก รวมทั้ง offline-first และ Auth/Guest boundary
-5. `docs/done-tickets/` — ticket ที่ปิดแล้ว พร้อมผล Android smoke: `tickets/` (v1 ทั้ง 14 ใบ), `auth-tickets/` (Auth/Account), `syncrls-tickets/` (Phase 2 foundation: Sync/RLS → Export/Import → Delete Account), `today-tickets/` (Today หน้าแรก + ปรับหน้าตาชั่วคราว) ใช้ดูเหตุผลและหลักฐานของพฤติกรรมที่มีอยู่แล้ว
+5. `docs/done-tickets/` — ticket ที่ปิดแล้ว พร้อมผล Android smoke: `tickets/` (v1 ทั้ง 14 ใบ), `auth-tickets/` (Auth/Account), `syncrls-tickets/` (Phase 2 foundation: Sync/RLS → Export/Import → Delete Account), `today-tickets/` (Today หน้าแรก + ปรับหน้าตาชั่วคราว), `dod-followup-tickets/` (แก้ข้อสังเกตจาก DoD ของ v1: รอบบิลต่ออัตโนมัติ, มุมมองวันของ Time ข้ามวัน) ใช้ดูเหตุผลและหลักฐานของพฤติกรรมที่มีอยู่แล้ว
 6. `spec/project/app/*.jsx` คือความจริงเรื่องหน้าตาและกติกา ไม่ใช่เรื่องโครงสร้างโค้ด — อย่าลอกโครง HTML มาเป็น widget (ยกเว้นหน้าตาของ Space ดู ADR-0006 และหน้า Today กับ shell ดู ADR-0008)
 
 ## กติกาที่ห้ามแหก
