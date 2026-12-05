@@ -80,7 +80,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   /// วันที่ที่ช่องวันที่ขึ้นตอนเปิดฟอร์ม — ใช้ดูว่าผู้ใช้แก้วันที่หรือไม่
   late final DateTime _openedNextBillingDate = _initialNextBillingDate();
   late DateTime _nextBillingDate = _openedNextBillingDate;
-  late bool _autoRenew = widget.subscription?.autoRenew ?? true;
+  // บริการใหม่ปิดต่ออายุไว้ก่อน ต่างจากต้นแบบ — ผู้ใช้ต้องตั้งใจเปิดเอง
+  // (เจ้าของงานขอ 2026-12-05)
+  late bool _autoRenew = widget.subscription?.autoRenew ?? false;
   late SubscriptionStatus _status =
       widget.subscription?.status ?? SubscriptionStatus.active;
   final _nameFocus = FocusNode();
@@ -93,8 +95,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   /// ถ้าปัดเศษตรงนี้ แค่เปิดแล้วกดบันทึกราคาจริงก็เปลี่ยนไปเงียบ ๆ
   String _initialPrice() {
     final price = widget.subscription?.price;
-    if (price == null) return '';
-    return price == price.roundToDouble() ? '${price.round()}' : '$price';
+    return price == null ? '' : priceInputText(price);
   }
 
   /// วันตัดเงินรอบถัดไปตั้งต้นของบริการใหม่ — อีก 30 วันตามต้นแบบ
@@ -158,7 +159,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 
   bool get _isEditing => widget.subscription != null;
 
-  double get _priceValue => double.tryParse(_price.text) ?? 0;
+  double get _priceValue => parsePriceInput(_price.text);
 
   NameError? get _nameRule =>
       validateName(_name.text, maxLength: subscriptionNameMaxLength);
@@ -297,13 +298,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
               onChanged: (_) => setState(() {}),
               // ราคาติดลบพิมพ์ไม่ได้ตั้งแต่แป้นพิมพ์ ชั้น domain กันซ้ำอีกชั้น
               // เพราะกติกาข้อมูลห้ามอยู่แค่ใน widget
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                TextInputFormatter.withFunction(
-                  (previous, next) =>
-                      _priceFormat.hasMatch(next.text) ? next : previous,
-                ),
-              ],
+              inputFormatters: [_PriceInputFormatter()],
               decoration: const InputDecoration(hintText: '0'),
             ),
           ),
@@ -376,6 +371,72 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 
 /// ตัวเลขทศนิยมไม่เกินสองตำแหน่ง ระหว่างพิมพ์ยังเป็น "12." ได้
 final _priceFormat = RegExp(r'^\d*\.?\d{0,2}$');
+
+/// ช่องราคา: รับแต่ตัวเลขกับจุด ทศนิยมไม่เกินสองตำแหน่ง และใส่ตัวคั่นหลักพัน
+/// ให้ระหว่างพิมพ์
+///
+/// กรองรายตัวอักษรก่อนแล้วค่อยตรวจรูปแบบ ไม่ใช้
+/// `FilteringTextInputFormatter.allow` กับ regex ทั้งก้อน เพราะ `-15` จะกลาย
+/// เป็นค่าว่างแทน `15` (docs/troubleshooting/subscription-price-rounded-on-edit.md)
+class _PriceInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    var text = newValue.text;
+    var cursor = newValue.selection.isValid
+        ? newValue.selection.extentOffset
+        : text.length;
+
+    // ลูกน้ำเป็นของที่แอปใส่ให้ ลบมันทิ้งอย่างเดียวมันจะกลับมาที่เดิมและดู
+    // เหมือนปุ่มลบไม่ทำงาน จึงลบตัวเลขที่ติดกันแทน
+    final removed = _removedCommaAt(oldValue.text, text);
+    if (removed != null) {
+      final backspace = oldValue.selection.extentOffset == removed + 1;
+      final digit = backspace ? removed - 1 : removed;
+      if (digit >= 0 && digit < text.length) {
+        text = text.replaceRange(digit, digit + 1, '');
+        cursor = digit;
+      }
+    }
+
+    final digits = StringBuffer();
+    var digitsBeforeCursor = 0;
+    for (var i = 0; i < text.length; i++) {
+      final char = text[i];
+      if (!_priceChar.hasMatch(char)) continue;
+      digits.write(char);
+      if (i < cursor) digitsBeforeCursor++;
+    }
+    if (!_priceFormat.hasMatch(digits.toString())) return oldValue;
+
+    final grouped = groupThousands(digits.toString());
+    // เคอร์เซอร์ตามตัวเลขตัวเดิม ไม่ใช่ตำแหน่งตัวอักษรเดิม ที่ลูกน้ำขยับไปแล้ว
+    var offset = 0;
+    for (var seen = 0; seen < digitsBeforeCursor; offset++) {
+      if (grouped[offset] != ',') seen++;
+    }
+    return TextEditingValue(
+      text: grouped,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+
+  /// ตำแหน่งลูกน้ำที่หายไป ถ้าการแก้ครั้งนี้ลบลูกน้ำตัวเดียวและไม่แตะอย่างอื่น
+  static int? _removedCommaAt(String before, String after) {
+    if (before.length != after.length + 1) return null;
+    var i = 0;
+    while (i < after.length && before[i] == after[i]) {
+      i++;
+    }
+    final onlyComma =
+        before[i] == ',' && before.substring(i + 1) == after.substring(i);
+    return onlyComma ? i : null;
+  }
+}
+
+final _priceChar = RegExp(r'[\d.]');
 
 /// แถวสลับ "ต่ออายุอัตโนมัติ" — ไม่ใช้ [SheetField] เพราะมีป้ายกำกับของตัวเอง
 /// อยู่แล้วเหมือน `_TravelField` ของฟอร์มนัดหมาย

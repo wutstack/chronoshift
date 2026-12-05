@@ -61,6 +61,8 @@ abstract final class UpcomingFixture {
     chargedThisMonth: 1299900,
     chargedItemCount: 12,
     averageMonthly: 129990,
+    averageYearly: 1299900,
+    yearlyTotal: 2859780,
     upcoming: UpcomingSubscriptionCharge(
       subscription: _subscription(name: name),
       days: 30,
@@ -127,7 +129,8 @@ void main() {
       expect(draft?.nextBillingDate, DateTime(t.year, t.month, t.day + 30));
       expect(draft?.payment, '');
       expect(draft?.account, '');
-      expect(draft?.autoRenew, isTrue);
+      // ต่างจากต้นแบบ: บริการใหม่ปิดต่ออายุไว้ก่อน (เจ้าของงานขอ 2026-12-05)
+      expect(draft?.autoRenew, isFalse);
       expect(draft?.note, '');
       expect(draft?.status, SubscriptionStatus.active);
     });
@@ -237,6 +240,122 @@ void main() {
       await tester.pump();
 
       expect(draft?.price, 49.99);
+    });
+
+    appTestWidgets('ราคาขึ้นลูกน้ำระหว่างพิมพ์ ค่าที่บันทึกไม่มีลูกน้ำ', (
+      tester,
+    ) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+      await tester.enterText(find.byType(TextField).first, 'คลาวด์');
+
+      final price = find.byType(TextField).at(1);
+      String shown() => tester.widget<TextField>(price).controller!.text;
+      for (final (typed, kept) in const [
+        ('999', '999'),
+        ('1000', '1,000'),
+        ('999999', '999,999'),
+        ('1234567.5', '1,234,567.5'),
+        ('12345.', '12,345.'),
+        ('-1500', '1,500'),
+      ]) {
+        await tester.enterText(price, typed);
+        await tester.pump();
+        expect(shown(), kept, reason: typed);
+      }
+
+      await tester.enterText(price, '1234567.89');
+      await tester.pump();
+      expect(shown(), '1,234,567.89');
+      // ป้ายเฉลี่ยของรายปีอ่านตัวเลขเดียวกับที่บันทึก ไม่สะดุดลูกน้ำ
+      await tester.ensureVisible(find.text('รายปี'));
+      await tester.tap(find.text('รายปี'));
+      await tester.pump();
+      expect(find.text('เฉลี่ย ฿102,881/เดือน'), findsOneWidget);
+
+      await tester.tap(find.text('บันทึก'));
+      await tester.pump();
+
+      expect(draft?.price, 1234567.89);
+    });
+
+    appTestWidgets('ลบลูกน้ำด้วยปุ่มลบ ตัวเลขหน้าลูกน้ำหายแทน', (tester) async {
+      await pumpInApp(tester, SubscriptionFormSheet(onSave: (_) {}));
+
+      final price = find.byType(TextField).at(1);
+      await tester.enterText(price, '1234');
+      await tester.pump();
+      final field = tester.widget<TextField>(price);
+      expect(field.controller!.text, '1,234');
+
+      // จำลองปุ่มลบตอนเคอร์เซอร์อยู่หลังลูกน้ำ: ระบบส่งข้อความที่ลูกน้ำหายไป
+      field.controller!.selection = const TextSelection.collapsed(offset: 2);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '1234',
+          selection: TextSelection.collapsed(offset: 1),
+        ),
+      );
+      await tester.pump();
+
+      expect(field.controller!.text, '234');
+      expect(field.controller!.selection.baseOffset, 0);
+    });
+
+    appTestWidgets('พิมพ์ตัวเลขกลางราคา เคอร์เซอร์ยังอยู่หลังตัวที่พิมพ์', (
+      tester,
+    ) async {
+      await pumpInApp(tester, SubscriptionFormSheet(onSave: (_) {}));
+
+      final price = find.byType(TextField).at(1);
+      await tester.enterText(price, '1234');
+      await tester.pump();
+      final controller = tester.widget<TextField>(price).controller!;
+
+      // แทรก 9 หลังเลข 1 ตัวแรก: "1,234" → "19,234"
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '19,234',
+          selection: TextSelection.collapsed(offset: 2),
+        ),
+      );
+      await tester.pump();
+      expect(controller.text, '19,234');
+      expect(controller.selection.baseOffset, 2);
+
+      // แทรก 5 ท้ายสุด ลูกน้ำขยับ เคอร์เซอร์ต้องตามไปท้ายสุดด้วย
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '19,2345',
+          selection: TextSelection.collapsed(offset: 7),
+        ),
+      );
+      await tester.pump();
+      expect(controller.text, '192,345');
+      expect(controller.selection.baseOffset, 7);
+    });
+
+    appTestWidgets('เปิดแก้ไขบริการราคาหลักพัน ขึ้นลูกน้ำและบันทึกค่าเดิม', (
+      tester,
+    ) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription(price: 3800),
+          onSave: (value) => draft = value,
+        ),
+      );
+
+      expect(find.text('3,800'), findsOneWidget);
+
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      await tester.pump();
+
+      expect(draft?.price, 3800);
     });
 
     appTestWidgets('เปิดแก้ไขแล้วกดบันทึก ราคาทศนิยมต้องไม่ถูกปัดเงียบ ๆ', (
@@ -506,13 +625,26 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'สตรีมมิ่งหนัง');
       await tester.pump();
       await tester.ensureVisible(find.byType(Switch));
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
       await tester.tap(find.byType(Switch));
       await tester.pump();
       await tester.ensureVisible(find.text('บันทึก'));
       await tester.tap(find.text('บันทึก'));
       await tester.pump();
 
-      expect(draft?.autoRenew, isFalse);
+      expect(draft?.autoRenew, isTrue);
+    });
+
+    appTestWidgets('แก้บริการที่ต่ออายุอยู่ สวิตช์ยังเปิดตามที่บันทึกไว้', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(subscription: _subscription(), onSave: (_) {}),
+      );
+
+      await tester.ensureVisible(find.byType(Switch));
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     });
 
     appTestWidgets('เปลี่ยนสถานะเป็นยกเลิกแล้วได้', (tester) async {
@@ -586,7 +718,7 @@ void main() {
 
         expect(find.text('แก้ไข Subscription'), findsOneWidget);
         expect(find.text('ยิม Fitness'), findsOneWidget);
-        expect(find.text('7900'), findsOneWidget);
+        expect(find.text('7,900'), findsOneWidget);
         expect(find.text('25 ธ.ค. 2569'), findsOneWidget);
       },
     );
@@ -1201,13 +1333,14 @@ void main() {
       await tester.tap(find.text('บันทึก'));
       await tester.pumpAndSettle();
 
-      expect(find.text('ต่ออัตโนมัติ'), findsOneWidget);
+      // บริการใหม่ปิดต่ออายุไว้ก่อน
+      expect(find.text('ปิดต่ออายุ'), findsOneWidget);
 
-      await tester.tap(find.text('ต่ออัตโนมัติ'));
+      await tester.tap(find.text('ปิดต่ออายุ'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
 
-      expect(find.text('ปิดต่ออายุ'), findsOneWidget);
+      expect(find.text('ต่ออัตโนมัติ'), findsOneWidget);
       expect(
         find.byType(TextField),
         findsNothing,
