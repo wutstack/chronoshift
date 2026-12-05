@@ -86,7 +86,7 @@ class _Option extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected ? t.surfaceOf(color) : t.surface,
                 border: Border.all(
-                  color: selected ? color.hex : t.line,
+                  color: selected ? t.inkOf(color) : t.line,
                   width: 1.5,
                 ),
                 borderRadius: BorderRadius.circular(radiusChip),

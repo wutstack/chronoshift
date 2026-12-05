@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
@@ -19,6 +18,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
+import '../../../helpers/app_fonts.dart';
 
 class _FakeAuthRepository implements AuthRepository {
   AppAuthSession session = const AppAuthSession.signedOut();
@@ -889,10 +890,7 @@ void main() {
     // ฟอนต์ตั้งต้นของเทสต์กว้างหนึ่ง em ทุกตัว
     // อีเมลปกติจะดูเหมือนล้นทั้งที่ไม่ล้น
     setUpAll(() async {
-      final bytes = File('assets/fonts/Anuphan.ttf').readAsBytesSync();
-      await (FontLoader(
-        'Anuphan',
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      await loadAppFonts();
     });
 
     Future<void> pumpEmail(

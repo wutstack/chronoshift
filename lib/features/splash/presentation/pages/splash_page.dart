@@ -107,7 +107,7 @@ class _SplashPageState extends State<SplashPage>
                     const TextSpan(text: 'Chrono'),
                     TextSpan(
                       text: 'Shift',
-                      style: TextStyle(color: timeAccent.hex),
+                      style: TextStyle(color: t.inkOf(timeAccent)),
                     ),
                   ],
                 ),

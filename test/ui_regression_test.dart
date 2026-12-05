@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
@@ -44,12 +43,12 @@ import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart'
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'helpers/app_fonts.dart';
 import 'helpers/app_widget_fixture.dart';
 
 final _utc = DateTime.utc(2026);
@@ -195,10 +194,7 @@ void main() {
     await initializeDateFormatting('th');
     // ฟอนต์ตั้งต้นของเทสต์กว้างหนึ่ง em ทุกตัว
     // เช็กเรื่องความกว้างต้องใช้ฟอนต์จริง
-    final bytes = File('assets/fonts/Anuphan.ttf').readAsBytesSync();
-    await (FontLoader(
-      'Anuphan',
-    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    await loadAppFonts();
   });
 
   group('ธีม', () {

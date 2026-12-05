@@ -35,99 +35,103 @@ class PaletteColor {
   final Color light;
 }
 
-// ── accent ของ Lens  ────────────────────────────────────────
-/// Today ไม่มีข้อมูลของตัวเอง จึงไม่มีสีข้อมูลประจำ Lens (ADR-0008)
-///
-/// เป็นสีกลางของหมึก ให้แถบล่างหยิบพื้นอ่อนกับตัวอักษรผ่าน `AppTokens` ได้
-/// ทางเดียวกับ Lens อื่น ส่วนปุ่ม + ของ Today ใช้พื้นทึบ `solid` ของธีมแทน
+// ── accent ของ Lens (Pop Bento, ADR-0009) ──────────────────────
+//
+// [PaletteColor.hex] เป็นพื้นทึบคู่ตัวอักษรเกือบดำ (`AppTokens.inkOnAccent`)
+// ได้ทั้งสองธีม และเป็นตัวอักษรบนพื้นมืดได้ตรง ๆ ส่วนตัวอักษรบนพื้นสว่างใช้
+// [PaletteColor.deep]
+
+/// Today ไม่มีข้อมูลของตัวเอง สีเหลืองนี้ใช้กับแถบล่างและป้ายเท่านั้น
+/// ไม่ใช่สีข้อมูล (ADR-0009 แทนส่วนนี้ของ ADR-0008)
 const todayAccent = PaletteColor(
   id: 'today',
   name: 'Today',
-  hex: Color(0xFF8A867C),
-  soft: Color(0xFFEFEDE7),
-  deep: Color(0xFF23211C),
-  light: Color(0xFFF2EFE8),
+  hex: Color(0xFFFFD84D),
+  soft: Color(0xFFFFF3C4),
+  deep: Color(0xFF7A5A00),
 );
 
 const spaceAccent = PaletteColor(
   id: 'space',
   name: 'Space',
-  hex: Color(0xFF2A9D6F),
-  soft: Color(0xFFE6F4EC),
-  deep: Color(0xFF1E7A54),
+  hex: Color(0xFFC5F04A),
+  soft: Color(0xFFEEF8CF),
+  deep: Color(0xFF4A6B00),
 );
 
 const timeAccent = PaletteColor(
   id: 'time',
   name: 'Time',
-  hex: Color(0xFF4574E0),
-  soft: Color(0xFFE9EFFC),
-  deep: Color(0xFF2F57BC),
+  hex: Color(0xFF8C9BFF),
+  soft: Color(0xFFE6E9FF),
+  deep: Color(0xFF3A48C9),
+  light: Color(0xFFA9B4FF),
 );
 
 const subAccent = PaletteColor(
   id: 'sub',
   name: 'Sub',
-  hex: Color(0xFF7B61E0),
-  soft: Color(0xFFEDEAFC),
-  deep: Color(0xFF4F3DBB),
+  hex: Color(0xFFFF7AC2),
+  soft: Color(0xFFFFE3F2),
+  deep: Color(0xFFB8186A),
+  light: Color(0xFFFF9BD0),
 );
 
 // ── สีของโปรเจกต์ ─────────────────────────────────────────────
 const inboxColor = PaletteColor(
   id: 'inbox',
   name: 'กล่องเข้า',
-  hex: Color(0xFF9C9A92),
-  soft: Color(0xFFEFEDE8),
+  hex: Color(0xFF8F8DA0),
+  soft: Color(0xFFECEAF3),
   // สีเทาหลักจางเกินบนพื้นอ่อนนี้ แท็บ/ตัวเลือกที่ถูกเลือกจะอ่านยากกว่าตอนไม่เลือก
-  deep: Color(0xFF5F5D56),
+  deep: Color(0xFF55536A),
+  light: Color(0xFFB3B1C2),
 );
 
+/// id เก็บลงฐานข้อมูล เปลี่ยนแค่สี โปรเจกต์เดิมจึงเปลี่ยนสีตามโดยไม่แก้ข้อมูล
 const projectColors = <PaletteColor>[
   PaletteColor(
     id: 'green',
     name: 'เขียว',
-    hex: Color(0xFF34A878),
-    soft: Color(0xFFE6F4EC),
-    deep: Color(0xFF1E7A54),
-    light: Color(0xFF4FC497),
+    hex: Color(0xFFC5F04A),
+    soft: Color(0xFFEEF8CF),
+    deep: Color(0xFF4A6B00),
   ),
   PaletteColor(
     id: 'purple',
     name: 'ม่วง',
-    hex: Color(0xFF8E7BE8),
-    soft: Color(0xFFECE8FB),
-    deep: Color(0xFF5B46C7),
-    light: Color(0xFFA696F2),
+    hex: Color(0xFFB69CFF),
+    soft: Color(0xFFEFE9FF),
+    deep: Color(0xFF5B3FD0),
   ),
   PaletteColor(
     id: 'orange',
     name: 'ส้ม',
-    hex: Color(0xFFEE8A57),
-    soft: Color(0xFFFBEBDF),
-    deep: Color(0xFFA9501F),
+    hex: Color(0xFFFF9F5A),
+    soft: Color(0xFFFFEBDD),
+    deep: Color(0xFFA34A0F),
   ),
   PaletteColor(
     id: 'emerald',
     name: 'เขียวมรกต',
-    hex: Color(0xFF2BB0A4),
-    soft: Color(0xFFDFF3F1),
-    deep: Color(0xFF11766C),
-    light: Color(0xFF3CC4B7),
+    hex: Color(0xFF5FD6C8),
+    soft: Color(0xFFDDF6F2),
+    deep: Color(0xFF0B6E62),
   ),
   PaletteColor(
     id: 'pink',
     name: 'ชมพู',
-    hex: Color(0xFFE883A8),
-    soft: Color(0xFFFBE8F0),
-    deep: Color(0xFFB0386A),
+    hex: Color(0xFFFF7AC2),
+    soft: Color(0xFFFFE3F2),
+    deep: Color(0xFFB8186A),
+    light: Color(0xFFFF9BD0),
   ),
   PaletteColor(
     id: 'amber',
     name: 'อำพัน',
-    hex: Color(0xFFDDA63C),
-    soft: Color(0xFFF7EFD8),
-    deep: Color(0xFF86600F),
+    hex: Color(0xFFFFD84D),
+    soft: Color(0xFFFFF3C4),
+    deep: Color(0xFF7A5A00),
   ),
 ];
 
@@ -141,7 +145,7 @@ const _customDeepest = 0.36;
 
 /// พื้นการ์ดที่ใช้เทียบ contrast ของเฉดตัวอักษร ค่าเดียวกับ `surface` ของสองธีม
 /// ใน `app_theme.dart` เพราะ `paletteColorOf` ไม่มี context ให้อ่านธีม
-const _darkSurfaceForContrast = Color(0xFF221F1A);
+const _darkSurfaceForContrast = Color(0xFF17171F);
 const _lightSurfaceForContrast = Color(0xFFFFFFFF);
 
 /// contrast ขั้นต่ำของตัวอักษรขนาดปกติตาม WCAG AA
@@ -228,43 +232,53 @@ const subCategories = <PaletteColor>[
   PaletteColor(
     id: 'entertain',
     name: 'บันเทิง',
-    hex: Color(0xFFE883A8),
-    soft: Color(0xFFFBE8F0),
+    hex: Color(0xFFFF7AC2),
+    soft: Color(0xFFFFE3F2),
+    deep: Color(0xFFB8186A),
+    light: Color(0xFFFF9BD0),
   ),
   PaletteColor(
     id: 'music',
     name: 'เพลง',
-    hex: Color(0xFF34A878),
-    soft: Color(0xFFE6F4EC),
+    hex: Color(0xFFC5F04A),
+    soft: Color(0xFFEEF8CF),
+    deep: Color(0xFF4A6B00),
   ),
   PaletteColor(
     id: 'work',
     name: 'ทำงาน',
-    hex: Color(0xFF4574E0),
-    soft: Color(0xFFE9EFFC),
+    hex: Color(0xFF8C9BFF),
+    soft: Color(0xFFE6E9FF),
+    deep: Color(0xFF3A48C9),
+    light: Color(0xFFA9B4FF),
   ),
   PaletteColor(
     id: 'cloud',
     name: 'คลาวด์/จัดเก็บ',
-    hex: Color(0xFF2BB0A4),
-    soft: Color(0xFFDFF3F1),
+    hex: Color(0xFF5FD6C8),
+    soft: Color(0xFFDDF6F2),
+    deep: Color(0xFF0B6E62),
   ),
   PaletteColor(
     id: 'fitness',
     name: 'สุขภาพ/ฟิตเนส',
-    hex: Color(0xFFEE8A57),
-    soft: Color(0xFFFBEBDF),
+    hex: Color(0xFFFF9F5A),
+    soft: Color(0xFFFFEBDD),
+    deep: Color(0xFFA34A0F),
   ),
   PaletteColor(
     id: 'learn',
     name: 'เรียนรู้',
-    hex: Color(0xFF8E7BE8),
-    soft: Color(0xFFECE8FB),
+    hex: Color(0xFFB69CFF),
+    soft: Color(0xFFEFE9FF),
+    deep: Color(0xFF5B3FD0),
   ),
   PaletteColor(
     id: 'other',
     name: 'อื่น ๆ',
-    hex: Color(0xFF9C9A92),
-    soft: Color(0xFFEFEDE8),
+    hex: Color(0xFF8F8DA0),
+    soft: Color(0xFFECEAF3),
+    deep: Color(0xFF55536A),
+    light: Color(0xFFB3B1C2),
   ),
 ];

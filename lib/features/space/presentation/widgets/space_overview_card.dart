@@ -72,7 +72,9 @@ class SpaceOverviewCard extends StatelessWidget {
                                   value: value,
                                   strokeWidth: 6,
                                   strokeCap: StrokeCap.round,
-                                  color: spaceAccent.hex,
+                                  // เขียวมะนาวกลืนกับพื้นอ่อนของตัวเอง
+                                  // ในธีมสว่าง ใช้เฉดที่อ่านออก
+                                  color: t.inkOf(spaceAccent),
                                   backgroundColor: t.surface,
                                 ),
                           ),

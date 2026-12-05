@@ -2,11 +2,14 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 
-/// ธีมทั้งสองโหมดสร้างจาก token ชุดเดียวกันในดีไซน์
+/// ธีมทั้งสองโหมดสร้างจาก token ชุดเดียวกันในดีไซน์ (Pop Bento, ADR-0009)
 ///
 /// ขนาดตัวอักษรทุกค่าอยู่ใน [_textTheme] วิดเจ็ตต้องหยิบจาก
 /// `Theme.of(context).textTheme` ห้ามใส่ `fontSize` ตรง ๆ
 const _fontFamily = 'Anuphan';
+
+/// ฟอนต์ของหัวข้อและตัวเลขเด่น — ใช้เฉพาะบทบาทใน [_displayRoles]
+const displayFontFamily = 'Prompt';
 
 ThemeData buildLightTheme() => _buildTheme(_lightTokens);
 
@@ -14,74 +17,54 @@ ThemeData buildDarkTheme() => _buildTheme(_darkTokens);
 
 const _lightTokens = AppTokens(
   dark: false,
-  bg: Color(0xFFF5F4F0),
+  bg: Color(0xFFF4F3F8),
   surface: Color(0xFFFFFFFF),
-  inset: Color(0xFFF4F2ED),
-  sunk: Color(0xFFEFEDE7),
-  line: Color(0xFFEBE8E1),
-  lineSoft: Color(0xFFF1EFE9),
-  ink: Color(0xFF23211C),
-  ink2: Color(0xFF6B6860),
-  ink3: Color(0xFF8A867C),
-  solid: Color(0xFF23211C),
+  inset: Color(0xFFECEAF3),
+  sunk: Color(0xFFE4E2EC),
+  line: Color(0xFFD6D3E0),
+  lineSoft: Color(0xFFECEAF3),
+  ink: Color(0xFF121218),
+  ink2: Color(0xFF55536A),
+  ink3: Color(0xFF6E6C80),
+  solid: Color(0xFF121218),
   solidFg: Color(0xFFFFFFFF),
-  // ค่าชั่วคราวของ today-tickets/04 ดูรายการใน app_tokens.dart
   shadowCard: [
     BoxShadow(
-      color: Color(0x0A282216),
+      color: Color(0x0D121218),
       blurRadius: 2,
       offset: Offset(0, 1),
     ),
     BoxShadow(
-      color: Color(0x0F282216),
-      blurRadius: 22,
+      color: Color(0x0F121218),
+      blurRadius: 24,
       offset: Offset(0, 8),
     ),
   ],
   shadowRaise: [
     BoxShadow(
-      color: Color(0x1F282216),
+      color: Color(0x1F121218),
       blurRadius: 24,
       offset: Offset(0, 8),
     ),
   ],
-  glass: Color(0xEBFFFFFF),
-  heroGradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF2747A3), Color(0xFF3A66D6)],
-  ),
-  heroShadow: [
-    BoxShadow(
-      color: Color(0x472F57BC),
-      blurRadius: 26,
-      offset: Offset(0, 12),
-    ),
-  ],
-  heroButtonInk: Color(0xFF2747A3),
+  glass: Color(0xF0FFFFFF),
 );
 
 const _darkTokens = AppTokens(
   dark: true,
-  bg: Color(0xFF171512),
-  surface: Color(0xFF221F1A),
-  inset: Color(0xFF2A2620),
-  sunk: Color(0xFF34302A),
-  line: Color(0xFF363229),
-  lineSoft: Color(0xFF2A2620),
-  ink: Color(0xFFF2EFE8),
-  ink2: Color(0xFFADA89E),
-  ink3: Color(0xFF827E74),
-  solid: Color(0xFFEFEDE6),
-  solidFg: Color(0xFF1A1815),
-  // ค่าชั่วคราวของ today-tickets/04 ดูรายการใน app_tokens.dart
-  shadowCard: [
-    BoxShadow(
-      color: Color(0x73000000),
-      blurRadius: 2,
-      offset: Offset(0, 1),
-    ),
-  ],
+  bg: Color(0xFF0D0D12),
+  surface: Color(0xFF17171F),
+  inset: Color(0xFF1C1C26),
+  sunk: Color(0xFF232331),
+  line: Color(0xFF2E2E3C),
+  lineSoft: Color(0xFF23232E),
+  ink: Color(0xFFF5F4FA),
+  ink2: Color(0xFFB3B1C2),
+  ink3: Color(0xFF8A889B),
+  solid: Color(0xFFF5F4FA),
+  solidFg: Color(0xFF0D0D12),
+  // พื้นเข้มเกือบดำ เงาไม่ช่วยแยกชั้น ใช้ความต่างของพื้นแทน
+  shadowCard: [],
   shadowRaise: [
     BoxShadow(
       color: Color(0x80000000),
@@ -89,34 +72,23 @@ const _darkTokens = AppTokens(
       offset: Offset(0, -8),
     ),
   ],
-  glass: Color(0xEB221F1A),
-  heroGradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF21397F), Color(0xFF3253B6)],
-  ),
-  heroShadow: [
-    BoxShadow(
-      color: Color(0x66000000),
-      blurRadius: 26,
-      offset: Offset(0, 12),
-    ),
-  ],
-  heroButtonInk: Color(0xFF21397F),
+  glass: Color(0xF01C1C26),
 );
 
 ThemeData _buildTheme(AppTokens t) {
+  final primary = t.dark ? spaceAccent.hex : spaceAccent.deep;
   final scheme = ColorScheme(
     brightness: t.dark ? Brightness.dark : Brightness.light,
-    // ตัวเลขบนวันที่เลือกในปฏิทินอยู่บนสีนี้ ขาวบนเขียวหลักได้แค่ 3.4:1
-    primary: t.dark ? spaceAccent.hex : spaceAccent.deep,
-    onPrimary: t.inkOnFill(t.dark ? spaceAccent.hex : spaceAccent.deep),
+    // ตัวเลขบนวันที่เลือกในปฏิทินอยู่บนสีนี้
+    // เขียวมะนาวเป็นตัวอักษรบนพื้นขาวไม่ได้ ธีมสว่างจึงใช้เฉดเข้ม
+    primary: primary,
+    onPrimary: t.inkOnFill(primary),
     secondary: timeAccent.hex,
-    onSecondary: const Color(0xFFFFFFFF),
+    onSecondary: t.inkOnFill(timeAccent.hex),
     tertiary: subAccent.hex,
-    onTertiary: const Color(0xFFFFFFFF),
+    onTertiary: t.inkOnFill(subAccent.hex),
     error: t.statusOverdueFg,
-    onError: const Color(0xFFFFFFFF),
+    onError: t.inkOnFill(t.statusOverdueFg),
     surface: t.surface,
     onSurface: t.ink,
     surfaceContainerLowest: t.bg,
@@ -136,7 +108,7 @@ ThemeData _buildTheme(AppTokens t) {
   // เป้าแตะขั้นต่ำของแอป ปุ่มจะได้ไม่ต้องตั้งเองทีละจุด
   const buttonSize = Size(0, 48);
 
-  return ThemeData(
+  final theme = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: t.bg,
@@ -183,14 +155,71 @@ ThemeData _buildTheme(AppTokens t) {
     ),
     extensions: <ThemeExtension<dynamic>>[t],
   );
+
+  // ThemeData.fontFamily ทับฟอนต์ของทุกบทบาทใน textTheme ตอนสร้าง จึงใส่ Prompt
+  // ให้บทบาทของหัวข้อและตัวเลขหลังจากนั้น copyWith ไม่ใส่ฟอนต์ซ้ำอีก
+  return theme.copyWith(textTheme: _displayRoles(theme.textTheme));
 }
 
+TextTheme _displayRoles(TextTheme text) {
+  TextStyle? prompt(TextStyle? style) =>
+      style?.copyWith(fontFamily: displayFontFamily);
+  return text.copyWith(
+    displayLarge: prompt(text.displayLarge),
+    displayMedium: prompt(text.displayMedium),
+    displaySmall: prompt(text.displaySmall),
+    headlineLarge: prompt(text.headlineLarge),
+    headlineMedium: prompt(text.headlineMedium),
+    headlineSmall: prompt(text.headlineSmall),
+    titleLarge: prompt(text.titleLarge),
+  );
+}
+
+/// บทบาทที่ใช้ Prompt อยู่ใน [_displayRoles] ที่เหลือเป็น Anuphan
 TextTheme _textTheme(Color ink) => TextTheme(
+  // ตัวเลขเด่นในกล่อง bento
+  displayLarge: TextStyle(
+    fontSize: 64,
+    fontWeight: FontWeight.w800,
+    height: 1,
+    letterSpacing: -1,
+    color: ink,
+  ),
+  // ยอดเงินใหญ่ เช่น ตัดเงินจริงในเดือนนี้
+  displayMedium: TextStyle(
+    fontSize: 52,
+    fontWeight: FontWeight.w800,
+    height: 1.05,
+    letterSpacing: -1,
+    color: ink,
+  ),
+  // ตัวเลขรองตัวใหญ่ เช่น นับถอยหลังของนัดถัดไป
+  displaySmall: TextStyle(
+    fontSize: 30,
+    fontWeight: FontWeight.w700,
+    height: 1.1,
+    letterSpacing: -0.5,
+    color: ink,
+  ),
+  // หัวจอ
+  headlineLarge: TextStyle(
+    fontSize: 34,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+    letterSpacing: -0.5,
+    color: ink,
+  ),
   // ชื่อแบรนด์บนหน้า splash
   headlineMedium: TextStyle(
     fontSize: 28,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
+    color: ink,
+  ),
+  // หัวหมวดและหัวการ์ดโปรเจกต์
+  headlineSmall: TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
     color: ink,
   ),
   // หัวข้อของแต่ละ Lens

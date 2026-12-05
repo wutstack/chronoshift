@@ -65,17 +65,45 @@ void main() {
       });
 
       test('ตัวอักษรบนการ์ดนัดถัดไปผ่านทั้งแผ่น', () {
-        // เฉดเป็นเส้นตรงระหว่างสองสี ความสว่างอยู่ระหว่างสองปลายเสมอ
-        // ชิปเวลาและแถบออกเดินทางวาง heroSunk ทับเฉดอีกชั้น
-        for (final end in t.heroGradient.colors) {
-          for (final base in [end, over(t.heroSunk, end)]) {
-            for (final fg in [t.heroInk, t.heroInk2]) {
-              expectText(over(fg, base), base, 'ตัวอักษรบน $base');
-            }
+        // ชิปเวลาและแถบออกเดินทางวาง heroSunk ทับพื้นทึบอีกชั้น
+        for (final base in [t.heroFill, over(t.heroSunk, t.heroFill)]) {
+          for (final fg in [t.heroInk, t.heroInk2]) {
+            expectText(over(fg, base), base, 'ตัวอักษรบน $base');
           }
         }
         expectText(t.heroButtonInk, t.heroInk, 'ปุ่มเข้าประชุมบนการ์ด');
         expectText(t.inkOnAccent, t.statusOverdueFill, 'ป้ายนัดชนบนการ์ด');
+      });
+
+      test('ตัวอักษรเกือบดำอ่านออกบนพื้นทึบสีสดทุกสี', () {
+        for (final color in [
+          for (final lens in Lens.values) lens.accent,
+          ...projectColors,
+          ...subCategories,
+        ]) {
+          expectText(t.inkOnAccent, color.hex, 'พื้นทึบ ${color.id}');
+        }
+        expectText(t.inkOnAccent, t.statusOverdueFill, 'พื้นทึบนัดชน');
+      });
+
+      test('สีของ Lens เป็นตัวอักษรบนพื้นของธีมได้', () {
+        for (final lens in Lens.values) {
+          // ธีมมืดใช้เฉดสว่าง (สีสดเองหรือ light) ธีมสว่างใช้ deep
+          final ink = t.dark ? lens.accent.light : lens.accent.deep;
+          surfaces.forEach(
+            (key, value) => expectText(ink, value, '${lens.name} บน $key'),
+          );
+        }
+      });
+
+      test('ขอบของตัวควบคุมเห็นบนทุกพื้นที่วางจริง', () {
+        for (final MapEntry(:key, :value) in surfaces.entries) {
+          expect(
+            contrastRatio(t.controlBorder, value),
+            greaterThanOrEqualTo(3),
+            reason: '$name: ขอบตัวควบคุมบน $key',
+          );
+        }
       });
 
       test('ชิปสถานะอ่านออกทุกสถานะ', () {
@@ -120,7 +148,7 @@ void main() {
         for (final color in [...projectColors, ...subCategories]) {
           expectText(t.inkOnFill(color.hex), color.hex, 'แถบงาน ${color.id}');
         }
-        expectText(t.inkOnAccent, timeAccent.deep, 'ปุ่มเข้าประชุม');
+        expectText(t.inkOnAccent, timeAccent.hex, 'ปุ่มเข้าประชุม');
         expectText(
           theme.colorScheme.onPrimary,
           theme.colorScheme.primary,

@@ -50,3 +50,13 @@ flutter:
     - family: Anuphan
       fonts:
         - asset: assets/fonts/Anuphan.ttf
+    # หัวข้อและตัวเลขเด่น (ADR-0009) เป็นไฟล์แยกตามน้ำหนัก ใบอนุญาตอยู่ที่
+    # assets/fonts/Prompt-OFL.txt
+    - family: Prompt
+      fonts:
+        - asset: assets/fonts/Prompt-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Prompt-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Prompt-ExtraBold.ttf
+          weight: 800

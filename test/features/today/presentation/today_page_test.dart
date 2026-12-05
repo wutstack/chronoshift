@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
@@ -36,11 +35,11 @@ import 'package:chronoshifts/features/today/presentation/widgets/today_sections.
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../helpers/app_fonts.dart';
 import '../../../helpers/app_widget_fixture.dart';
 
 /// วันที่จริงของเครื่อง แต่ตรึงเวลาไว้ที่ 08:12 — มุมมองวันของ Time
@@ -208,10 +207,7 @@ void main() {
   setUpAll(() async {
     await initializeDateFormatting('th');
     // เช็กการตัดคำต้องใช้ฟอนต์จริง ฟอนต์ตั้งต้นของเทสต์กว้างหนึ่ง em ทุกตัว
-    final bytes = File('assets/fonts/Anuphan.ttf').readAsBytesSync();
-    await (FontLoader(
-      'Anuphan',
-    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    await loadAppFonts();
   });
 
   setUp(() async {

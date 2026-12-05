@@ -239,7 +239,7 @@ class _BackToTodayChip extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
-              color: timeAccent.deep,
+              color: timeAccent.hex,
               borderRadius: BorderRadius.circular(radiusChip),
               boxShadow: t.shadowRaise,
             ),
@@ -376,7 +376,7 @@ class _DayCell extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: timeAccent.deep,
+                        color: timeAccent.hex,
                       ),
                       child: Text(
                         '${date.day}',

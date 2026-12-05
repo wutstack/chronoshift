@@ -2,36 +2,78 @@ import 'package:chronoshifts/core/domain/date_status.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 
-// ── ค่าที่เป็นดีไซน์ชั่วคราว (today-tickets/04, ADR-0008) ────────────────
-// ดีไซน์รอบนี้ยังไม่ผ่านการอนุมัติ ค่าที่เปลี่ยนหรือเพิ่มในรอบนี้มีเท่านี้
-// เปลี่ยนเป็นดีไซน์จริงทีหลังด้วยการแก้ค่าเหล่านี้ ไม่ต้องไล่แก้วิดเจ็ต:
-// - ค่าคงที่ในไฟล์นี้: radiusCard, radiusNavPill, radiusNavSegment,
-//   radiusFab, glassBlurSigma, motionTick, motionCollapse
-// - ฟิลด์ของ AppTokens (ค่าจริงอยู่ใน app_theme.dart): shadowCard, glass,
-//   heroGradient, heroShadow, heroButtonInk และ getter heroInk, heroInk2,
-//   heroSunk
+// ── Pop Bento (ADR-0009) ────────────────────────────────────────
+// ค่าทั้งหมดมาจาก `docs/pop-bento-tickets/spec.md` หัวข้อ Theme ดีไซน์อนุมัติแล้ว
+// แทนทิศทางชั่วคราวของ today-tickets/04 (ADR-0008) — แก้หน้าตาที่นี่และใน
+// app_theme.dart / app_palette.dart ไม่ใช่ในวิดเจ็ต
 
 /// มุมโค้งจากดีไซน์ (ไม่ขึ้นกับธีม)
 const radiusCard = 22.0;
-const radiusButton = 14.0;
+const radiusButton = 20.0;
 const radiusChip = 999.0;
-const radiusSheet = 30.0;
-const radiusInput = 13.0;
-const radiusStatusChip = 8.0;
+const radiusSheet = 32.0;
+const radiusInput = 18.0;
+const radiusStatusChip = 999.0;
+
+/// กล่อง bento การ์ดเด่น และการ์ดของโปรเจกต์
+const radiusTile = 28.0;
 
 /// มุมโค้งของ pill แถบล่าง ช่องที่ถูกเลือกในนั้น และปุ่ม +
-const radiusNavPill = 22.0;
-const radiusNavSegment = 17.0;
-const radiusFab = 19.0;
+const radiusNavPill = 30.0;
+const radiusNavSegment = 24.0;
+const radiusFab = 24.0;
 
 /// ความเบลอของเนื้อหาที่เลื่อนผ่านใต้พื้นโปร่งของแถบล่าง
 const glassBlurSigma = 14.0;
 
-/// ช่องติ๊กเปลี่ยนเป็นติ๊กแล้ว
-const motionTick = Duration(milliseconds: 180);
+// ── การเคลื่อนไหว ──────────────────────────────────────────────
+// ใช้คู่กับ [MotionContext.motion] เสมอ
+// เพื่อให้ปิดได้เมื่อเครื่องตั้งลดการเคลื่อนไหว
 
-/// งานที่ติ๊กใน Today: เห็นเครื่องหมายถูกก่อน แล้วยุบหายไป
+/// ช่องติ๊กเด้งเป็นสีเต็ม
+const motionTick = Duration(milliseconds: 180);
+const Curve curveTick = Curves.easeOutBack;
+
+/// งานที่ติ๊กยุบออกจากรายการ หลังค้างให้เห็นเครื่องหมายถูก [motionCollapseHold]
 const motionCollapse = Duration(milliseconds: 460);
+const motionCollapseHold = Duration(milliseconds: 650);
+const Curve curveCollapse = Curves.easeInOutCubic;
+
+/// ก้อนสีในแถบล่างเลื่อนไปช่องใหม่
+const motionNav = Duration(milliseconds: 280);
+const Curve curveNav = Curves.easeOutBack;
+
+/// เปลี่ยน Lens หรือมุมมองย่อย: จางเข้าและขยับขึ้น
+const motionPage = Duration(milliseconds: 260);
+const Curve curvePage = Curves.easeOutCubic;
+
+/// sheet เลื่อนขึ้น และตัวเลือกในนั้นไล่ขึ้นห่างกัน [motionStagger]
+const motionSheet = Duration(milliseconds: 320);
+const motionStagger = Duration(milliseconds: 60);
+const Curve curveSheet = Curves.easeOutCubic;
+
+/// ปุ่ม + หมุนเป็น × ตอนเปิดตัวเลือก
+const motionFab = Duration(milliseconds: 220);
+const Curve curveFab = Curves.easeOutBack;
+
+/// ตัวเลขใน bento นับขึ้น
+const motionCount = Duration(milliseconds: 600);
+const Curve curveCount = Curves.easeOutCubic;
+
+/// กล่องเตือนนัดชนสั่นครั้งเดียว
+const motionShake = Duration(milliseconds: 320);
+
+/// พลุกระดาษเมื่อเคลียร์งานวันนี้ครบ
+const motionCelebrate = Duration(milliseconds: 900);
+
+extension MotionContext on BuildContext {
+  /// [duration] หรือศูนย์เมื่อเครื่องตั้งลดการเคลื่อนไหว
+  ///
+  /// วิดเจ็ตที่สลับเนื้อหาด้วยระยะศูนย์ต้องระวังเนื้อหาเดิมค้างหนึ่งเฟรม
+  /// (`docs/troubleshooting/animated-switcher-zero-duration-overlap.md`)
+  Duration motion(Duration duration) =>
+      MediaQuery.disableAnimationsOf(this) ? Duration.zero : duration;
+}
 
 /// ความสูงมาตรฐานของ field/control ที่ต้องคงเป้าแตะอย่างน้อย 48px
 const inputControlHeight = 50.0;
@@ -58,9 +100,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.shadowCard,
     required this.shadowRaise,
     required this.glass,
-    required this.heroGradient,
-    required this.heroShadow,
-    required this.heroButtonInk,
   });
 
   final bool dark;
@@ -107,28 +146,20 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// (ดำในธีมสว่าง ขาวในธีมมืด) — ถ้าโปร่งกว่านี้ต้องตรวจ `contrast_test` ใหม่
   final Color glass;
 
-  /// พื้นไล่เฉดของการ์ดนัดถัดไปบน Today
-  ///
-  /// ตัวอักษร [heroInk] และ [heroInk2] ต้องผ่าน 4.5:1 ที่ทั้งสองปลายของเฉด
-  final LinearGradient heroGradient;
+  /// พื้นทึบของการ์ดนัดถัดไปบน Today — สีของ Time ทั้งสองธีม
+  Color get heroFill => timeAccent.hex;
 
-  /// เงาของการ์ดนัดถัดไป
-  final List<BoxShadow> heroShadow;
+  /// ตัวอักษรหลักบน [heroFill]
+  Color get heroInk => inkOnAccent;
 
-  /// ตัวอักษรบนปุ่มพื้นขาวในการ์ดนัดถัดไป เช่น ปุ่มเข้าประชุม
-  final Color heroButtonInk;
+  /// ตัวอักษรรองบน [heroFill]
+  Color get heroInk2 => const Color(0xE60D0D12);
 
-  /// ตัวอักษรหลักบน [heroGradient]
-  Color get heroInk => const Color(0xFFFFFFFF);
+  /// พื้นจมบน [heroFill] เช่น ชิปเวลาและแถบออกเดินทาง ตัวอักษรยังเป็น [heroInk]
+  Color get heroSunk => const Color(0x24000000);
 
-  /// ตัวอักษรรองบน [heroGradient]
-  Color get heroInk2 => const Color(0xEBFFFFFF);
-
-  /// พื้นจมบน [heroGradient] เช่น ชิปเวลาและแถบออกเดินทาง
-  ///
-  /// มืดลงแทนสว่างขึ้นเพราะพื้นขาวโปร่งทำให้ตัวอักษรขาวต่ำกว่า 4.5:1
-  /// ที่ปลายสว่างของเฉด
-  Color get heroSunk => const Color(0x29000000);
+  /// ตัวอักษรบนปุ่มพื้น [heroInk] ในการ์ดนัดถัดไป เช่น ปุ่มเข้าประชุม
+  Color get heroButtonInk => timeAccent.hex;
 
   /// พื้นหลังอ่อนของสีจากจานสี
   ///
@@ -155,72 +186,67 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   /// สีตัวอักษรบนพื้นทึบที่เป็นสีอะไรก็ได้ เช่น แถบงานบนไทม์ไลน์
   ///
-  /// สีกลาง ๆ ตัวขาวอ่านไม่ออก จึงสลับเป็นดำ ซึ่งการันตีได้ 4.5:1 เสมอ
-  Color inkOnFill(Color fill) =>
-      contrastRatio(inkOnAccent, fill) >= minTextContrast
-      ? inkOnAccent
-      : const Color(0xFF000000);
+  /// เลือกระหว่าง [inkOnAccent] กับขาวตัวที่ contrast สูงกว่า สีสดของ Pop Bento
+  /// ได้ตัวอักษรเกือบดำ ส่วนสีเข้มที่ผู้ใช้กำหนดเองได้ตัวขาว
+  Color inkOnFill(Color fill) {
+    const white = Color(0xFFFFFFFF);
+    return contrastRatio(inkOnAccent, fill) >= contrastRatio(white, fill)
+        ? inkOnAccent
+        : white;
+  }
 
-  /// สีข้อความ/ไอคอนบนการ์ดสรุปของ Lens Sub
-  ///
-  /// ต้นแบบกำหนดธีมมืดเป็นม่วงอ่อนโดยเฉพาะเพื่อให้ contrast บนพื้นม่วงจาง
-  /// สูงพอ จึงเป็น semantic token แยกจาก [inkOf] ที่ใช้กับ accent ทั่วไป
-  Color get subSummaryInk => dark ? const Color(0xFFCFC4F7) : subAccent.deep;
+  /// สีข้อความ/ไอคอนบนการ์ดสรุปของ Lens Sub ซึ่งวางบนพื้นอ่อนของสี Sub
+  Color get subSummaryInk => dark ? subAccent.light : subAccent.deep;
 
   /// สีตัวอักษร/ไอคอนที่วางบนพื้นทึบของสี accent (ไม่ใช่บน [surfaceOf])
   ///
-  /// ขาวทั้งสองธีมเพราะพื้นที่มันวางอยู่คือ `hex` ซึ่งเป็นสีเดียวกันทั้งสองธีม
-  /// — ตัวที่เปลี่ยนตามธีมคือพื้นอ่อน ไม่ใช่พื้นทึบ
-  Color get inkOnAccent => const Color(0xFFFFFFFF);
+  /// เกือบดำทั้งสองธีมเพราะพื้นที่มันวางอยู่คือ `hex` ซึ่งเป็นสีสดเดียวกัน
+  /// ทั้งสองธีม — ตัวที่เปลี่ยนตามธีมคือพื้นอ่อน ไม่ใช่พื้นทึบ
+  Color get inkOnAccent => const Color(0xFF0D0D12);
 
   /// เส้นขอบของตัวควบคุมที่ยังไม่ถูกเลือก เช่น ช่องติ๊กที่ยังไม่ติ๊ก
   ///
   /// เข้มกว่า [line] เพราะเป็นขอบของสิ่งที่กดได้ ไม่ใช่เส้นแบ่งเฉย ๆ
-  /// ถ้าใช้ [line] ช่องติ๊กจะจางจนผู้ใช้ไม่รู้ว่ากดได้
+  /// ต้องผ่าน 3:1 บนทุกพื้นที่ตัวควบคุมวาง
   Color get controlBorder =>
-      dark ? const Color(0xFF4A463E) : const Color(0xFFD6D3CA);
+      dark ? const Color(0xFF6E6C80) : const Color(0xFF7C7A90);
 
-  // สีสถานะจาก STATUS ในต้นแบบ — ธีมมืดใช้สีหลักผสมโปร่งใสตามหลักเดียวกับ
-  // surfaceOf() เพราะเฉด soft ของธีมสว่างถูกออกแบบมาให้วางบนพื้นขาว
-  static const _overdue = Color(0xFFCE4636);
-  static const _future = Color(0xFFDDA63C);
+  // สีสถานะของ Pop Bento — พื้นกับตัวอักษรเป็นคู่ที่ตรวจ contrast แล้ว
+  static const _overdue = Color(0xFFFF6B5B);
 
   /// สีพื้นชิปสถานะที่ยังอยู่ในช่วงทำงาน
   Color get statusActiveBg =>
-      dark ? timeAccent.hex.withValues(alpha: 0.14) : const Color(0xFFE9EFFC);
+      dark ? const Color(0xFF232340) : const Color(0xFFE6E9FF);
 
   /// สีตัวอักษรชิปสถานะที่ยังอยู่ในช่วงทำงาน
-  Color get statusActiveFg =>
-      dark ? const Color(0xFF7D9BEB) : const Color(0xFF2F57BC);
+  Color get statusActiveFg => dark ? timeAccent.light : timeAccent.deep;
 
   /// สีพื้นชิปสถานะเลยกำหนด
   Color get statusOverdueBg =>
-      dark ? _overdue.withValues(alpha: 0.14) : const Color(0xFFFBE9E6);
+      dark ? const Color(0xFF3A1D1B) : const Color(0xFFFFE4E0);
 
   /// สีเส้นขอบชิปและปุ่มลบของสถานะเลยกำหนด
   Color get statusOverdueBorder =>
-      dark ? _overdue.withValues(alpha: 0.35) : const Color(0xFFEFC9C2);
+      dark ? _overdue.withValues(alpha: 0.35) : const Color(0xFFF5C3BC);
 
   /// สีตัวอักษรและไอคอนของสถานะเลยกำหนด
   ///
-  /// ต่างจาก [statusOverdueFill] เพราะสีทึบตัวเดียวกันเป็นตัวอักษรได้แค่ 3.6:1
-  /// บนพื้นมืด และ 3.9:1 บนพื้นชิปของธีมสว่าง
+  /// ต่างจาก [statusOverdueFill] เพราะสีทึบตัวเดียวกันอ่านไม่ออกบนพื้นสว่าง
   Color get statusOverdueFg =>
-      dark ? const Color(0xFFEC7566) : const Color(0xFFB93A2B);
+      dark ? const Color(0xFFFF8A7A) : const Color(0xFFB83222);
 
   /// พื้นทึบของปุ่มอันตรายและชิปเวลาชน ใช้คู่กับ [inkOnAccent] ทั้งสองธีม
   Color get statusOverdueFill => _overdue;
 
   /// สีพื้นชิปสถานะอนาคต
   Color get statusFutureBg =>
-      dark ? _future.withValues(alpha: 0.14) : const Color(0xFFF7EFD8);
+      dark ? const Color(0xFF3A3115) : const Color(0xFFFFF3C4);
 
   /// สีตัวอักษรชิปสถานะอนาคต
-  Color get statusFutureFg => dark ? _future : const Color(0xFF8A6112);
+  Color get statusFutureFg => dark ? todayAccent.hex : todayAccent.deep;
 
   /// สีพื้นชิปที่ไม่มีวันที่
-  Color get statusNoneBg =>
-      dark ? inboxColor.hex.withValues(alpha: 0.14) : const Color(0xFFF0EEE9);
+  Color get statusNoneBg => sunk;
 
   /// สีตัวอักษรชิปที่ไม่มีวันที่
   Color get statusNoneFg => ink2;

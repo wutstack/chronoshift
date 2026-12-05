@@ -328,6 +328,8 @@ class _ProgressRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // สีสดบางสี (เขียวมะนาว เหลือง) ต่ำกว่า 3:1 บนพื้นขาว ใช้เฉดที่อ่านออก
+    final ink = context.tokens.inkOf(color);
     return SizedBox.square(
       dimension: _size,
       child: TweenAnimationBuilder<double>(
@@ -340,9 +342,9 @@ class _ProgressRing extends StatelessWidget {
           value: value,
           strokeWidth: 4,
           strokeCap: StrokeCap.round,
-          color: color.hex,
+          color: ink,
           // เข้มกว่าพื้นอ่อนปกติ วงที่ 0% ต้องยังเห็นว่าเป็นสีของโปรเจกต์
-          backgroundColor: color.hex.withValues(alpha: 0.24),
+          backgroundColor: ink.withValues(alpha: 0.24),
         ),
       ),
     );

@@ -193,7 +193,7 @@ void main() {
       );
 
       final amount = tester.widget<Text>(find.text('฿100'));
-      expect(amount.style?.color, const Color(0xFFCFC4F7));
+      expect(amount.style?.color, const Color(0xFFFF9BD0));
     });
   });
 

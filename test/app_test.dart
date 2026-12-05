@@ -328,7 +328,7 @@ void main() {
 
       final t = tokensOf(tester, find.byType(SpacePage));
       expect(t.dark, isTrue);
-      expect(t.bg, const Color(0xFF171512));
+      expect(t.bg, const Color(0xFF0D0D12));
     });
   });
 
@@ -338,7 +338,7 @@ void main() {
 
       final t = tokensOf(tester, find.byType(SpacePage));
       expect(t.dark, isFalse);
-      expect(t.bg, const Color(0xFFF5F4F0));
+      expect(t.bg, const Color(0xFFF4F3F8));
     });
 
     appTestWidgets('ระบบตั้งเป็นมืด แอปใช้ token ชุดมืด', (tester) async {
@@ -352,7 +352,7 @@ void main() {
 
       final t = tokensOf(tester, find.byType(SpacePage));
       expect(t.dark, isTrue);
-      expect(t.bg, const Color(0xFF171512));
+      expect(t.bg, const Color(0xFF0D0D12));
     });
   });
 
@@ -366,10 +366,13 @@ void main() {
 
       expect(dark.surfaceOf(spaceAccent), isNot(spaceAccent.soft));
       expect(dark.surfaceOf(spaceAccent).a, closeTo(0.14, 0.01));
-      // ธีมมืดสว่างกว่าสีหลัก เพราะสีหลักบนพื้นอ่อนได้แค่ 4:1
+      // สีสดของ Pop Bento เป็นตัวอักษรบนพื้นอ่อนของตัวเองในธีมมืดได้
       expect(
-        dark.inkOf(spaceAccent).computeLuminance(),
-        greaterThan(spaceAccent.hex.computeLuminance()),
+        contrastRatio(
+          dark.inkOf(spaceAccent),
+          Color.alphaBlend(dark.surfaceOf(spaceAccent), dark.sunk),
+        ),
+        greaterThanOrEqualTo(minTextContrast),
       );
     });
 

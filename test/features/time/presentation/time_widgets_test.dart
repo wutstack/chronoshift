@@ -119,7 +119,7 @@ Finder todayMarker() => find.descendant(
         w is Container &&
         w.decoration is BoxDecoration &&
         (w.decoration! as BoxDecoration).shape == BoxShape.circle &&
-        (w.decoration! as BoxDecoration).color == timeAccent.deep,
+        (w.decoration! as BoxDecoration).color == timeAccent.hex,
   ),
 );
 

@@ -1,25 +1,20 @@
-import 'dart:io';
-
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/today/domain/today_digest.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_sections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../core/widgets/text_width_test.dart' show NonlinearScaler;
+import '../../../helpers/app_fonts.dart';
 
 final _stamp = DateTime.utc(2026, 12, 4);
 
 void main() {
   setUpAll(() async {
     // วัดความกว้างต้องใช้ฟอนต์จริง ฟอนต์ตั้งต้นของเทสต์กว้างหนึ่ง em ทุกตัว
-    final bytes = File('assets/fonts/Anuphan.ttf').readAsBytesSync();
-    await (FontLoader(
-      'Anuphan',
-    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    await loadAppFonts();
   });
 
   testWidgets('ตัวอักษรขยายแบบ Android 14 เวลานัดยังอยู่บรรทัดเดียว', (

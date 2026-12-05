@@ -277,7 +277,7 @@ class NextEventCard extends StatelessWidget {
     final project = projectLook(projects, event.projectId);
     final leaveAt = item.leaveAt;
     final meetingUri = event.meetingUri;
-    final shape = BorderRadius.circular(radiusCard);
+    final shape = BorderRadius.circular(radiusTile);
     final when = next.ongoing
         ? 'กำลังเกิดขึ้น · ถึง ${formatDayTime(event.end)}'
         : 'ถัดไป · อีก ${formatDayLength(next.startsIn)}';
@@ -285,14 +285,11 @@ class NextEventCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: DecoratedBox(
-        decoration: BoxDecoration(borderRadius: shape, boxShadow: t.heroShadow),
+        decoration: BoxDecoration(borderRadius: shape, boxShadow: t.shadowCard),
         child: Material(
           type: MaterialType.transparency,
           child: Ink(
-            decoration: BoxDecoration(
-              gradient: t.heroGradient,
-              borderRadius: shape,
-            ),
+            decoration: BoxDecoration(color: t.heroFill, borderRadius: shape),
             child: Semantics(
               button: true,
               child: InkWell(
@@ -385,7 +382,7 @@ class NextEventCard extends StatelessWidget {
                       ],
                       if (item.conflictWith case final other?) ...[
                         const SizedBox(height: 8),
-                        // สีเตือนของธีมอ่านไม่ออกบนพื้นน้ำเงิน ใช้พื้นแดงทึบแทน
+                        // สีเตือนของธีมอ่านไม่ออกบนพื้นสี Time ใช้พื้นทึบแทน
                         DecoratedBox(
                           decoration: BoxDecoration(
                             color: t.statusOverdueFill,
@@ -586,14 +583,12 @@ class _TodayTaskListState extends State<TodayTaskList>
 
     // ลดการเคลื่อนไหว: ไม่มีแถวค้าง หายทันทีแบบเดียวกับ Duration.zero
     // (docs/troubleshooting/animated-switcher-zero-duration-overlap.md)
-    final animate = !MediaQuery.disableAnimationsOf(context);
+    final duration = context.motion(motionCollapse);
     for (final (index, row) in oldWidget.tasks.items.indexed) {
       final id = row.task.id;
-      if (present.contains(id) || !_ticked.remove(id) || !animate) continue;
-      final controller = AnimationController(
-        vsync: this,
-        duration: motionCollapse,
-      );
+      if (present.contains(id) || !_ticked.remove(id)) continue;
+      if (duration == Duration.zero) continue;
+      final controller = AnimationController(vsync: this, duration: duration);
       _leaving[id] = _LeavingRow(
         row: row,
         index: index,
@@ -675,7 +670,7 @@ class _LeavingRow {
   }) : _curve = CurvedAnimation(
          parent: controller,
          // ให้เห็นเครื่องหมายถูกก่อนแล้วค่อยยุบ
-         curve: const Interval(0.4, 1, curve: Curves.easeInOut),
+         curve: const Interval(0.4, 1, curve: curveCollapse),
        );
 
   final TodayTask row;
@@ -902,7 +897,7 @@ class _EventRow extends StatelessWidget {
                 Container(
                   width: 3,
                   decoration: BoxDecoration(
-                    color: item.past ? t.line : project.color.hex,
+                    color: item.past ? t.line : t.inkOf(project.color),
                     borderRadius: BorderRadius.circular(radiusChip),
                   ),
                 ),

@@ -473,7 +473,7 @@ class _AccentCard extends StatelessWidget {
                 padding: padding,
                 decoration: BoxDecoration(
                   border: Border(
-                    left: BorderSide(color: accent.hex, width: 3),
+                    left: BorderSide(color: t.inkOf(accent), width: 3),
                   ),
                 ),
                 child: child,

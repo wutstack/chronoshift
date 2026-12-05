@@ -141,9 +141,7 @@ class TaskDoneBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : motionTick;
+    final duration = context.motion(motionTick);
 
     return Semantics(
       checked: done,
@@ -166,7 +164,7 @@ class TaskDoneBox extends StatelessWidget {
             child: AnimatedScale(
               scale: done ? 1 : 0,
               duration: duration,
-              curve: Curves.easeOutBack,
+              curve: curveTick,
               child: Icon(
                 Icons.check_rounded,
                 size: 15,

@@ -103,7 +103,7 @@
 | `ink2` | `#B3B1C2` | `#55536A` |
 | `ink3` | `#8A889B` | `#6E6C80` |
 | `solid` / `solidFg` | `#F5F4FA` / `#0D0D12` | `#121218` / `#FFFFFF` |
-| `controlBorder` | `#6E6C80` | `#8F8DA0` |
+| `controlBorder` | `#6E6C80` | `#7C7A90` |
 | `glass` (พื้นแถบล่าง) | `#1C1C26` ทึบ 94% | `#FFFFFF` ทึบ 94% |
 | `shadowCard` | ไม่มีเงา | `0 1 2 #121218/5%`, `0 8 24 #121218/6%` |
 
