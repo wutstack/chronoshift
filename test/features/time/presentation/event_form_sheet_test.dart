@@ -117,7 +117,8 @@ void main() {
         ],
       );
 
-      expect(find.text('กล่องเข้า'), findsNothing, reason: 'นัดไม่มีกล่องเข้า');
+      // มีกล่องเข้าให้เลือก แต่ไม่ได้ถูกเลือกไว้ตั้งแต่แรก
+      expect(find.text('กล่องเข้า'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
       await tester.pump();
@@ -179,6 +180,18 @@ void main() {
       await tester.tap(find.text('บันทึก'));
 
       expect(saved.single.projectId, 'p2');
+    });
+
+    testWidgets('เลือกกล่องเข้าแล้วบันทึกนัดโดยไม่มีโปรเจกต์', (tester) async {
+      await pump(tester, projects: [_project(name: 'ใบแรก')]);
+
+      await tester.enterText(find.byType(TextField).first, 'ไปหาหมอ');
+      await tester.pump();
+      await tester.tap(find.text('กล่องเข้า'));
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+
+      expect(saved.single.projectId, isNull);
     });
 
     testWidgets('เปลี่ยนวันที่ของนัดได้', (tester) async {
@@ -290,6 +303,14 @@ void main() {
         projects: [_project()],
         event: _event(projectId: null),
       );
+
+      // ชิปกล่องเข้าขึ้นเป็นตัวที่เลือกอยู่ ไม่ใช่ไม่มีชิปไหนถูกเลือกเลย
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(find.text('กล่องเข้า')),
+        isSemantics(label: 'กล่องเข้า', isButton: true, isSelected: true),
+      );
+      semantics.dispose();
 
       await tester.tap(find.text('บันทึกการแก้ไข'));
 

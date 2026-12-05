@@ -83,7 +83,8 @@ class _EventFormSheetState extends State<EventFormSheet> {
   );
 
   // นัดใหม่ตั้งต้นเป็นโปรเจกต์ใบแรก ไม่ใช่กล่องเข้า เพราะนัดหมายเกิดจากงานที่
-  // ทำอยู่แทบทุกครั้ง — แต่ถ้ายังไม่มีโปรเจกต์เลยก็ยังบันทึกได้ (ค่าเป็น null)
+  // ทำอยู่แทบทุกครั้ง — เลือกกล่องเข้าเองได้ และถ้ายังไม่มีโปรเจกต์เลยก็ยัง
+  // บันทึกได้ (ค่าเป็น null)
   late String? _projectId = _isEditing
       ? widget.event!.projectId
       : widget.projects.firstOrNull?.id;
@@ -263,11 +264,11 @@ class _EventFormSheetState extends State<EventFormSheet> {
           if (widget.projects.isNotEmpty)
             SheetField(
               label: 'โปรเจกต์',
+              // มีกล่องเข้าให้เลือกเหมือนงาน ต่างจากต้นแบบ — นัดส่วนตัวอย่าง
+              // ไปหาหมอไม่ได้อยู่ในโปรเจกต์ไหน (เจ้าของงานขอ 2026-12-05)
               child: ProjectPicker(
                 projects: widget.projects,
                 selectedId: _projectId,
-                // นัดหมายไม่มีกล่องเข้าให้เลือก ต่างจากงาน
-                includeInbox: false,
                 onSelect: (id) => setState(() => _projectId = id),
               ),
             ),

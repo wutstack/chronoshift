@@ -8,14 +8,12 @@ import 'package:flutter/material.dart';
 
 /// เลือกโปรเจกต์ที่งาน/นัดหมายจะไปสังกัด
 ///
-/// "กล่องเข้า" คือค่า `null` ไม่ใช่โปรเจกต์ใบหนึ่ง — ฟอร์มนัดหมาย (ticket 08)
-/// จะปิดตัวเลือกนี้ด้วย [includeInbox] เพราะนัดหมายต้องมีโปรเจกต์เสมอ
+/// "กล่องเข้า" คือค่า `null` ไม่ใช่โปรเจกต์ใบหนึ่ง
 class ProjectPicker extends StatelessWidget {
   const ProjectPicker({
     required this.projects,
     required this.selectedId,
     required this.onSelect,
-    this.includeInbox = true,
     super.key,
   });
 
@@ -24,7 +22,6 @@ class ProjectPicker extends StatelessWidget {
   /// `null` = กล่องเข้า
   final String? selectedId;
   final ValueChanged<String?> onSelect;
-  final bool includeInbox;
 
   @override
   Widget build(BuildContext context) {
@@ -32,14 +29,13 @@ class ProjectPicker extends StatelessWidget {
       spacing: 8,
       // เป้าแตะสูง 48 แต่ชิปสูงแค่ 36 มีช่องไฟแนวตั้งอยู่แล้ว
       children: [
-        if (includeInbox)
-          _Option(
-            label: 'กล่องเข้า',
-            color: inboxColor,
-            icon: Icons.inbox_outlined,
-            selected: selectedId == null,
-            onTap: () => onSelect(null),
-          ),
+        _Option(
+          label: 'กล่องเข้า',
+          color: inboxColor,
+          icon: Icons.inbox_outlined,
+          selected: selectedId == null,
+          onTap: () => onSelect(null),
+        ),
         for (final project in projects)
           _Option(
             label: project.name,
