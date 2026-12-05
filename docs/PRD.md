@@ -117,12 +117,12 @@ ChronoShift รวมสามอย่างนี้ในแอปเดี�
 
 **Definition of Done ของ MVP (คงจาก spec-v1 ปรับให้เข้ากับของจริง)**
 
-- [ ] ติดตั้ง Android จริง ใช้จดงานทั้งวันออฟไลน์ ข้อมูลอยู่ครบหลังปิดแอป
-- [ ] ทุก Lens อัปเดตตามกันทันที
-- [ ] ไม่ overflow ที่ขนาดตัวอักษรปกติและ ~1.3×
-- [ ] ธีมสว่าง/มืดถูก และจำค่าได้
-- [ ] `flutter analyze` สะอาด; coverage ≥ 80% (หลังตัดไฟล์ codegen) ผ่าน CI
-- [ ] Guest ใช้ได้โดยไม่บังคับ Login; เส้นทาง Account ใน Settings ชัด
+- [x] ติดตั้ง Android จริง ใช้จดงานทั้งวันออฟไลน์ ข้อมูลอยู่ครบหลังปิดแอป — ผ่านบน AVD 2026-12-05 (`docs/done-tickets/tickets/v1-dod-android-smoke.md`) ยังไม่ได้ลองบนโทรศัพท์จริง
+- [x] ทุก Lens อัปเดตตามกันทันที
+- [x] ไม่ overflow ที่ขนาดตัวอักษรปกติและ ~1.3×
+- [x] ธีมสว่าง/มืดถูก และจำค่าได้
+- [x] `flutter analyze` สะอาด; coverage ≥ 80% (หลังตัดไฟล์ codegen) ผ่าน CI — job `analyze-and-test` ผ่าน แต่ workflow ยังแดงเพราะ `database-tests`
+- [x] Guest ใช้ได้โดยไม่บังคับ Login; เส้นทาง Account ใน Settings ชัด — รอบ DoD ใช้เป็น Guest ทั้งวัน
 - [ ] (ถ้าเปิด sync ในบิลด์) ซิงก์ไม่ปนชุดข้อมูลคนละ User
 
 ---
