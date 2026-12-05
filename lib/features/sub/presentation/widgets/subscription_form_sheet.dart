@@ -10,6 +10,7 @@ import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
+import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/category_picker.dart';
@@ -76,8 +77,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
       widget.subscription?.category ?? SubCategory.entertain;
   late BillingCycle _billingCycle =
       widget.subscription?.billingCycle ?? BillingCycle.monthly;
-  late DateTime _nextBillingDate =
-      widget.subscription?.nextBillingDate ?? _defaultNextBillingDate();
+  /// วันที่ที่ช่องวันที่ขึ้นตอนเปิดฟอร์ม — ใช้ดูว่าผู้ใช้แก้วันที่หรือไม่
+  late final DateTime _openedNextBillingDate = _initialNextBillingDate();
+  late DateTime _nextBillingDate = _openedNextBillingDate;
   late bool _autoRenew = widget.subscription?.autoRenew ?? true;
   late SubscriptionStatus _status =
       widget.subscription?.status ?? SubscriptionStatus.active;
@@ -103,6 +105,55 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   static DateTime _defaultNextBillingDate() {
     final t = today();
     return DateTime(t.year, t.month, t.day + 30);
+  }
+
+  /// บริการเดิมขึ้นรอบถัดไปที่เลื่อนแล้ว ตรงกับการ์ด ไม่ใช่รอบเก่าที่ผ่านไป
+  ///
+  /// รายวันขึ้นวันที่ที่บันทึกไว้ เพราะช่องนี้ของรายวันคือวันเริ่มตัดเงิน
+  DateTime _initialNextBillingDate() {
+    final subscription = widget.subscription;
+    if (subscription == null) return _defaultNextBillingDate();
+    if (subscription.billingCycle == BillingCycle.daily) {
+      return subscription.nextBillingDate;
+    }
+    return nextBillingDateOf(subscription, today: today());
+  }
+
+  /// วันที่ที่จะบันทึก
+  ///
+  /// ผู้ใช้ไม่ได้แก้วันที่ และชุดรอบบิลยังเหมือนเดิม (ต่ออัตโนมัติทั้งก่อนและ
+  /// หลัง รอบบิลเดิม) เก็บวันตั้งต้นเดิมไว้ ถ้าเก็บวันที่บนจอที่เลื่อนแล้ว
+  /// รอบที่ตรงกับวันที่ 29–31 จะเพี้ยนถาวรหลังผ่านเดือนสั้น
+  /// (31 ม.ค. → เก็บ 28 ก.พ. → รอบต่อไป 28 มี.ค.)
+  DateTime get _nextBillingDateToSave {
+    final original = widget.subscription;
+    final sameSchedule =
+        original != null &&
+        _nextBillingDate == _openedNextBillingDate &&
+        original.billingCycle == _billingCycle &&
+        renewsAutomatically(
+          autoRenew: original.autoRenew,
+          status: original.status,
+        ) &&
+        renewsAutomatically(autoRenew: _autoRenew, status: _status);
+    return sameSchedule ? original.nextBillingDate : _nextBillingDate;
+  }
+
+  /// จำนวนวันถึงรอบถัดไปตามค่าในฟอร์มตอนนี้ — กติกาเดียวกับการ์ด
+  String get _billingCountdown {
+    final now = today();
+    return billingCountdownLabel(
+      daysUntilNextBilling(
+        upcomingBillingDate(
+          saved: _nextBillingDate,
+          cycle: _billingCycle,
+          autoRenew: _autoRenew,
+          status: _status,
+          today: now,
+        ),
+        today: now,
+      ),
+    );
   }
 
   bool get _isEditing => widget.subscription != null;
@@ -170,7 +221,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
       category: _category,
       billingCycle: _billingCycle,
       price: _priceValue,
-      nextBillingDate: _nextBillingDate,
+      nextBillingDate: _nextBillingDateToSave,
       payment: _payment.text.trim(),
       account: _account.text.trim(),
       autoRenew: _autoRenew,
@@ -261,9 +312,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
             label: _billingCycle == BillingCycle.daily
                 ? 'เริ่มตัดเงินตั้งแต่'
                 : 'วันตัดเงินรอบถัดไป',
-            hint: billingCountdownLabel(
-              daysUntilNextBilling(_nextBillingDate, today: today()),
-            ),
+            hint: _billingCountdown,
             child: AppDateField(
               value: _nextBillingDate,
               onChanged: (value) => setState(() => _nextBillingDate = value!),

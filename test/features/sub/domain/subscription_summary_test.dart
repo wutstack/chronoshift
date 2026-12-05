@@ -9,6 +9,7 @@ Subscription _subscription({
   required BillingCycle cycle,
   required double price,
   required DateTime nextBillingDate,
+  bool autoRenew = true,
   SubscriptionStatus status = SubscriptionStatus.active,
 }) => Subscription(
   id: id,
@@ -19,6 +20,7 @@ Subscription _subscription({
   nextBillingDate: nextBillingDate,
   createdAt: _createdAt,
   updatedAt: _createdAt,
+  autoRenew: autoRenew,
   status: status,
 );
 
@@ -85,7 +87,7 @@ void main() {
       expect(may.chargedThisMonth, 62);
     });
 
-    test('รายวันที่รอบเลยมาแล้ว เริ่มนับจากวันนี้', () {
+    test('รายวันที่ปิดต่ออายุและรอบเลยมาแล้ว เริ่มนับจากวันนี้', () {
       final summary = buildSubscriptionSummary(
         [
           _subscription(
@@ -93,6 +95,7 @@ void main() {
             cycle: BillingCycle.daily,
             price: 10,
             nextBillingDate: DateTime(2026, 9),
+            autoRenew: false,
           ),
         ],
         today: DateTime(2026, 9, 12),
@@ -127,6 +130,13 @@ void main() {
             nextBillingDate: DateTime(2026, 10),
           ),
           _subscription(
+            id: 'daily-manual',
+            cycle: BillingCycle.daily,
+            price: 40,
+            nextBillingDate: DateTime(2026, 10),
+            autoRenew: false,
+          ),
+          _subscription(
             id: 'monthly',
             cycle: BillingCycle.monthly,
             price: 419,
@@ -140,7 +150,7 @@ void main() {
       expect(summary.chargedItemCount, 0);
     });
 
-    test('รายเดือนและรายปีคิดเต็มราคาเฉพาะรอบที่ยังไม่เลยและอยู่เดือนนี้', () {
+    test('ปิดต่ออายุ: รายเดือน/รายปีคิดเฉพาะรอบที่ยังไม่เลยในเดือนนี้', () {
       final summary = buildSubscriptionSummary(
         [
           _subscription(
@@ -148,6 +158,7 @@ void main() {
             cycle: BillingCycle.monthly,
             price: 100,
             nextBillingDate: DateTime(2026, 9, 10),
+            autoRenew: false,
           ),
           _subscription(
             id: 'monthly',
@@ -230,6 +241,7 @@ void main() {
             cycle: BillingCycle.monthly,
             price: 100,
             nextBillingDate: DateTime(2026, 9, 10),
+            autoRenew: false,
           ),
           _subscription(
             id: 'later',
@@ -259,12 +271,120 @@ void main() {
             cycle: BillingCycle.monthly,
             price: 100,
             nextBillingDate: DateTime(2026, 9, 10),
+            autoRenew: false,
           ),
         ],
         today: DateTime(2026, 9, 12),
       )!;
 
       expect(summary.upcoming, isNull);
+    });
+  });
+
+  group('buildSubscriptionSummary กับบริการที่ต่ออัตโนมัติ', () {
+    // สถานการณ์จาก v1-dod-android-smoke.md ข้อสังเกต 1 และ 2
+    List<Subscription> dodServices() => [
+      _subscription(
+        id: 'spotify',
+        cycle: BillingCycle.monthly,
+        price: 149,
+        nextBillingDate: DateTime(2026, 12, 5),
+      ),
+      _subscription(
+        id: 'icloud',
+        cycle: BillingCycle.monthly,
+        price: 35,
+        nextBillingDate: DateTime(2026, 12, 20),
+      ),
+    ];
+
+    test('ยอดของเดือนไม่ลดลงหลังวันตัดเงินผ่านไป', () {
+      final onChargeDay = buildSubscriptionSummary(
+        dodServices(),
+        today: DateTime(2026, 12, 5),
+      )!;
+      final dayAfter = buildSubscriptionSummary(
+        dodServices(),
+        today: DateTime(2026, 12, 6),
+      )!;
+
+      expect(onChargeDay.chargedThisMonth, 184);
+      expect(dayAfter.chargedThisMonth, 184);
+      expect(dayAfter.chargedItemCount, 2);
+    });
+
+    test('รายการถัดไปใช้วันที่เลื่อนแล้ว ไม่ใช่รอบที่ผ่านไป', () {
+      final summary = buildSubscriptionSummary(
+        [dodServices().first],
+        today: DateTime(2026, 12, 6),
+      )!;
+
+      expect(summary.upcoming?.subscription.id, 'spotify');
+      expect(summary.upcoming?.days, 30, reason: '6 ธ.ค. → 5 ม.ค.');
+    });
+
+    test('วันตั้งต้นอยู่หลายเดือนก่อน ยังนับรอบที่ตกในเดือนนี้', () {
+      final summary = buildSubscriptionSummary(
+        [
+          _subscription(
+            id: 'monthly',
+            cycle: BillingCycle.monthly,
+            price: 100,
+            nextBillingDate: DateTime(2026, 3, 10),
+          ),
+          _subscription(
+            id: 'yearly',
+            cycle: BillingCycle.yearly,
+            price: 1200,
+            nextBillingDate: DateTime(2025, 12, 2),
+          ),
+          _subscription(
+            id: 'yearly-other-month',
+            cycle: BillingCycle.yearly,
+            price: 999,
+            nextBillingDate: DateTime(2025, 3, 2),
+          ),
+        ],
+        today: DateTime(2026, 12, 20),
+      )!;
+
+      expect(summary.chargedThisMonth, 1300);
+      expect(summary.chargedItemCount, 2);
+    });
+
+    test('รอบแรกอยู่เดือนหน้า เดือนนี้ยังเป็นศูนย์', () {
+      final summary = buildSubscriptionSummary(
+        [
+          _subscription(
+            id: 'monthly',
+            cycle: BillingCycle.monthly,
+            price: 100,
+            nextBillingDate: DateTime(2027, 1, 2),
+          ),
+        ],
+        today: DateTime(2026, 12, 20),
+      )!;
+
+      expect(summary.chargedThisMonth, 0);
+    });
+
+    test('รายวันนับทุกวันของเดือนตั้งแต่วันเริ่ม รวมวันที่ผ่านไปแล้ว', () {
+      double charged(DateTime start) => buildSubscriptionSummary(
+        [
+          _subscription(
+            id: 'daily',
+            cycle: BillingCycle.daily,
+            price: 10,
+            nextBillingDate: start,
+          ),
+        ],
+        today: DateTime(2026, 9, 12),
+      )!.chargedThisMonth;
+
+      expect(charged(DateTime(2026, 9)), 300, reason: '1–30 ก.ย.');
+      expect(charged(DateTime(2026, 8, 20)), 300, reason: 'เริ่มก่อนเดือนนี้');
+      expect(charged(DateTime(2026, 9, 5)), 260, reason: '5–30 ก.ย.');
+      expect(charged(DateTime(2026, 9, 20)), 110, reason: '20–30 ก.ย.');
     });
   });
 }

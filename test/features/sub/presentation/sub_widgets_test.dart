@@ -8,6 +8,7 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
+import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
@@ -35,6 +36,7 @@ Subscription _subscription({
   BillingCycle billingCycle = BillingCycle.monthly,
   double price = 419,
   DateTime? nextBillingDate,
+  bool autoRenew = true,
 }) => Subscription(
   id: id,
   name: name,
@@ -42,6 +44,7 @@ Subscription _subscription({
   billingCycle: billingCycle,
   price: price,
   nextBillingDate: nextBillingDate ?? DateTime(2026, 9),
+  autoRenew: autoRenew,
   createdAt: _utc,
   updatedAt: _utc,
 );
@@ -589,6 +592,120 @@ void main() {
     );
   });
 
+  group('SubscriptionFormSheet กับรอบที่เลยมาแล้ว', () {
+    // ฟอร์มอ่านนาฬิกาจริง วันที่ในเทสต์จึงต้องนับจากวันนี้จริง
+    late DateTime past;
+    late DateTime rolled;
+
+    setUp(() {
+      final t = today();
+      past = DateTime(t.year, t.month, t.day - 3);
+      rolled = billingOnOrAfter(past, BillingCycle.monthly, t);
+    });
+
+    Finder dateField(DateTime value) =>
+        find.bySemanticsLabel('เลือกวันที่ ปัจจุบันคือ ${thaiFullDate(value)}');
+
+    Future<SubscriptionDraft?> openAndSave(
+      WidgetTester tester,
+      Subscription subscription, {
+      bool toggleAutoRenew = false,
+    }) async {
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: subscription,
+          onSave: (value) => draft = value,
+        ),
+      );
+      if (toggleAutoRenew) {
+        await tester.ensureVisible(find.byType(Switch));
+        await tester.tap(find.byType(Switch));
+        await tester.pump();
+      }
+      await tester.ensureVisible(find.text('บันทึกการแก้ไข'));
+      await tester.tap(find.text('บันทึกการแก้ไข'));
+      await tester.pump();
+      return draft;
+    }
+
+    appTestWidgets('ต่ออัตโนมัติ ช่องวันที่ขึ้นรอบที่เลื่อนแล้ว', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription(nextBillingDate: past),
+          onSave: (_) {},
+        ),
+      );
+
+      expect(dateField(rolled), findsOneWidget);
+      expect(dateField(past), findsNothing);
+      expect(find.text('เลยกำหนด'), findsNothing);
+    });
+
+    appTestWidgets('ไม่ได้แตะวันที่ บันทึกแล้ววันตั้งต้นเดิมไม่เปลี่ยน', (
+      tester,
+    ) async {
+      final draft = await openAndSave(
+        tester,
+        _subscription(nextBillingDate: past),
+      );
+
+      expect(
+        draft?.nextBillingDate,
+        past,
+        reason: 'เก็บวันที่บนจอทับ รอบที่ตรงกับวันที่ 29–31 จะเพี้ยนถาวร',
+      );
+    });
+
+    appTestWidgets('ปิดต่ออายุแล้วบันทึก เก็บรอบที่เห็นบนจอ', (tester) async {
+      final draft = await openAndSave(
+        tester,
+        _subscription(nextBillingDate: past),
+        toggleAutoRenew: true,
+      );
+
+      expect(draft?.autoRenew, isFalse);
+      expect(draft?.nextBillingDate, rolled);
+    });
+
+    appTestWidgets('ปิดต่ออายุอยู่แล้ว ช่องวันที่ยังเป็นวันที่บันทึกไว้', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription(nextBillingDate: past, autoRenew: false),
+          onSave: (_) {},
+        ),
+      );
+
+      expect(dateField(past), findsOneWidget);
+      expect(find.text('เลยกำหนด'), findsOneWidget);
+    });
+
+    appTestWidgets('รายวัน ช่องวันที่ยังเป็นวันเริ่มตัดเงินเดิม', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription(
+            billingCycle: BillingCycle.daily,
+            nextBillingDate: past,
+          ),
+          onSave: (_) {},
+        ),
+      );
+
+      expect(find.text('เริ่มตัดเงินตั้งแต่'), findsOneWidget);
+      expect(dateField(past), findsOneWidget);
+    });
+  });
+
   group('SubscriptionCard', () {
     appTestWidgets('แสดงตัวย่อชื่อ ชื่อ หมวดหมู่ · รอบบิล และราคาต่อรอบ', (
       tester,
@@ -680,6 +797,45 @@ void main() {
       expect(find.text('ตัดทุกวัน'), findsNothing);
     });
 
+    appTestWidgets('ต่ออัตโนมัติที่เลยวันตัดเงิน แสดงรอบถัดไปที่เลื่อนแล้ว', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        SubscriptionCard(
+          // 20 ส.ค. ผ่านไปแล้ว (วันนี้ 24 ส.ค.) รอบถัดไปคือ 20 ก.ย.
+          subscription: _subscription(nextBillingDate: DateTime(2026, 8, 20)),
+          onTap: () {},
+          onToggleAutoRenew: () {},
+          today: _fixedToday,
+        ),
+      );
+
+      expect(find.text(thaiDay(DateTime(2026, 9, 20))), findsOneWidget);
+      expect(find.text('อีก 27 วัน'), findsOneWidget);
+      expect(find.text('เลยกำหนด'), findsNothing);
+    });
+
+    appTestWidgets('ปิดต่ออายุที่เลยวันตัดเงิน ยังบอกว่าเลยกำหนด', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        SubscriptionCard(
+          subscription: _subscription(
+            nextBillingDate: DateTime(2026, 8, 20),
+            autoRenew: false,
+          ),
+          onTap: () {},
+          onToggleAutoRenew: () {},
+          today: _fixedToday,
+        ),
+      );
+
+      expect(find.text(thaiDay(DateTime(2026, 8, 20))), findsOneWidget);
+      expect(find.text('เลยกำหนด'), findsOneWidget);
+    });
+
     appTestWidgets('บริการรายวันแสดง "ตัดทุกวัน" กับยอดประมาณต่อเดือน', (
       tester,
     ) async {
@@ -720,8 +876,10 @@ void main() {
         await pumpInApp(
           tester,
           SubscriptionCard(
+            // ปิดต่ออายุ ไม่งั้นรอบที่เลยมาแล้วถูกเลื่อนไปเดือนหน้า
             subscription: _subscription(
               nextBillingDate: _fixedToday.add(Duration(days: offset)),
+              autoRenew: false,
             ),
             onTap: () {},
             onToggleAutoRenew: () {},

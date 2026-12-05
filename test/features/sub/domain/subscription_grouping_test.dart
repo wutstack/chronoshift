@@ -8,6 +8,7 @@ final _createdAt = DateTime.utc(2026, 8, 23);
 Subscription _subscription({
   required String id,
   DateTime? nextBillingDate,
+  bool autoRenew = true,
   SubscriptionStatus status = SubscriptionStatus.active,
 }) => Subscription(
   id: id,
@@ -18,6 +19,7 @@ Subscription _subscription({
   nextBillingDate: nextBillingDate ?? _today,
   createdAt: _createdAt,
   updatedAt: _createdAt,
+  autoRenew: autoRenew,
   status: status,
 );
 
@@ -48,6 +50,7 @@ void main() {
       final overdue = _subscription(
         id: 'overdue',
         nextBillingDate: _today.subtract(const Duration(days: 5)),
+        autoRenew: false,
       );
 
       final groups = groupSubscriptions([far, soon, overdue], today: _today);
@@ -57,6 +60,26 @@ void main() {
         ['overdue', 'soon', 'far'],
         reason: 'ที่เลยกำหนดต้องอยู่บนสุดเพราะจำนวนวันติดลบน้อยที่สุด',
       );
+    });
+
+    test('ต่ออัตโนมัติที่เลยวันตัดเงิน เรียงตามรอบถัดไปที่เลื่อนแล้ว', () {
+      final far = _subscription(
+        id: 'far',
+        nextBillingDate: DateTime(2026, 9, 30),
+      );
+      final soon = _subscription(
+        id: 'soon',
+        nextBillingDate: DateTime(2026, 9, 14),
+      );
+      // 7 ก.ย. เลื่อนเป็น 7 ต.ค. จึงไกลที่สุด ไม่ใช่บนสุด
+      final rolled = _subscription(
+        id: 'rolled',
+        nextBillingDate: DateTime(2026, 9, 7),
+      );
+
+      final groups = groupSubscriptions([rolled, far, soon], today: _today);
+
+      expect(groups.active.map((s) => s.id), ['soon', 'far', 'rolled']);
     });
 
     test('ไม่มีบริการเลยได้กลุ่มว่างทั้งคู่', () {

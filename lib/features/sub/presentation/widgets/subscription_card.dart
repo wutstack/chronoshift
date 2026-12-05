@@ -6,6 +6,7 @@ import 'package:chronoshifts/core/utils/thai_money_format.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
+import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/presentation/sub_category_style.dart';
 import 'package:flutter/material.dart';
@@ -251,7 +252,7 @@ class _BillingMetaRow extends StatelessWidget {
               _DailyBilling(price: subscription.price)
             else
               _NextBillingInfo(
-                nextBillingDate: subscription.nextBillingDate,
+                nextBillingDate: nextBillingDateOf(subscription, today: today),
                 today: today,
               ),
             _AutoRenewToggle(

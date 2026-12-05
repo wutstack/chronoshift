@@ -208,10 +208,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('ตัดเงินจริงในเดือนก.ย.'), findsOneWidget);
+      // ต่ออัตโนมัติ: นับทุกวันของ ก.ย. ตั้งแต่วันเริ่ม รวมวันที่ผ่านไปแล้ว
       expect(
         find.descendant(
           of: find.byType(SubscriptionSummaryCard),
-          matching: find.text('฿10'),
+          matching: find.text('฿300'),
         ),
         findsOneWidget,
       );

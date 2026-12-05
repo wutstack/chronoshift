@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/domain/task_grouping.dart';
 import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
+import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
@@ -260,7 +261,9 @@ TodayNextEvent? nextEventOf(List<TodayEvent> events, {required DateTime now}) {
 
 /// บริการที่ตัดเงินภายใน [upcomingChargeWindowDays] วัน รวมที่เลยกำหนดแล้ว
 ///
-/// เฉพาะที่กำลังใช้งาน เรียงจากวันน้อยไปมาก ที่เลยกำหนด (ติดลบ) จึงขึ้นก่อน
+/// นับวันถึงรอบถัดไปตาม [nextBillingDateOf] จึงเลยกำหนดได้เฉพาะบริการที่ปิด
+/// ต่ออายุ เฉพาะที่กำลังใช้งาน เรียงจากวันน้อยไปมาก ที่เลยกำหนด (ติดลบ)
+/// จึงขึ้นก่อน
 /// กติกาเดียวกับกลุ่ม "กำลังใช้งาน" ของ Sub
 List<UpcomingSubscriptionCharge> upcomingCharges(
   List<Subscription> subscriptions, {
@@ -273,7 +276,7 @@ List<UpcomingSubscriptionCharge> upcomingCharges(
               UpcomingSubscriptionCharge(
                 subscription: subscription,
                 days: daysUntilNextBilling(
-                  subscription.nextBillingDate,
+                  nextBillingDateOf(subscription, today: today),
                   today: today,
                 ),
               ),
@@ -297,8 +300,10 @@ String todayGreeting(DateTime now) {
 /// เงินที่จะถูกตัดจริงตั้งแต่วันนี้ถึงวันสุดท้ายของหน้าต่าง
 ///
 /// รายเดือนและรายปีตัดครั้งเดียวในหน้าต่าง รายวันตัดทุกวันตั้งแต่วันตัดเงิน
-/// ถึงสิ้นหน้าต่าง แนวเดียวกับยอดเดือนนี้ของ Sub รายการที่เลยกำหนดไม่นับ
-/// เพราะยังไม่รู้ว่าจะถูกตัดเมื่อไหร่ ผู้ใช้ต้องอัปเดตรอบบิลก่อน
+/// ถึงสิ้นหน้าต่าง แนวเดียวกับยอดเดือนนี้ของ Sub ใช้รอบถัดไปตาม
+/// [nextBillingDateOf] บริการที่ต่ออัตโนมัติจึงไม่เลยกำหนด ส่วนที่ปิดต่ออายุ
+/// และเลยกำหนดแล้วไม่นับ เพราะยังไม่รู้ว่าจะถูกตัดเมื่อไหร่ ผู้ใช้ต้องอัปเดต
+/// รอบบิลก่อน
 ({double total, int count}) _chargesInWindow(
   List<Subscription> subscriptions, {
   required DateTime today,
@@ -309,7 +314,7 @@ String todayGreeting(DateTime now) {
   for (final subscription in subscriptions) {
     if (subscription.status != SubscriptionStatus.active) continue;
     final days = daysUntilNextBilling(
-      subscription.nextBillingDate,
+      nextBillingDateOf(subscription, today: today),
       today: today,
     );
     if (days < 0 || days > upcomingChargeWindowDays) continue;

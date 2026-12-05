@@ -209,28 +209,55 @@ void main() {
   });
 
   group('ToggleSubscriptionAutoRenew', () {
-    test('พลิกค่า autoRenew จากเปิดเป็นปิด', () async {
+    // วันตัดเงินที่บันทึกไว้ของ _subscription() คือ 1 ก.ย.
+    final aug30 = DateTime(2026, 8, 30);
+    final sep5 = DateTime(2026, 9, 5);
+
+    Future<Subscription> toggle(
+      Subscription subscription, {
+      required DateTime today,
+    }) async {
       when(() => repository.update(any())).thenAnswer((_) async {});
+      await ToggleSubscriptionAutoRenew(repository)(subscription, today: today);
+      return verify(() => repository.update(captureAny())).captured.single
+          as Subscription;
+    }
 
-      await ToggleSubscriptionAutoRenew(repository)(_subscription());
+    test('พลิกค่า autoRenew จากเปิดเป็นปิด', () async {
+      final saved = await toggle(_subscription(), today: aug30);
 
-      final saved =
-          verify(() => repository.update(captureAny())).captured.single
-              as Subscription;
       expect(saved.autoRenew, isFalse);
+      expect(saved.nextBillingDate, DateTime(2026, 9, 1));
+    });
+
+    test('ปิดหลังเลยวันตัดเงิน เก็บรอบที่ผู้ใช้เห็นอยู่', () async {
+      final saved = await toggle(_subscription(), today: sep5);
+
+      expect(saved.autoRenew, isFalse);
+      expect(
+        saved.nextBillingDate,
+        DateTime(2026, 10, 1),
+        reason: 'ไม่งั้นการ์ดเด้งกลับไปเป็น 1 ก.ย. ที่เลยกำหนด',
+      );
+    });
+
+    test('ปิดรายวัน วันที่ยังเป็นวันเริ่มตัดเงินเดิม', () async {
+      final daily = _subscription().copyWith(
+        billingCycle: BillingCycle.daily,
+      );
+
+      final saved = await toggle(daily, today: sep5);
+
+      expect(saved.nextBillingDate, DateTime(2026, 9, 1));
     });
 
     test('พลิกค่า autoRenew จากปิดเป็นเปิด ไม่แตะฟิลด์อื่น', () async {
-      when(() => repository.update(any())).thenAnswer((_) async {});
       final subscription = _subscription().copyWith(autoRenew: false);
 
-      await ToggleSubscriptionAutoRenew(repository)(subscription);
+      final saved = await toggle(subscription, today: sep5);
 
-      final saved =
-          verify(() => repository.update(captureAny())).captured.single
-              as Subscription;
       expect(saved.autoRenew, isTrue);
-      expect(saved.name, subscription.name);
+      expect(saved, subscription.copyWith(autoRenew: true));
     });
   });
 }

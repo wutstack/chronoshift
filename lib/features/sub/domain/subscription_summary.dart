@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
+import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 
 /// บริการที่จะถูกตัดเงินเป็นรายการถัดไปพร้อมจำนวนวันที่เหลือ
@@ -22,7 +23,8 @@ class SubscriptionSummary {
     required this.upcoming,
   });
 
-  /// เงินที่จะถูกตัดจริงในเดือนปฏิทินของ [today]
+  /// เงินที่ถูกตัดจริงในเดือนปฏิทินของ [today] ทั้งรอบที่ตัดไปแล้วและที่ยัง
+  /// ไม่ถึง ของบริการที่ต่ออัตโนมัติ (ดู `_chargedThisMonth`)
   final double chargedThisMonth;
 
   /// จำนวนบริการที่มียอดถูกตัดในเดือนนี้ (ยอด > 0)
@@ -65,7 +67,7 @@ SubscriptionSummary? buildSubscriptionSummary(
     );
 
     final days = daysUntilNextBilling(
-      subscription.nextBillingDate,
+      nextBillingDateOf(subscription, today: currentDay),
       today: currentDay,
     );
     if (days >= 0 && (upcoming == null || days < upcoming.days)) {
@@ -91,10 +93,24 @@ double monthlyAverageOf(BillingCycle cycle, double price) => switch (cycle) {
   BillingCycle.yearly => price / 12,
 };
 
+/// เงินของบริการนี้ที่ตกในเดือนปฏิทินของ [today]
+///
+/// ต่ออัตโนมัติ: นับทุกรอบในเดือนนี้ ทั้งที่ตัดไปแล้วและที่ยังไม่ถึง
+/// ยอดของเดือนจึงไม่ลดลงหลังวันตัดเงินผ่านไป
+/// (v1-dod-android-smoke.md ข้อสังเกต 1)
+/// ปิดต่ออายุ: กติกาเดิมของ v1 ไม่รู้ว่ารอบที่เลยมาแล้วถูกตัดจริงหรือไม่
+/// จึงนับเฉพาะรอบที่ยังไม่เลย
 double _chargedThisMonth(
   Subscription subscription, {
   required DateTime today,
 }) {
+  if (renewsAutomatically(
+    autoRenew: subscription.autoRenew,
+    status: subscription.status,
+  )) {
+    return _renewingChargesThisMonth(subscription, today: today);
+  }
+
   final nextBilling = dateOnly(subscription.nextBillingDate);
 
   if (subscription.billingCycle == BillingCycle.daily) {
@@ -110,4 +126,24 @@ double _chargedThisMonth(
       nextBilling.year == today.year && nextBilling.month == today.month;
   final notOverdue = !nextBilling.isBefore(today);
   return inCurrentMonth && notOverdue ? subscription.price : 0;
+}
+
+double _renewingChargesThisMonth(
+  Subscription subscription, {
+  required DateTime today,
+}) {
+  final monthStart = DateTime(today.year, today.month);
+  final monthEnd = DateTime(today.year, today.month + 1, 0);
+  final first = billingOnOrAfter(
+    subscription.nextBillingDate,
+    subscription.billingCycle,
+    monthStart,
+  );
+  if (first.isAfter(monthEnd)) return 0;
+
+  // รายเดือนและรายปีมีได้รอบเดียวในหนึ่งเดือน รายวันตัดทุกวันจนจบเดือน
+  if (subscription.billingCycle != BillingCycle.daily) {
+    return subscription.price;
+  }
+  return subscription.price * (monthEnd.difference(first).inDays + 1);
 }

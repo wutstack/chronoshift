@@ -148,7 +148,10 @@ void main() {
       when(repository.watchAll).thenAnswer((_) => const Stream.empty());
       when(() => repository.update(any())).thenAnswer((_) async {});
 
-      await buildCubit().toggleAutoRenew(_subscription());
+      await buildCubit().toggleAutoRenew(
+        _subscription(),
+        today: DateTime(2026, 8, 30),
+      );
 
       final saved =
           verify(() => repository.update(captureAny())).captured.single

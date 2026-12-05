@@ -58,6 +58,7 @@ Subscription sub(
   required DateTime next,
   double price = 100,
   BillingCycle cycle = BillingCycle.monthly,
+  bool autoRenew = true,
   SubscriptionStatus status = SubscriptionStatus.active,
 }) => Subscription(
   id: name,
@@ -66,6 +67,7 @@ Subscription sub(
   billingCycle: cycle,
   price: price,
   nextBillingDate: next,
+  autoRenew: autoRenew,
   status: status,
   createdAt: _stamp,
   updatedAt: _stamp,
@@ -359,7 +361,7 @@ void main() {
     test('ที่เลยกำหนดขึ้นด้วยและอยู่บนสุด ที่ยกเลิกแล้วไม่ขึ้น', () {
       final rows = upcomingCharges([
         sub('พรุ่งนี้', next: day(5)),
-        sub('เลยกำหนด', next: day(1)),
+        sub('เลยกำหนด', next: day(1), autoRenew: false),
         sub('ยกเลิกแล้ว', next: day(4), status: SubscriptionStatus.cancelled),
       ], today: day(4));
 
@@ -367,6 +369,17 @@ void main() {
         ('เลยกำหนด', -3),
         ('พรุ่งนี้', 1),
       ]);
+    });
+
+    test('ต่ออัตโนมัติไม่เลยกำหนด นับวันถึงรอบที่เลื่อนแล้ว', () {
+      final rows = upcomingCharges([
+        // 30 พ.ย. เลื่อนเป็น 30 ธ.ค. เกินหน้าต่าง
+        sub('รายเดือน', next: DateTime(2026, 11, 30)),
+        // เริ่มตัดตั้งแต่ 1 ธ.ค. รอบถัดไปคือวันนี้
+        sub('รายวัน', next: day(1), cycle: BillingCycle.daily),
+      ], today: day(4));
+
+      expect(rows.map((r) => (r.subscription.name, r.days)), [('รายวัน', 0)]);
     });
 
     test('วันเท่ากันเรียงตามชื่อ', () {
@@ -403,8 +416,10 @@ void main() {
             ),
             // ตัดวันที่ 9 ถึง 11 = สามวัน
             sub('รายวัน', next: day(9), price: 40, cycle: BillingCycle.daily),
-            sub('เลยกำหนด', next: day(2), price: 999),
+            sub('เลยกำหนด', next: day(2), price: 999, autoRenew: false),
             sub('เกินหน้าต่าง', next: day(20), price: 999),
+            // 3 พ.ย. เลื่อนเป็น 3 ธ.ค. ซึ่งผ่านไปแล้ว รอบถัดไปคือ 3 ม.ค.
+            sub('ตัดไปแล้วเดือนนี้', next: DateTime(2026, 11, 3), price: 999),
             sub(
               'ยกเลิกแล้ว',
               next: day(5),

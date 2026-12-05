@@ -72,8 +72,11 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
 
   Future<void> delete(String id) => deleteSubscription(id);
 
-  Future<void> toggleAutoRenew(Subscription subscription) =>
-      toggleSubscriptionAutoRenew(subscription);
+  /// [today] มาจากหน้าที่กด — หน้าเดียวกับที่คำนวณรอบถัดไปบนการ์ด
+  Future<void> toggleAutoRenew(
+    Subscription subscription, {
+    required DateTime today,
+  }) => toggleSubscriptionAutoRenew(subscription, today: today);
 
   @override
   Future<void> close() async {

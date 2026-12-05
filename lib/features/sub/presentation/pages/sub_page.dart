@@ -202,7 +202,7 @@ class _Section extends StatelessWidget {
                     openSubscriptionSheet(context, subscription: subscription),
                 onToggleAutoRenew: () => context
                     .read<SubscriptionsCubit>()
-                    .toggleAutoRenew(subscription),
+                    .toggleAutoRenew(subscription, today: today),
               ),
         ],
       ),
