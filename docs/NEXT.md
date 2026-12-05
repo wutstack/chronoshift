@@ -8,7 +8,7 @@
 
 ticket **ทุกชุดปิดครบทุกใบ** และย้ายไปไว้ใน `docs/done-tickets/` แล้ว ตอนนี้ยังไม่มีชุดที่เปิดอยู่
 ชุดล่าสุดคือ `docs/done-tickets/dod-followup-tickets/` (2 ใบ) ที่แก้ข้อสังเกต 3 ข้อจาก DoD ของ v1 ผ่าน Android smoke 2026-12-05
-อยู่บน branch `dod-followups` ยังไม่ merge เข้า `main` และมีข้อสังเกตใหม่ 1 ข้อรอตัดสินใจ (ดูขั้นต่อไปข้อ 2)
+อยู่บน branch `dod-followups` ยังไม่ merge เข้า `main` ข้อสังเกตใหม่จาก smoke 1 ข้อ เจ้าของงานเลือกปล่อยไว้ (ดูหัวข้อเลื่อนออกไปโดยตั้งใจ)
 
 ชุดล่าสุดคือ **Today (หน้าแรก) + ปรับหน้าตาทั้งแอป** ที่ `docs/done-tickets/today-tickets/` (ADR-0008) ปิดครบทั้ง 4 ใบ ทำบน `main` โดยตรง (`today-home` ถูก merge แล้ว)
 02–04 ผ่าน Android smoke (02 วันที่ 2026-12-04, 03 และ 04 วันที่ 2026-12-05)
@@ -62,9 +62,7 @@ gh run view <run-id> --log-failed
 ## ขั้นต่อไป — ตามลำดับ
 
 1. ~~ทำ CI ให้เขียว~~ — เสร็จแล้ว 2026-12-05 ดูหัวข้อ CI ด้านบน
-2. **Merge branch `dod-followups` และตัดสินใจข้อสังเกตใหม่จาก smoke** — ปิดต่ออายุหลังรอบที่ตัดไปแล้วในเดือนนั้น
-   ยอด "ตัดเงินจริงในเดือน…" ไม่นับรอบนั้น (ไม่แย่ลงจากก่อนแก้) ทางเลือกและสาเหตุอยู่ท้าย
-   `docs/done-tickets/dod-followup-tickets/01-auto-renew-rolls-billing-date-android-smoke.md`
+2. **Merge branch `dod-followups` เข้า `main`** — โค้ด เอกสาร และ Android smoke ครบแล้ว
 3. **ใช้จริงบนโทรศัพท์ของตัวเอง** — ส่วนที่ทดสอบได้ผ่านบน AVD แล้ว
    (`docs/done-tickets/tickets/v1-dod-android-smoke.md`) ไม่เจอบั๊ก เหลือการใช้จดงานจริงตอนเป็น Guest และ User
    ซึ่ง AVD ทำแทนไม่ได้ ข้อสังเกต 3 ข้อท้ายเอกสารนั้นแก้แล้ว
@@ -101,6 +99,10 @@ gh run view <run-id> --log-failed
 - `docs/spec-auth.md` — Google Auth บน iOS/Web/macOS/Windows
 - `docs/adr/0003` แจ้งเตือน
 - `docs/PRD.md` ข้อ 8 — ข้อเสนอลำดับเฟส (Phase 0–3) สำหรับรายการเหล่านี้
+- **คอลัมน์ "วันที่ตัดเงินล่าสุด" ของ Subscription** — ปิดต่ออายุหลังรอบที่ตัดไปแล้วในเดือนนั้น ยอด "ตัดเงินจริงในเดือน…"
+  จะไม่นับรอบนั้น เพราะวันที่ช่องเดียวถูกทับด้วยรอบถัดไป เลือกปล่อยไว้เมื่อ 2026-12-05 ให้ทำพร้อมงานที่ต้องแก้ตาราง
+  subscriptions อยู่แล้ว (แจ้งเตือน, หลายสกุลเงิน) ถ้าใช้จริงแล้วเจอบ่อยให้ยกขึ้นมาก่อน รายละเอียดท้าย
+  `docs/done-tickets/dod-followup-tickets/01-auto-renew-rolls-billing-date-android-smoke.md`
 
 ## กติกาที่ต้องจำถ้าแก้ฐานข้อมูล
 

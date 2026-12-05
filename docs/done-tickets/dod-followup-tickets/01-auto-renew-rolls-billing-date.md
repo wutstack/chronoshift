@@ -4,7 +4,7 @@
 
 **Blocked by:** —
 
-**Status:** done (2026-12-05) · โค้ด `59bd3ff` · ผ่าน Android smoke พร้อมข้อสังเกตใหม่ 1 ข้อที่รอตัดสินใจ ([ผล smoke](01-auto-renew-rolls-billing-date-android-smoke.md))
+**Status:** done (2026-12-05) · โค้ด `59bd3ff` · ผ่าน Android smoke · ข้อสังเกตใหม่ 1 ข้อ เจ้าของงานเลือกปล่อยไว้ ([ผล smoke](01-auto-renew-rolls-billing-date-android-smoke.md))
 
 - [x] กติกาในชั้น domain (`lib/features/sub/domain/billing_schedule.dart`): `billingOnOrAfter` หารอบแรกที่ไม่ก่อนวันที่กำหนดในชุดรอบบิล รายเดือน/รายปีที่ไม่มีวันที่นั้นใช้วันสุดท้ายของเดือนและนับจากวันตั้งต้นทุกรอบ (31 ม.ค. → 28 ก.พ. → 31 มี.ค., 29 ก.พ. → 28 ก.พ. ปีที่ไม่มี) รายวันคือวันนี้ · `nextBillingDateOf` เลื่อนเฉพาะ active + ต่ออัตโนมัติ
 - [x] คำนวณตอนอ่าน ไม่เขียนวันที่เลื่อนแล้วกลับลงฐานข้อมูลเอง จึงไม่มีการแก้ไขที่ผู้ใช้ไม่ได้สั่งไปชนกับ sync (ADR-0005)
