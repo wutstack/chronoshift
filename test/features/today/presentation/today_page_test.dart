@@ -272,6 +272,70 @@ void main() {
     });
   });
 
+  group('มุมมองวันของ Time ข้ามวัน', () {
+    void resumeFromBackground(WidgetTester tester) => tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    Future<void> openTimeAgenda(WidgetTester tester) async {
+      getIt<TimeViewCubit>().select(TimeView.agenda);
+      await tapLens(tester, Lens.time);
+      expect(find.byType(TimePage), findsOneWidget);
+    }
+
+    appTestWidgets('เปิดวันนี้ค้างไว้ข้ามเที่ยงคืน เลื่อนเป็นวันใหม่เอง', (
+      tester,
+    ) async {
+      await _pumpApp(tester);
+      await openTimeAgenda(tester);
+      final yesterday = _today;
+      expect(getIt<DayCubit>().state.date, yesterday);
+
+      // นาฬิกาของ Today เดินทุกต้นนาทีแม้หน้าที่เห็นอยู่เป็น Time
+      _today = _day(1);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pump();
+
+      expect(getIt<DayCubit>().state.date, _today);
+      expect(find.byType(TimePage), findsOneWidget);
+    });
+
+    appTestWidgets('กลับมาจากเบื้องหลังข้ามวัน เลื่อนเป็นวันใหม่', (
+      tester,
+    ) async {
+      await _pumpApp(tester);
+      await openTimeAgenda(tester);
+
+      _today = _day(2);
+      resumeFromBackground(tester);
+      // การกลับมาจากเบื้องหลังสั่งรีเฟรช session ด้วย ต้องรอให้จบ
+      await tester.pumpAndSettle();
+
+      expect(getIt<DayCubit>().state.date, _today);
+    });
+
+    appTestWidgets('ผู้ใช้เลือกวันอื่นไว้เอง ข้ามวันแล้วยังอยู่วันนั้น', (
+      tester,
+    ) async {
+      await _pumpApp(tester);
+      await openTimeAgenda(tester);
+      final picked = _day(5);
+      getIt<DayCubit>().selectDate(picked);
+      await tester.pump();
+
+      _today = _day(1);
+      resumeFromBackground(tester);
+      // การกลับมาจากเบื้องหลังสั่งรีเฟรช session ด้วย ต้องรอให้จบ
+      await tester.pumpAndSettle();
+
+      expect(getIt<DayCubit>().state.date, picked);
+    });
+  });
+
   group('ปุ่ม + บน Today', () {
     appTestWidgets('เปิดตัวเลือกงาน นัดหมาย บริการ และยกเลิกได้', (
       tester,

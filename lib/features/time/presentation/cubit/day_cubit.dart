@@ -23,9 +23,10 @@ abstract class DayState with _$DayState {
 
 /// ถือวันที่ที่มุมมองวันเปิดอยู่ และนัดของวันนั้น
 ///
-/// วันที่เริ่มต้นอ่านจากนาฬิกาตอนสร้าง cubit ไม่ใช่ตัวแปรระดับโมดูล แต่ก็ยัง
-/// ค้างข้ามคืนได้ถ้าแอปเปิดทิ้งไว้ ซึ่งจงใจ: หน้าจอจะขึ้นวันที่จริงของวันนั้น
-/// พร้อมปุ่ม "กลับมาวันนี้" ให้กด ไม่ใช่แอบเลื่อนวันใต้มือผู้ใช้
+/// วันที่เริ่มต้นอ่านจากนาฬิกาตอนสร้าง cubit ไม่ใช่ตัวแปรระดับโมดูล เมื่อข้าม
+/// วัน shell เรียก [followToday] ถ้าที่เปิดอยู่คือวันนี้ก็เลื่อนตามวันใหม่ แต่
+/// ถ้าผู้ใช้เลือกวันอื่นไว้เองจะค้างไว้ที่วันนั้นพร้อมปุ่ม "กลับมาวันนี้" ไม่
+/// แอบเลื่อนวันที่ผู้ใช้เลือกใต้มือ (v1-dod-android-smoke.md ข้อสังเกต 3)
 class DayCubit extends Cubit<DayState> {
   DayCubit({
     required this.watchEventsByDate,
@@ -34,7 +35,9 @@ class DayCubit extends Cubit<DayState> {
     required this.deleteEvent,
     required this.findEventConflict,
     DateTime? initialDate,
-  }) : super(DayState(date: dateOnly(initialDate ?? DateTime.now())));
+  }) : super(DayState(date: dateOnly(initialDate ?? DateTime.now()))) {
+    _today = state.date;
+  }
 
   final WatchEventsByDate watchEventsByDate;
   final CreateEvent createEvent;
@@ -44,6 +47,10 @@ class DayCubit extends Cubit<DayState> {
 
   StreamSubscription<List<Event>>? _subscription;
   int _listenGeneration = 0;
+
+  /// วันนี้ครั้งล่าสุดที่ cubit รู้ — ใช้ตัดสินว่าวันที่ที่เปิดอยู่คือวันนี้
+  /// หรือวันที่ผู้ใช้เลือกเอง ไม่ใช่ที่ cache ไว้ให้ที่อื่นอ่าน
+  late DateTime _today;
 
   /// เรียกได้ซ้ำ — จุดเรียกเดียวคือ `app.dart` แต่ถ้าวันหนึ่งมีสองที่ ต้องไม่
   /// กลายเป็นสองสตรีมที่ต่างคน emit ทับกัน
@@ -58,6 +65,17 @@ class DayCubit extends Cubit<DayState> {
     if (day == state.date) return;
     emit(DayState(date: day));
     _listen(day);
+  }
+
+  /// บอกว่าวันนี้คือ [today] แล้ว — shell เรียกเมื่อนาฬิกาข้ามวัน
+  ///
+  /// ถ้าวันที่ที่เปิดอยู่คือวันนี้ก่อนหน้า (ผู้ใช้ไม่ได้เลือกวันอื่นไว้) เลื่อน
+  /// ไปวันใหม่ ถ้าเลือกวันอื่นไว้ก็อยู่ที่วันนั้นต่อ
+  void followToday(DateTime today) {
+    final day = dateOnly(today);
+    final showingToday = state.date == _today;
+    _today = day;
+    if (showingToday) selectDate(day);
   }
 
   /// เลื่อนไปวันก่อนหน้า/ถัดไป

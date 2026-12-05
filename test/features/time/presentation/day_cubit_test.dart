@@ -209,6 +209,82 @@ void main() {
     });
   });
 
+  group('followToday', () {
+    final june11 = DateTime(2026, 6, 11);
+
+    // วันนี้ตอนสร้าง cubit คือ 9 มิ.ย. (initialDate)
+    blocTest<DayCubit, DayState>(
+      'เปิดวันนี้ค้างไว้ ข้ามวันแล้วเลื่อนเป็นวันใหม่ และฟังนัดของวันใหม่',
+      setUp: stubEmpty,
+      build: buildCubit,
+      act: (cubit) => cubit
+        ..start()
+        ..followToday(_june10),
+      expect: () => [DayState(date: _june10)],
+      verify: (_) => verify(() => repository.watchByDate(_june10)).called(1),
+    );
+
+    blocTest<DayCubit, DayState>(
+      'ผู้ใช้เลือกวันอื่นไว้เอง ข้ามวันแล้วไม่เลื่อน',
+      setUp: stubEmpty,
+      build: buildCubit,
+      act: (cubit) => cubit
+        ..start()
+        ..selectDate(june11)
+        ..followToday(_june10),
+      expect: () => [DayState(date: june11)],
+    );
+
+    blocTest<DayCubit, DayState>(
+      'เลื่อนไปวันอื่นแล้วกลับมาวันนี้เอง ยังนับว่าเปิดวันนี้อยู่',
+      setUp: stubEmpty,
+      build: buildCubit,
+      act: (cubit) => cubit
+        ..start()
+        ..shiftDate(1)
+        ..shiftDate(-1)
+        ..followToday(_june10),
+      expect: () => [
+        DayState(date: _june10),
+        DayState(date: _june9),
+        DayState(date: _june10),
+      ],
+    );
+
+    blocTest<DayCubit, DayState>(
+      'ตามต่อได้หลายวันติดกัน',
+      setUp: stubEmpty,
+      build: buildCubit,
+      act: (cubit) => cubit
+        ..start()
+        ..followToday(_june10)
+        ..followToday(june11),
+      expect: () => [DayState(date: _june10), DayState(date: june11)],
+    );
+
+    blocTest<DayCubit, DayState>(
+      'วันเดิม (มีเวลาติดมา) ไม่ทำอะไร',
+      setUp: stubEmpty,
+      build: buildCubit,
+      act: (cubit) => cubit
+        ..start()
+        ..followToday(DateTime(2026, 6, 9, 23, 59)),
+      expect: () => <DayState>[],
+    );
+
+    blocTest<DayCubit, DayState>(
+      'เลือกวันอื่นไว้ แล้ววันนี้มาถึงวันนั้นพอดี ตามต่อจากวันนั้น',
+      setUp: stubEmpty,
+      build: buildCubit,
+      act: (cubit) => cubit
+        ..start()
+        ..selectDate(_june10)
+        ..followToday(_june10)
+        ..followToday(june11),
+      expect: () => [DayState(date: _june10), DayState(date: june11)],
+    );
+  });
+
   group('shiftDate', () {
     blocTest<DayCubit, DayState>(
       'เลื่อนไปวันถัดไปและวันก่อนหน้า',

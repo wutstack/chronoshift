@@ -12,6 +12,7 @@ import 'package:chronoshifts/features/settings/presentation/widgets/settings_she
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/today/domain/today_digest.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
@@ -43,13 +44,25 @@ class AppShell extends StatelessWidget {
         ? const [Lens.today, Lens.space, Lens.time]
         : Lens.values;
 
-    return BlocListener<SubVisibilityCubit, bool>(
-      listenWhen: (previous, current) => !previous && current,
-      listener: (context, hidden) {
-        if (hidden && navigationShell.currentIndex == Lens.sub.index) {
-          navigationShell.goBranch(Lens.today.index);
-        }
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<SubVisibilityCubit, bool>(
+          listenWhen: (previous, current) => !previous && current,
+          listener: (context, hidden) {
+            if (hidden && navigationShell.currentIndex == Lens.sub.index) {
+              navigationShell.goBranch(Lens.today.index);
+            }
+          },
+        ),
+        // นาฬิกาของ Today คือนาฬิกาตัวเดียวที่เดินทุกนาทีและอ่านใหม่ตอนแอป
+        // กลับมา ข้ามวันเมื่อไหร่ มุมมองวันของ Time ต้องรู้ด้วย
+        BlocListener<TodayCubit, TodayState>(
+          listenWhen: (previous, current) =>
+              dateOnly(previous.now) != dateOnly(current.now),
+          listener: (context, state) =>
+              context.read<DayCubit>().followToday(state.now),
+        ),
+      ],
       child: Scaffold(
         body: Stack(
           children: [
