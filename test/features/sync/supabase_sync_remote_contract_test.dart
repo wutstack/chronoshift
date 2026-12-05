@@ -6,6 +6,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const _url = String.fromEnvironment('SUPABASE_TEST_URL');
 const _anonKey = String.fromEnvironment('SUPABASE_TEST_ANON_KEY');
 
+/// client ของเทสต์ใช้ implicit flow
+///
+/// ค่าเริ่มต้นของ gotrue คือ PKCE ซึ่ง `signUp` ต้องมี asyncStorage ไว้เก็บ
+/// code verifier ตัวแอปได้มาจาก `Supabase.initialize` แต่ `SupabaseClient`
+/// ที่สร้างตรง ๆ ไม่มี จึงล้มที่ assert ก่อนถึงการ sync เทสต์นี้สมัครด้วย
+/// อีเมลกับ Supabase ในเครื่องโดยไม่มีการ redirect จึงไม่ต้องใช้ PKCE
+/// (docs/troubleshooting/contract-test-pkce-async-storage.md)
+SupabaseClient _client() => SupabaseClient(
+  _url,
+  _anonKey,
+  authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
+);
+
 Future<void> _authenticate(SupabaseClient client, String email) async {
   const password = 'ChronoShift-contract-123!';
   try {
@@ -39,8 +52,8 @@ void main() {
   test(
     'SupabaseSyncRemote matches Project sync contract',
     () async {
-      final clientA = SupabaseClient(_url, _anonKey);
-      final clientB = SupabaseClient(_url, _anonKey);
+      final clientA = _client();
+      final clientB = _client();
       addTearDown(clientA.dispose);
       addTearDown(clientB.dispose);
 
@@ -159,7 +172,7 @@ void main() {
   test(
     'SupabaseSyncRemote covers Task Event and Subscription tables',
     () async {
-      final client = SupabaseClient(_url, _anonKey);
+      final client = _client();
       addTearDown(client.dispose);
       await _authenticate(client, 'sync-contract-all@chronoshift.local');
       final userId = client.auth.currentUser!.id;
