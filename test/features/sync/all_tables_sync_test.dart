@@ -650,4 +650,69 @@ void main() {
     expect((await db.select(db.subscriptions).getSingle()).deletedAt, deleteAt);
     expect(remote.cloud[SyncTable.subscriptions]!.single.deletedAt, deleteAt);
   });
+
+  test(
+    'Service icon goes up and down: set, changed and cleared on another device',
+    () async {
+      final otherDb = AppDatabase(NativeDatabase.memory());
+      final otherOwner = ActiveOwner('user-a');
+      final otherService = ProjectSyncService(otherDb, otherOwner, remote);
+      addTearDown(() async {
+        await otherOwner.close();
+        await otherDb.close();
+      });
+      final now = DateTime.utc(2026, 12, 6, 8);
+      await db
+          .into(db.subscriptions)
+          .insert(
+            SubscriptionsCompanion.insert(
+              id: 's',
+              userId: const Value('user-a'),
+              name: 'Netflix',
+              category: SubCategory.entertain,
+              billingCycle: BillingCycle.monthly,
+              price: 419,
+              nextBillingDate: now,
+              status: SubscriptionStatus.active,
+              icon: const Value('netflix'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      await service.syncNow();
+      expect(remote.cloud[SyncTable.subscriptions]!.single.icon, 'netflix');
+      await otherService.syncNow();
+      Future<String?> otherIcon() async =>
+          (await otherDb.select(otherDb.subscriptions).getSingle()).icon;
+      expect(await otherIcon(), 'netflix');
+
+      await (db.update(db.subscriptions)..where((s) => s.id.equals('s'))).write(
+        SubscriptionsCompanion(
+          icon: const Value('service-from-a-newer-app'),
+          updatedAt: Value(now.add(const Duration(minutes: 1))),
+          syncPending: const Value(true),
+        ),
+      );
+      await service.syncNow();
+      await otherService.syncNow();
+      expect(
+        await otherIcon(),
+        'service-from-a-newer-app',
+        reason: 'key ที่ไม่รู้จักต้องผ่านไปถึงอีกเครื่องเหมือนเดิม',
+      );
+
+      await (db.update(db.subscriptions)..where((s) => s.id.equals('s'))).write(
+        SubscriptionsCompanion(
+          icon: const Value(null),
+          updatedAt: Value(now.add(const Duration(minutes: 2))),
+          syncPending: const Value(true),
+        ),
+      );
+      await service.syncNow();
+      await otherService.syncNow();
+      expect(await otherIcon(), isNull, reason: 'ล้างไอคอนก็ต้องตามไปด้วย');
+      expect(remote.cloud[SyncTable.subscriptions]!.single.icon, isNull);
+    },
+  );
 }

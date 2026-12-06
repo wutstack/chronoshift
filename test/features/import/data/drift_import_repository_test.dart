@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/features/export/data/drift_export_repository.dart';
+import 'package:chronoshifts/features/export/domain/repositories/export_repository.dart';
 import 'package:chronoshifts/features/import/data/drift_import_repository.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
@@ -75,6 +76,7 @@ void main() {
               price: 199,
               nextBillingDate: DateTime(2026, 10),
               status: SubscriptionStatus.active,
+              icon: const Value('notion'),
               createdAt: created,
               updatedAt: updated,
               syncPending: const Value(false),
@@ -116,6 +118,7 @@ void main() {
       expect(tasks.single.userId, 'target-user');
       expect(events.single.userId, 'target-user');
       expect(subscriptions.single.userId, 'target-user');
+      expect(subscriptions.single.icon, 'notion');
       expect(tasks.single.projectId, _uuid('project-1'));
       expect(events.single.projectId, _uuid('project-1'));
       expect(
@@ -698,6 +701,160 @@ void main() {
       expect(await db.select(db.tasks).get(), isEmpty);
     },
   );
+
+  group('Service icon (file versions)', () {
+    late AppDatabase db;
+    late ActiveOwner owner;
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      owner = ActiveOwner('user-a');
+    });
+
+    tearDown(() async {
+      await owner.close();
+      await db.close();
+    });
+
+    Future<Map<String, String?>> iconsById() async => {
+      for (final row in await db.select(db.subscriptions).get())
+        row.id: row.icon,
+    };
+
+    test('version 1 file imports every Subscription with no icon', () async {
+      final document = _document(
+        subscriptions: [
+          _subscription(id: _uuid('v1-sub')),
+          // รุ่น 1 ไม่มีช่องนี้ ถ้ามีมาก็ไม่อ่าน
+          _subscription(id: _uuid('v1-sub-stray'))..['icon'] = 'netflix',
+        ],
+      );
+
+      final result = await DriftImportRepository(
+        db,
+        owner,
+      ).importJson(jsonEncode(document));
+
+      expect(result.added, 2);
+      expect(await iconsById(), {
+        _uuid('v1-sub'): null,
+        _uuid('v1-sub-stray'): null,
+      });
+    });
+
+    test(
+      'version 2 file keeps known, unknown and missing icons as written',
+      () async {
+        final document = _document(
+          version: 2,
+          subscriptions: [
+            _subscription(id: _uuid('known'))..['icon'] = 'netflix',
+            _subscription(id: _uuid('unknown'))
+              ..['icon'] = 'service-from-a-newer-app',
+            _subscription(id: _uuid('letter'))..['icon'] = null,
+            _subscription(id: _uuid('no-key')),
+          ],
+        );
+
+        final result = await DriftImportRepository(
+          db,
+          owner,
+        ).importJson(jsonEncode(document));
+
+        expect(result.added, 4);
+        expect(await iconsById(), {
+          _uuid('known'): 'netflix',
+          _uuid('unknown'): 'service-from-a-newer-app',
+          _uuid('letter'): null,
+          _uuid('no-key'): null,
+        });
+      },
+    );
+
+    test('newer version 2 row replaces the icon of an older row', () async {
+      await db
+          .into(db.subscriptions)
+          .insert(
+            SubscriptionsCompanion.insert(
+              id: _uuid('existing'),
+              userId: const Value('user-a'),
+              name: 'Netflix',
+              category: SubCategory.entertain,
+              billingCycle: BillingCycle.monthly,
+              price: 419,
+              nextBillingDate: DateTime(2026, 9, 20),
+              status: SubscriptionStatus.active,
+              icon: const Value('netflix'),
+              createdAt: DateTime.utc(2026, 9),
+              updatedAt: DateTime.utc(2026, 9),
+              syncPending: const Value(false),
+            ),
+          );
+      final document = _document(
+        version: 2,
+        subscriptions: [
+          _subscription(
+            id: _uuid('existing'),
+            updatedAt: '2026-09-03T00:00:00.000Z',
+          )..['icon'] = null,
+        ],
+      );
+
+      final result = await DriftImportRepository(
+        db,
+        owner,
+      ).importJson(jsonEncode(document));
+
+      expect(result.updated, 1);
+      final row = await db.select(db.subscriptions).getSingle();
+      expect(row.icon, isNull);
+      expect(row.syncPending, isTrue);
+    });
+
+    for (final bad in <Object>[42, true, '', <String>[]]) {
+      test('version 2 rejects icon ${jsonEncode(bad)}', () async {
+        final document = _document(
+          version: 2,
+          projects: [
+            _project(
+              id: _uuid('would-have-been-valid'),
+              name: 'Valid project',
+              updatedAt: '2026-09-02T00:00:00.000Z',
+            ),
+          ],
+          subscriptions: [
+            _subscription(id: _uuid('bad-icon'))..['icon'] = bad,
+          ],
+        );
+
+        await expectLater(
+          DriftImportRepository(db, owner).importJson(jsonEncode(document)),
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              contains('icon'),
+            ),
+          ),
+        );
+        expect(await db.select(db.projects).get(), isEmpty);
+        expect(await db.select(db.subscriptions).get(), isEmpty);
+      });
+    }
+
+    test('rejects a version newer than this app writes', () async {
+      final document = _document(
+        version: exportVersion + 1,
+        subscriptions: [_subscription(id: _uuid('from-the-future'))],
+      );
+
+      await expectLater(
+        DriftImportRepository(db, owner).importJson(jsonEncode(document)),
+        throwsA(isA<FormatException>()),
+      );
+      expect(await db.select(db.subscriptions).get(), isEmpty);
+    });
+  });
 }
 
 String _uuid(String seed) {
@@ -714,9 +871,10 @@ Map<String, dynamic> _document({
   List<Map<String, dynamic>> tasks = const [],
   List<Map<String, dynamic>> events = const [],
   List<Map<String, dynamic>> subscriptions = const [],
+  int version = 1,
 }) => {
   'format': 'chronoshifts-export',
-  'version': 1,
+  'version': version,
   'exportedAt': '2026-09-10T00:00:00.000Z',
   'projects': projects,
   'tasks': tasks,
@@ -772,6 +930,29 @@ Map<String, dynamic> _event({
   'kind': 'online',
   'meeting_link': '',
   'travel_minutes': 30,
+  'created_at': '2026-09-01T00:00:00.000Z',
+  'updated_at': updatedAt,
+  'deleted_at': null,
+};
+
+/// แถวบริการของไฟล์รุ่น 1 — ไม่มีช่อง `icon` เพราะรุ่น 1 ไม่เคยเขียนมัน
+Map<String, dynamic> _subscription({
+  required String id,
+  String name = 'Netflix',
+  String updatedAt = '2026-09-02T00:00:00.000Z',
+}) => {
+  'id': id,
+  'name': name,
+  'category': 'entertain',
+  'billing_cycle': 'monthly',
+  'price': 419,
+  'currency': 'THB',
+  'next_billing_date': '2026-09-20',
+  'payment': '',
+  'account': '',
+  'auto_renew': false,
+  'note': '',
+  'status': 'active',
   'created_at': '2026-09-01T00:00:00.000Z',
   'updated_at': updatedAt,
   'deleted_at': null,

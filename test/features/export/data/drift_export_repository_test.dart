@@ -100,6 +100,7 @@ void main() {
               autoRenew: const Value(false),
               note: const Value('sub note'),
               status: SubscriptionStatus.active,
+              icon: const Value('notion'),
               createdAt: created,
               updatedAt: updated,
               syncPending: const Value(true),
@@ -222,7 +223,7 @@ void main() {
       final afterExport = DateTime.now().toUtc();
 
       expect(document['format'], 'chronoshifts-export');
-      expect(document['version'], 1);
+      expect(document['version'], 2);
       final exportedAt = DateTime.parse(document['exportedAt']! as String);
       expect(exportedAt.isBefore(beforeExport), isFalse);
       expect(exportedAt.isAfter(afterExport), isFalse);
@@ -287,6 +288,7 @@ void main() {
         'auto_renew': false,
         'note': 'sub note',
         'status': 'active',
+        'icon': 'notion',
         'created_at': created.toIso8601String(),
         'updated_at': updated.toIso8601String(),
         'deleted_at': null,
@@ -433,4 +435,33 @@ void main() {
       expect(onlyId('subscriptions'), 'sub-guest');
     },
   );
+
+  test('a Subscription without a Service icon exports icon as null', () async {
+    final stamp = DateTime.utc(2026, 12, 6);
+    await db
+        .into(db.subscriptions)
+        .insert(
+          SubscriptionsCompanion.insert(
+            id: 'sub-letter',
+            userId: const Value('user-a'),
+            name: 'ค่าฟิตเนส',
+            category: SubCategory.fitness,
+            billingCycle: BillingCycle.monthly,
+            price: 990,
+            nextBillingDate: DateTime(2026, 12, 20),
+            status: SubscriptionStatus.active,
+            createdAt: stamp,
+            updatedAt: stamp,
+          ),
+        );
+
+    final document =
+        jsonDecode(await DriftExportRepository(db, owner).exportJson())
+            as Map<String, dynamic>;
+    final row =
+        (document['subscriptions']! as List<dynamic>).single
+            as Map<String, dynamic>;
+
+    expect(row, containsPair('icon', null));
+  });
 }

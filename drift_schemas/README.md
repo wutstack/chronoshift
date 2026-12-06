@@ -11,6 +11,7 @@
 | v5 | `73a4900` | index `events_date_start_created_idx` บน `(event_date, start_time, created_at)` |
 | v6 | auth ticket 01 | nullable `user_id` บนข้อมูลหลักทั้ง 4 ตาราง + owner-scoped indexes |
 | v7 | sync/RLS ticket 01 | `deleted_at` + `sync_pending` บนข้อมูลหลักทั้ง 4 ตาราง + `sync_pull_cursors` |
+| v8 | pop-bento ticket 10 | nullable `icon` บน `subscriptions` (Service icon) |
 
 ## การ regenerate snapshot
 
@@ -22,4 +23,6 @@ historical lockfile ของ v1–v4 resolve เป็น `drift 2.34.3` + `dri
 
 `build.yaml` ตั้ง `store_date_time_values_as_text: true` ให้ตรงกับ `AppDatabase.options` และฐานข้อมูลจริงบนเครื่อง ห้าม dump schema โดยไม่มี option นี้ เพราะ `created_at` / `updated_at` จะถูก serialize เป็น `INTEGER` ทั้งที่ DB จริงใช้ `TEXT`
 
-หลังเปลี่ยน snapshot ให้ regenerate helper ที่ commit อยู่ใน `test/core/database/generated_migrations/` ด้วย `drift_dev schema generate` แล้วรัน `test/core/database/app_database_migration_test.dart`
+snapshot ของเวอร์ชันล่าสุดไม่ต้องใช้ worktree: dump จาก HEAD ได้เลยด้วย `dart run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/`
+
+หลังเปลี่ยน snapshot ให้ regenerate helper ที่ commit อยู่ใน `test/core/database/generated_migrations/` ด้วย `dart run drift_dev schema generate --data-classes --companions drift_schemas/ test/core/database/generated_migrations/` แล้วรัน `test/core/database/app_database_migration_test.dart` — ถ้าลืม `--data-classes --companions` helper ของทุกเวอร์ชันเดิมจะถูกเขียนใหม่เป็นแบบไม่มี data class (diff หลายพันบรรทัด) ทั้งที่ schema ไม่ได้เปลี่ยน

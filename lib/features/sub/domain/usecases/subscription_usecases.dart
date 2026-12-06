@@ -28,6 +28,7 @@ class CreateSubscription {
     bool autoRenew = true,
     String note = '',
     SubscriptionStatus status = SubscriptionStatus.active,
+    String? icon,
   }) {
     assertValidPrice(price);
     return _repository.create(
@@ -41,6 +42,7 @@ class CreateSubscription {
       autoRenew: autoRenew,
       note: note.trim(),
       status: status,
+      icon: icon,
     );
   }
 }

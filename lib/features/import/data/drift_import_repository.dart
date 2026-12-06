@@ -194,6 +194,7 @@ class DriftImportRepository implements ImportRepository {
             autoRenew: Value(row.autoRenew),
             note: Value(row.note),
             status: row.status,
+            icon: Value(row.icon),
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
             deletedAt: Value(row.deletedAt),
@@ -234,7 +235,8 @@ class _ImportDocument {
     if (_string(root, 'format') != exportFormat) {
       throw const FormatException('รูปแบบไฟล์ไม่รองรับ');
     }
-    if (_integer(root, 'version') != exportVersion) {
+    final version = _integer(root, 'version');
+    if (!importableExportVersions.contains(version)) {
       throw const FormatException('เวอร์ชันไฟล์ไม่รองรับ');
     }
     _timestamp(root, 'exportedAt');
@@ -249,7 +251,12 @@ class _ImportDocument {
         .map((row) => _ImportEvent.parse(_asMap(row, 'events')))
         .toList(growable: false);
     final subscriptions = _list(root, 'subscriptions')
-        .map((row) => _ImportSubscription.parse(_asMap(row, 'subscriptions')))
+        .map(
+          (row) => _ImportSubscription.parse(
+            _asMap(row, 'subscriptions'),
+            version: version,
+          ),
+        )
         .toList(growable: false);
 
     _requireUniqueIds('projects', projects.map((row) => row.id));
@@ -425,12 +432,16 @@ class _ImportSubscription {
     required this.autoRenew,
     required this.note,
     required this.status,
+    required this.icon,
     required this.createdAt,
     required this.updatedAt,
     required this.deletedAt,
   });
 
-  factory _ImportSubscription.parse(Map<String, dynamic> row) {
+  factory _ImportSubscription.parse(
+    Map<String, dynamic> row, {
+    required int version,
+  }) {
     final price = _number(row, 'price');
     if (!price.isFinite) {
       throw const FormatException('ราคาบริการต้องเป็นตัวเลขที่ใช้ได้');
@@ -462,6 +473,12 @@ class _ImportSubscription {
         _string(row, 'status'),
         'status',
       ),
+      // รุ่น 1 ไม่มีไอคอน ทุกบริการเป็นตัวอักษรตัวแรก ไม่อ่านช่องนี้เลยแม้มี
+      // เพราะรุ่น 1 ไม่เคยเขียนมันออกมา
+      //
+      // key ที่แอปไม่รู้จักรับไว้ตามเดิม ไม่ปฏิเสธทั้งไฟล์ — ไฟล์จากแอปรุ่น
+      // ใหม่กว่าที่มีบริการเพิ่มยังนำเข้าได้ จอแสดงเป็นตัวอักษรแทน
+      icon: version < 2 ? null : _nullableNonEmptyString(row, 'icon'),
       createdAt: _timestamp(row, 'created_at'),
       updatedAt: _timestamp(row, 'updated_at'),
       deletedAt: _nullableTimestamp(row, 'deleted_at'),
@@ -480,6 +497,7 @@ class _ImportSubscription {
   final bool autoRenew;
   final String note;
   final SubscriptionStatus status;
+  final String? icon;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -570,6 +588,11 @@ String _nonEmptyString(Map<String, dynamic> row, String field) {
   final value = _string(row, field);
   if (value.isEmpty) throw FormatException('$field ต้องไม่ว่าง');
   return value;
+}
+
+String? _nullableNonEmptyString(Map<String, dynamic> row, String field) {
+  if (row[field] == null) return null;
+  return _nonEmptyString(row, field);
 }
 
 String _boundedString(

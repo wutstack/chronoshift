@@ -122,6 +122,7 @@ class DriftExportRepository implements ExportRepository {
     'auto_renew': row.autoRenew,
     'note': row.note,
     'status': row.status.name,
+    'icon': row.icon,
     'created_at': _timestamp(row.createdAt),
     'updated_at': _timestamp(row.updatedAt),
     'deleted_at': _nullableTimestamp(row.deletedAt),

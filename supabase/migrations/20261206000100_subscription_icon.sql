@@ -1,0 +1,11 @@
+-- Service icon ของ Subscription (Pop Bento ticket 10, คู่กับ Drift schema v8)
+--
+-- ค่าคือ key ของ catalog บริการในแอป (`serviceIconCatalog`) หรือ null
+-- = ใช้ตัวอักษรตัวแรกของชื่อ ไม่มี CHECK ว่าต้องเป็น key ที่รู้จัก เพราะ
+-- เครื่องที่แอปใหม่กว่าอาจส่ง key ที่แอปรุ่นเก่ายังไม่มีขึ้นมา ต้องเก็บไว้ได้
+-- แล้วให้แอปแต่ละรุ่นแสดงเป็นตัวอักษรเอง
+--
+-- RLS, trigger LWW และ grant ของตารางนี้เป็นระดับตาราง จึงคลุมคอลัมน์ใหม่
+-- โดยไม่ต้องแก้อะไรเพิ่ม แอปรุ่นก่อน v8 ที่ upsert โดยไม่ส่งช่องนี้ก็ไม่ลบค่า
+-- เดิม เพราะ upsert ของ PostgREST อัปเดตเฉพาะคอลัมน์ที่ส่งมา
+alter table public.subscriptions add column icon text;

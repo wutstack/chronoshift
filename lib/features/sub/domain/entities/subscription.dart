@@ -73,5 +73,12 @@ abstract class Subscription with _$Subscription {
     @Default(true) bool autoRenew,
     @Default('') String note,
     @Default(SubscriptionStatus.active) SubscriptionStatus status,
+
+    /// key ของบริการใน `serviceIconCatalog` หรือ `null` เมื่อใช้ตัวอักษรตัวแรก
+    /// ของชื่อ (Service icon ใน CONTEXT.md)
+    ///
+    /// เก็บเป็นข้อความ ไม่ใช่ enum เพราะ key ที่แอปรุ่นนี้ไม่รู้จักต้องอ่านได้
+    /// โดยไม่ล้ม (ซิงก์มาจากเครื่องที่แอปใหม่กว่า) — ไปแสดงเป็นตัวอักษรแทน
+    String? icon,
   }) = _Subscription;
 }

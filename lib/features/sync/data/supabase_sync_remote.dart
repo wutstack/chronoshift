@@ -124,6 +124,7 @@ class SupabaseSyncRemote implements SyncRemote {
           'auto_renew': r.autoRenew,
           'note': r.note,
           'status': r.status,
+          'icon': r.icon,
         });
     }
     return json;
@@ -156,6 +157,7 @@ class SupabaseSyncRemote implements SyncRemote {
     account: j['account'] as String?,
     autoRenew: j['auto_renew'] as bool?,
     status: j['status'] as String?,
+    icon: j['icon'] as String?,
     createdAt: DateTime.parse(j['created_at']! as String).toUtc(),
     updatedAt: DateTime.parse(j['updated_at']! as String).toUtc(),
     deletedAt: _parseTimestamp(j['deleted_at']),

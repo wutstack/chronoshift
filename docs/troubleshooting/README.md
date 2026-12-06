@@ -41,6 +41,7 @@
 | เวลาในช่องหัก "09:0" / "0", ช่องวางคู่ทั้งที่ไม่พอ, เทสต์ฟอนต์จริงผ่านแต่เครื่องจริงหัก, `BoxDecoration(border:)` กินระยะขอบใน, `TimeRangeTiles`, ไล่หลายความกว้าง | [วัดว่าพอวางคู่แต่ไม่ได้นับขอบ](fit-check-ignores-border.md) | แก้ + automated regression + ตรวจบน Pixel AVD 2026-12-06 |
 | ป้ายนับยืดเป็นแถบเต็มบรรทัด, ป้ายตกไปบรรทัดใหม่, `Container` `alignment` ใน `Wrap` ขยายเต็มความกว้าง | [ป้ายเล็กยืดเพราะ Container มี alignment](container-alignment-stretches-in-wrap.md) | แก้ + automated regression 2026-12-06 |
 | แตะตัวสลับมุมมองแล้วไม่ติด, `onSelect` ไม่ถูกเรียก, `animateTo` ตอนเปิดจอ, `DrivenScrollActivity` `shouldIgnorePointer`, แถบเลื่อนแนวนอน | [แตะช่องในแถบที่กำลังเลื่อนเองแล้วไม่ติด](tap-ignored-during-scroll-animation.md) | แก้ + automated regression 2026-12-06 |
+| regenerate `generated_migrations` แล้ว diff หลายพันบรรทัด, `schema_v1.dart`–`schema_vN.dart` เปลี่ยนทั้งที่ schema เดิมไม่เปลี่ยน, `drift_dev schema generate`, `--data-classes --companions`, `TableInfo` ไม่มี type argument | [regenerate helper ของ migration แล้วไฟล์เดิมถูกเขียนใหม่](drift-schema-generate-rewrites-helpers.md) | ยืนยันสาเหตุ + วิธีเลี่ยง 2026-12-06 |
 | TalkBack อ่าน Slider สองรอบ, "เขียว, เฉดสี · เขียว, เฉดสี · Slider", แถบเฉดสี, `TYPE_VIEW_SELECTED` ตอนได้โฟกัส, "SeekBars only announce themselves", `MergeSemantics` ไม่ใช่สาเหตุ | [TalkBack อ่าน Slider สองรอบ](talkback-slider-announced-twice.md) | ยืนยันสาเหตุใน engine ตรวจบน Pixel AVD 2026-12-06 · เลือกไม่แก้ |
 
 ## วิธีใช้และบันทึกเคสใหม่

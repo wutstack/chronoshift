@@ -76,6 +76,7 @@ void main() {
           autoRenew: any(named: 'autoRenew'),
           note: any(named: 'note'),
           status: any(named: 'status'),
+          icon: any(named: 'icon'),
         ),
       ).thenAnswer((_) async => _subscription());
     });
@@ -104,6 +105,7 @@ void main() {
           autoRenew: true,
           note: 'แชร์กับน้อง',
           status: SubscriptionStatus.active,
+          icon: null,
         ),
       ).called(1);
     });
@@ -152,6 +154,34 @@ void main() {
           autoRenew: true,
           note: '',
           status: SubscriptionStatus.active,
+          icon: null,
+        ),
+      ).called(1);
+    });
+
+    test('ส่ง key ของ Service icon ต่อให้ repository ตามที่ได้รับ', () async {
+      await CreateSubscription(repository)(
+        name: 'Netflix',
+        category: SubCategory.entertain,
+        billingCycle: BillingCycle.monthly,
+        price: 419,
+        nextBillingDate: DateTime(2026, 9, 1),
+        icon: 'netflix',
+      );
+
+      verify(
+        () => repository.create(
+          name: 'Netflix',
+          category: SubCategory.entertain,
+          billingCycle: BillingCycle.monthly,
+          price: 419,
+          nextBillingDate: DateTime(2026, 9, 1),
+          payment: '',
+          account: '',
+          autoRenew: true,
+          note: '',
+          status: SubscriptionStatus.active,
+          icon: 'netflix',
         ),
       ).called(1);
     });

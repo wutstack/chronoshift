@@ -23,6 +23,9 @@ abstract interface class SubscriptionRepository {
     bool autoRenew,
     String note,
     SubscriptionStatus status,
+
+    /// key ของ Service icon หรือ `null` = ตัวอักษรตัวแรกของชื่อ
+    String? icon,
   });
 
   /// บันทึกการแก้ไข (อัปเดต `updatedAt` ให้เอง)

@@ -239,6 +239,12 @@ class Subscriptions extends Table {
 
   BoolColumn get syncPending => boolean().withDefault(const Constant(true))();
 
+  /// key ของ Service icon หรือ `null` = ตัวอักษรตัวแรกของชื่อ (v8)
+  ///
+  /// ไม่มี CHECK ว่าต้องเป็น key ที่รู้จัก ทั้งที่นี่และฝั่ง Supabase เพราะ
+  /// เครื่องที่แอปใหม่กว่าอาจซิงก์ key ที่รุ่นนี้ยังไม่มีมา ต้องเก็บไว้ได้
+  TextColumn get icon => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 
@@ -276,7 +282,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// เพิ่มขึ้นทีละหนึ่งเมื่อ schema เปลี่ยนและต้องมี upgrade path ชัดเจน
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -344,6 +350,14 @@ class AppDatabase extends _$AppDatabase {
             'UPDATE $tableName '
             'SET sync_pending = CASE WHEN user_id IS NULL THEN 0 ELSE 1 END',
           );
+        }
+      }
+      if (from < 8) {
+        // v8 เพิ่ม Service icon ให้ subscriptions แถวเดิมได้ `null`
+        // (ตัวอักษรตัวแรก) ไม่ตั้ง sync_pending ใหม่ เพราะค่าบน cloud ก็เป็น
+        // null อยู่แล้ว ไม่มีอะไรต้องส่งขึ้นไป
+        if (from >= 4) {
+          await m.addColumn(subscriptions, subscriptions.icon);
         }
       }
     },

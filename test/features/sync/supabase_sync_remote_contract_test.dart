@@ -229,6 +229,7 @@ void main() {
           autoRenew: true,
           note: '',
           status: 'active',
+          icon: 'netflix',
           createdAt: now,
           updatedAt: now,
         ),
@@ -239,6 +240,40 @@ void main() {
         final pulled = await remote.pullSince(entry.key, null);
         expect(pulled.projects.any((row) => row.id == entry.value.id), isTrue);
       }
+
+      final subId = rows[SyncTable.subscriptions]!.id;
+      final pulledSub = (await remote.pullSince(
+        SyncTable.subscriptions,
+        null,
+      )).projects.singleWhere((row) => row.id == subId);
+      expect(pulledSub.icon, 'netflix');
+
+      final cleared = SyncProject(
+        id: subId,
+        userId: userId,
+        name: 'sub',
+        category: 'other',
+        billingCycle: 'monthly',
+        price: 99,
+        currency: 'THB',
+        nextBillingDate: now,
+        payment: '',
+        account: '',
+        autoRenew: true,
+        note: '',
+        status: 'active',
+        createdAt: now,
+        updatedAt: now.add(const Duration(minutes: 1)),
+      );
+      final pushedClear = await remote.push(SyncTable.subscriptions, [
+        cleared,
+      ]);
+      expect(pushedClear.single.isAccepted, isTrue);
+      final afterClear = (await remote.pullSince(
+        SyncTable.subscriptions,
+        null,
+      )).projects.singleWhere((row) => row.id == cleared.id);
+      expect(afterClear.icon, isNull);
     },
     skip: skip,
   );

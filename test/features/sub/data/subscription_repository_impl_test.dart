@@ -29,6 +29,7 @@ void main() {
     double price = 419,
     DateTime? nextBillingDate,
     SubscriptionStatus status = SubscriptionStatus.active,
+    String? icon,
   }) => repository.create(
     name: name,
     category: category,
@@ -36,6 +37,7 @@ void main() {
     price: price,
     nextBillingDate: nextBillingDate ?? DateTime(2026, 9),
     status: status,
+    icon: icon,
   );
 
   group('create', () {
@@ -54,6 +56,29 @@ void main() {
       expect(created.status, SubscriptionStatus.active);
 
       expect(await repository.watchAll().first, [created]);
+    });
+
+    test('ไม่ระบุไอคอน ได้ null (ใช้ตัวอักษรตัวแรกของชื่อ)', () async {
+      final created = await create();
+
+      expect(created.icon, isNull);
+      expect((await repository.watchAll().first).single.icon, isNull);
+    });
+
+    test('เก็บ key ของ Service icon แล้วอ่านกลับมาได้', () async {
+      final created = await create(name: 'Netflix', icon: 'netflix');
+
+      expect(created.icon, 'netflix');
+      expect((await repository.watchAll().first).single.icon, 'netflix');
+    });
+
+    test('key ที่แอปรุ่นนี้ไม่รู้จักก็เก็บและอ่านกลับได้ตามเดิม', () async {
+      await create(icon: 'service-from-a-newer-app');
+
+      expect(
+        (await repository.watchAll().first).single.icon,
+        'service-from-a-newer-app',
+      );
     });
 
     test('เก็บวันตัดเงินรอบถัดไปแล้วอ่านกลับมาได้วันเดิม', () async {
@@ -142,6 +167,30 @@ void main() {
         isFalse,
         reason: 'updatedAt ต้องไม่ถอยหลัง',
       );
+    });
+
+    test('แก้ส่วนอื่นแล้วไอคอนเดิมยังอยู่', () async {
+      final created = await create(name: 'Netflix', icon: 'netflix');
+
+      await repository.update(created.copyWith(price: 499));
+
+      final updated = (await repository.watchAll().first).single;
+      expect(updated.price, 499);
+      expect(updated.icon, 'netflix');
+    });
+
+    test('เปลี่ยนไอคอน และล้างกลับเป็นตัวอักษรได้', () async {
+      final created = await create(name: 'Netflix', icon: 'netflix');
+
+      await repository.update(created.copyWith(icon: 'disney_plus_hotstar'));
+      expect(
+        (await repository.watchAll().first).single.icon,
+        'disney_plus_hotstar',
+      );
+
+      final changed = (await repository.watchAll().first).single;
+      await repository.update(changed.copyWith(icon: null));
+      expect((await repository.watchAll().first).single.icon, isNull);
     });
 
     test('บังคับ currency เป็น THB เสมอ ถึงจะส่งค่าอื่นเข้ามา', () async {

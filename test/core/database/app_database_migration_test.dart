@@ -1,4 +1,5 @@
 import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,7 +24,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      7,
+      8,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -65,7 +66,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      7,
+      8,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -109,7 +110,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      7,
+      8,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -171,7 +172,7 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         db,
-        7,
+        8,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -248,7 +249,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      7,
+      8,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -260,7 +261,7 @@ void main() {
     await db.close();
   });
   test(
-    'migrates v6 rows to v7 with tombstones, pending ownership, and cursors',
+    'migrates v6 rows with tombstones, pending ownership, and cursors',
     () async {
       final schema = await verifier.schemaAt(6);
       addTearDown(schema.close);
@@ -313,7 +314,7 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         db,
-        7,
+        8,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -341,6 +342,85 @@ void main() {
       expect(
         (await db.select(db.syncPullCursors).getSingle()).userId,
         'user-a',
+      );
+
+      await db.close();
+    },
+  );
+
+  test(
+    'migrates v7 subscriptions to v8 without a Service icon and keeps the rest',
+    () async {
+      final schema = await verifier.schemaAt(7);
+      addTearDown(schema.close);
+
+      schema.rawDatabase.execute('''
+      INSERT INTO subscriptions (
+        id, user_id, name, category, billing_cycle, price, currency,
+        next_billing_date, payment, account, auto_renew, note, status,
+        created_at, updated_at, deleted_at, sync_pending
+      ) VALUES
+        ('guest-sub', NULL, 'Netflix', 'entertain', 'monthly', 419, 'THB',
+         '2026-07-03', 'card', 'me@example.com', 1, 'shared', 'active',
+         '2026-07-01T00:00:00.000Z', '2026-07-02T00:00:00.000Z', NULL, 0),
+        ('synced-sub', 'user-a', 'Spotify', 'music', 'yearly', 1290.5, 'THB',
+         '2027-01-15', '', '', 0, '', 'cancelled',
+         '2026-07-01T00:00:00.000Z', '2026-07-02T00:00:00.000Z', NULL, 0),
+        ('deleted-sub', 'user-a', 'Old', 'other', 'daily', 0, 'THB',
+         '2026-07-03', '', '', 1, '', 'active',
+         '2026-07-01T00:00:00.000Z', '2026-07-02T00:00:00.000Z',
+         '2026-07-03T00:00:00.000Z', 1)
+    ''');
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(
+        db,
+        8,
+        options: const ValidationOptions(validateDropped: true),
+      );
+
+      final rows = schema.rawDatabase.select(
+        'SELECT * FROM subscriptions ORDER BY id',
+      );
+      expect(rows.map((row) => row['id']), [
+        'deleted-sub',
+        'guest-sub',
+        'synced-sub',
+      ]);
+      for (final row in rows) {
+        expect(row['icon'], isNull);
+      }
+      // ไม่ตั้ง sync_pending ใหม่ — ค่าบน cloud ก็ยังเป็น null ไม่มีอะไรต้องส่ง
+      expect(rows.map((row) => row['sync_pending']), [1, 0, 0]);
+
+      final guest = rows[1];
+      expect(guest['user_id'], isNull);
+      expect(guest['name'], 'Netflix');
+      expect(guest['category'], 'entertain');
+      expect(guest['billing_cycle'], 'monthly');
+      expect(guest['price'], 419);
+      expect(guest['next_billing_date'], '2026-07-03');
+      expect(guest['payment'], 'card');
+      expect(guest['account'], 'me@example.com');
+      expect(guest['auto_renew'], 1);
+      expect(guest['note'], 'shared');
+      expect(guest['status'], 'active');
+      expect(guest['updated_at'], '2026-07-02T00:00:00.000Z');
+
+      final synced = rows[2];
+      expect(synced['user_id'], 'user-a');
+      expect(synced['price'], 1290.5);
+      expect(synced['status'], 'cancelled');
+      expect(rows[0]['deleted_at'], '2026-07-03T00:00:00.000Z');
+
+      await (db.update(db.subscriptions)
+            ..where((s) => s.id.equals('guest-sub')))
+          .write(const SubscriptionsCompanion(icon: Value('netflix')));
+      expect(
+        (await (db.select(
+          db.subscriptions,
+        )..where((s) => s.id.equals('guest-sub'))).getSingle()).icon,
+        'netflix',
       );
 
       await db.close();

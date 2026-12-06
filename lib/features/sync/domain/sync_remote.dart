@@ -30,6 +30,7 @@ class SyncProject {
     this.account,
     this.autoRenew,
     this.status,
+    this.icon,
     this.deletedAt,
     this.serverUpdatedAt,
   });
@@ -60,6 +61,7 @@ class SyncProject {
   final String? account;
   final bool? autoRenew;
   final String? status;
+  final String? icon;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -92,6 +94,7 @@ class SyncProject {
     account: account,
     autoRenew: autoRenew,
     status: status,
+    icon: icon,
     createdAt: createdAt,
     updatedAt: updatedAt,
     deletedAt: deletedAt,

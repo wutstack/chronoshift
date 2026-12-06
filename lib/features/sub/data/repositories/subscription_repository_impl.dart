@@ -45,6 +45,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     bool autoRenew = true,
     String note = '',
     SubscriptionStatus status = SubscriptionStatus.active,
+    String? icon,
   }) async {
     final now = DateTime.now().toUtc();
     final subscription = Subscription(
@@ -59,6 +60,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       autoRenew: autoRenew,
       note: note,
       status: status,
+      icon: icon,
       createdAt: now,
       updatedAt: now,
     );
@@ -130,6 +132,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     autoRenew: row.autoRenew,
     note: row.note,
     status: row.status,
+    icon: row.icon,
     createdAt: row.createdAt.toUtc(),
     updatedAt: row.updatedAt.toUtc(),
   );
@@ -151,6 +154,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     autoRenew: subscription.autoRenew,
     note: subscription.note,
     status: subscription.status,
+    icon: subscription.icon,
     createdAt: subscription.createdAt,
     updatedAt: subscription.updatedAt,
     syncPending: true,
