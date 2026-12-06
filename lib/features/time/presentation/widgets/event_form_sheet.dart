@@ -624,7 +624,10 @@ class _ConflictWarningState extends State<_ConflictWarning>
       (4.0, 0.0),
     ])
       TweenSequenceItem(
-        tween: Tween(begin: from, end: to),
+        tween: Tween(
+          begin: from,
+          end: to,
+        ).chain(CurveTween(curve: curveShake)),
         weight: 1,
       ),
   ]);
@@ -643,7 +646,7 @@ class _ConflictWarningState extends State<_ConflictWarning>
     final conflicting = widget.conflict != null;
     if (_wasConflicting == false && conflicting) {
       hapticWarn(context);
-      if (!MediaQuery.disableAnimationsOf(context)) {
+      if (context.motion(motionShake) != Duration.zero) {
         unawaited(_shake.forward(from: 0));
       }
     }

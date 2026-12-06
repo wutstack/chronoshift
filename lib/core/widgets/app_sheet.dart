@@ -14,7 +14,6 @@ Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) {
-  final duration = context.motion(motionSheet);
   return showModalBottomSheet<T>(
     context: context,
     // ต้องเป็น Navigator ราก ไม่งั้น sheet ที่เปิดจากในหน้าของ Lens จะถูก push
@@ -24,12 +23,20 @@ Future<T?> showAppSheet<T>({
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    sheetAnimationStyle: AnimationStyle(
-      duration: duration,
-      reverseDuration: duration,
-      curve: curveSheet,
-    ),
+    sheetAnimationStyle: modalAnimation(context),
     builder: builder,
+  );
+}
+
+/// จังหวะขึ้นและหายของทุกอย่างที่ลอยทับจอ: sheet กล่องยืนยัน และแถบแจ้งผล
+/// ตาม [motionSheet] ลดการเคลื่อนไหวแล้วขึ้นและหายทันที — ค่าตั้งต้นของ
+/// Material ไม่สนการลดการเคลื่อนไหวของเครื่อง
+AnimationStyle modalAnimation(BuildContext context) {
+  final duration = context.motion(motionSheet);
+  return AnimationStyle(
+    duration: duration,
+    reverseDuration: duration,
+    curve: curveSheet,
   );
 }
 
@@ -572,6 +579,7 @@ Future<bool> confirmSheetDelete(
   final t = context.tokens;
   final confirmed = await showDialog<bool>(
     context: context,
+    animationStyle: modalAnimation(context),
     builder: (dialogContext) => AlertDialog(
       title: Text(title),
       content: Text(message),
@@ -678,6 +686,7 @@ void showAppMessage(ScaffoldMessengerState messenger, String message) {
       persist: true,
       content: _ReadingTimeMessage(message),
     ),
+    snackBarAnimationStyle: modalAnimation(messenger.context),
   );
 }
 

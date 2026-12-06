@@ -247,6 +247,29 @@ void main() {
 
       expect(track.offset, atToday);
     });
+
+    testWidgets('ปิดไทม์ไลน์ระหว่างเลื่อนไปวันนี้ ไม่มีอะไรค้าง', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        projects: [_project(startDate: _nov(1), endDate: _dec(31))],
+      );
+      final track = _track(tester);
+      final atToday = track.offset;
+      track.jumpTo(0);
+      await tester.pump();
+
+      await tester.tap(find.text('ไปวันนี้'));
+      await tester.pump();
+      await tester.pump(motionPage * 0.4);
+      expect(track.offset, inExclusiveRange(0, atToday));
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('แถบ', () {

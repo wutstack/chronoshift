@@ -67,11 +67,30 @@ const Curve curveFab = Curves.easeOutBack;
 const motionCount = Duration(milliseconds: 600);
 const Curve curveCount = Curves.easeOutCubic;
 
-/// กล่องเตือนนัดชนสั่นครั้งเดียว
+/// กล่องเตือนนัดชนสั่นครั้งเดียว — ซ้ายขวาห้าช่วง แต่ละช่วงเร่งแล้วผ่อนตาม
+/// [curveShake] (`ease-in-out` ต่อช่วงของ artboard)
 const motionShake = Duration(milliseconds: 320);
+const Curve curveShake = Curves.easeInOut;
 
-/// พลุกระดาษเมื่อเคลียร์งานวันนี้ครบ
+/// พลุกระดาษเมื่อเคลียร์งานวันนี้ครบ — ชิ้นกระดาษพุ่งออกตาม [curveCelebrate]
+/// และจางตาม [curveCelebrateFade] พร้อมกันตลอดระยะนี้ (artboard "Motion ·
+/// กดเล่นได้")
 const motionCelebrate = Duration(milliseconds: 900);
+const Curve curveCelebrate = Curves.easeOutQuint;
+const Curve curveCelebrateFade = Curves.easeInCubic;
+
+/// สติกเกอร์ "เคลียร์งานวันนี้ครบแล้ว!" เด้งขึ้นบนเส้นเวลาเดียวกับพลุ เริ่มหลัง
+/// พลุ [celebrateStickerDelay] และเด้งจนนิ่งใน [motionCelebrateSticker]
+const celebrateStickerDelay = Duration(milliseconds: 120);
+const motionCelebrateSticker = Duration(milliseconds: 360);
+const Curve curveCelebrateSticker = Curves.easeOutBack;
+
+/// หน้าเปิดแอป: จุดสองจุดเต้นรอบละ [motionSplashPulse] จนถึง [splashFadeStart]
+/// แล้วจางออก [motionSplashFade] ก่อนพาเข้า Today — รวมราวสองวินาทีตาม
+/// `spec/CONTEXT.md` ลดการเคลื่อนไหวแล้วข้าม splash ไปเลย
+const motionSplashPulse = Duration(milliseconds: 1600);
+const splashFadeStart = Duration(milliseconds: 1650);
+const motionSplashFade = Duration(milliseconds: 460);
 
 extension MotionContext on BuildContext {
   /// [duration] หรือศูนย์เมื่อเครื่องตั้งลดการเคลื่อนไหว

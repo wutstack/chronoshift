@@ -77,6 +77,16 @@ const subAccent = PaletteColor(
   light: Color(0xFFFF9BD0),
 );
 
+/// สีของชิ้นพลุกระดาษตอนเคลียร์งานวันนี้ครบ: สีของ Space, Time, Sub, Today
+/// และเขียวมรกต วนตามลำดับนี้ (artboard "Motion · กดเล่นได้")
+final confettiColors = List<Color>.unmodifiable([
+  spaceAccent.hex,
+  timeAccent.hex,
+  subAccent.hex,
+  todayAccent.hex,
+  const Color(0xFF5FD6C8),
+]);
+
 // ── สีของโปรเจกต์ ─────────────────────────────────────────────
 const inboxColor = PaletteColor(
   id: 'inbox',

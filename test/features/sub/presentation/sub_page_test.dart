@@ -459,4 +459,38 @@ void main() {
       semantics.dispose();
     });
   });
+  group('ลูกศรหมวดยกเลิกแล้ว', () {
+    double turns(WidgetTester tester) => tester
+        .widget<RotationTransition>(
+          find.ancestor(
+            of: find.byIcon(Icons.expand_more_rounded),
+            matching: find.byType(RotationTransition),
+          ),
+        )
+        .turns
+        .value;
+
+    testWidgets('ลดการเคลื่อนไหว ยุบแล้วลูกศรชี้ข้างทันที', (tester) async {
+      await _pumpPage(tester, reduceMotion: true);
+      expect(turns(tester), 0);
+
+      await tester.tap(find.text('ยกเลิกแล้ว'));
+      await tester.pump();
+
+      expect(turns(tester), -0.25);
+      expect(find.text('Disney+'), findsNothing);
+    });
+
+    testWidgets('ปิดหน้าระหว่างลูกศรหมุน ไม่มีอะไรค้าง', (tester) async {
+      await _pumpPage(tester);
+
+      await tester.tap(find.text('ยกเลิกแล้ว'));
+      await tester.pump();
+      await tester.pump(motionPage * 0.4);
+      expect(turns(tester), inExclusiveRange(-0.25, 0));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

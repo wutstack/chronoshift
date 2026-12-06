@@ -1524,6 +1524,80 @@ void main() {
       );
       expect(cell.duration, Duration.zero);
     });
+
+    /// ช่องวัน [day] ในแถบสัปดาห์ (AnimatedContainer ที่เป็นพื้นของช่อง)
+    Finder weekCell(String day) => find
+        .ancestor(
+          of: find.descendant(
+            of: find.byType(WeekStrip),
+            matching: find.text(day),
+          ),
+          matching: find.byType(AnimatedContainer),
+        )
+        .first;
+
+    /// สีพื้นที่ช่องวัน [day] วาดอยู่ตอนนี้
+    Color? fillOf(WidgetTester tester, String day) =>
+        (tester
+                    .widget<Container>(
+                      find
+                          .descendant(
+                            of: weekCell(day),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration?)
+            ?.color;
+
+    /// สไตล์ที่ชื่อวัน (ตัวแรก) กับเลขวัน (ตัวที่สอง) ของช่องวาดอยู่ตอนนี้
+    List<TextStyle> textOf(WidgetTester tester, String day) => [
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(
+        find.descendant(of: weekCell(day), matching: find.byType(RichText)),
+      ))
+        paragraph.text.style!,
+    ];
+
+    testWidgets('ลดการเคลื่อนไหว เลือกวันแล้วช่องในแถบสัปดาห์เปลี่ยนสีทันที', (
+      tester,
+    ) async {
+      await pump(tester, events: [_event()], reduceMotion: true);
+      await pump(
+        tester,
+        date: DateTime(2026, 8, 25),
+        reduceMotion: true,
+      );
+
+      final t = Theme.of(
+        tester.element(find.byType(WeekStrip)),
+      ).extension<AppTokens>()!;
+      expect(fillOf(tester, '25'), timeAccent.hex);
+      expect(fillOf(tester, '24'), t.surface);
+      final [weekday, number] = textOf(tester, '25');
+      expect(weekday.color, t.inkOnAccent);
+      expect(weekday.fontWeight, FontWeight.w700);
+      expect(number.color, t.inkOnAccent);
+      expect(number.fontWeight, FontWeight.w800);
+      final [_, oldNumber] = textOf(tester, '24');
+      expect(oldNumber.color, t.ink);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('ปิดหน้าระหว่างเปลี่ยนวัน ไม่มี ticker หรือ error ค้าง', (
+      tester,
+    ) async {
+      await pump(tester, events: [_event()]);
+      await pump(tester, date: DateTime(2026, 8, 25));
+      await tester.pump(motionPage * 0.4);
+      expect(opacityOfContent(tester), inExclusiveRange(0, 1));
+      expect(fillOf(tester, '25'), isNot(timeAccent.hex));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(tester.takeException(), isNull);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
   });
 
   group('ข้อมูลแน่นบนจอแคบ', () {

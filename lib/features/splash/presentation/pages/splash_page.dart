@@ -6,7 +6,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// หน้าเปิดแอป: จุดเขียว/น้ำเงินเต้น แล้วพาเข้า Space เอง
+/// หน้าเปิดแอป: จุดเขียว/น้ำเงินเต้น แล้วพาเข้า Today เอง
 ///
 /// เป็นหน้าจริงของ Flutter ไม่ใช่ native splash เพราะมันต้องเล่นอนิเมชัน
 /// และต่อไปจะใช้ช่วงนี้ทำงานตอนเปิดแอป (เปิดฐานข้อมูล) ระหว่างที่ผู้ใช้ดูอยู่
@@ -14,10 +14,10 @@ class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
 
   /// เวลาที่เริ่มจางออก
-  static const fadeStart = Duration(milliseconds: 1650);
+  static const Duration fadeStart = splashFadeStart;
 
-  /// เวลาที่พาไปหน้า Space
-  static const total = Duration(milliseconds: 2120);
+  /// เวลาที่พาไปหน้า Today — ตอนจางออกจบ
+  static final Duration total = splashFadeStart + motionSplashFade;
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -27,7 +27,7 @@ class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
+    duration: motionSplashPulse,
   );
   Timer? _fadeTimer;
   Timer? _leaveTimer;
@@ -41,7 +41,7 @@ class _SplashPageState extends State<SplashPage>
     _scheduled = true;
 
     // ผู้ใช้ที่ปิดอนิเมชันไม่ควรถูกบังคับให้รอดูมัน
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (context.motion(motionSplashPulse) == Duration.zero) {
       _leaveTimer = Timer(Duration.zero, _leave);
       return;
     }
@@ -75,7 +75,7 @@ class _SplashPageState extends State<SplashPage>
       backgroundColor: t.bg,
       body: AnimatedOpacity(
         opacity: _leaving ? 0 : 1,
-        duration: const Duration(milliseconds: 460),
+        duration: motionSplashFade,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,

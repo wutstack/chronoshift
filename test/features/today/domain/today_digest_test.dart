@@ -502,4 +502,69 @@ void main() {
       );
     });
   });
+
+  group('เคลียร์งานวันนี้ครบเพราะการติ๊ก', () {
+    TodayList<TodayTask> list(List<String> titles) => TodayList(
+      todayTasks([for (final t in titles) task(t, end: day(4))], today: day(4)),
+    );
+
+    test('งานสุดท้ายถูกติ๊กจากหน้านี้', () {
+      expect(
+        clearedByTicking(
+          before: list(['สไลด์']),
+          after: list([]),
+          ticked: {'สไลด์'},
+        ),
+        isTrue,
+      );
+    });
+
+    test('สองงานสุดท้ายหายพร้อมกัน มีงานที่ติ๊กจากหน้านี้', () {
+      expect(
+        clearedByTicking(
+          before: list(['สไลด์', 'อีเมล']),
+          after: list([]),
+          ticked: {'อีเมล'},
+        ),
+        isTrue,
+      );
+    });
+
+    test('งานสุดท้ายหายด้วยเหตุอื่น ไม่ฉลอง', () {
+      // เลื่อนวัน ลบ หรือติ๊กจาก Lens อื่น — ไม่มีใน ticked
+      expect(
+        clearedByTicking(before: list(['สไลด์']), after: list([]), ticked: {}),
+        isFalse,
+      );
+    });
+
+    test('ติ๊กงานก่อนหน้าไปแล้ว แต่งานสุดท้ายหายด้วยเหตุอื่น ไม่ฉลอง', () {
+      expect(
+        clearedByTicking(
+          before: list(['อีเมล']),
+          after: list([]),
+          ticked: {'สไลด์'},
+        ),
+        isFalse,
+      );
+    });
+
+    test('ยังเหลืองาน ไม่ฉลอง', () {
+      expect(
+        clearedByTicking(
+          before: list(['สไลด์', 'อีเมล']),
+          after: list(['อีเมล']),
+          ticked: {'สไลด์'},
+        ),
+        isFalse,
+      );
+    });
+
+    test('ว่างอยู่แล้ว ไม่ฉลองซ้ำ', () {
+      expect(
+        clearedByTicking(before: list([]), after: list([]), ticked: {'สไลด์'}),
+        isFalse,
+      );
+    });
+  });
 }

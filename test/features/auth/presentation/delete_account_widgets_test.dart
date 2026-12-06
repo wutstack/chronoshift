@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/features/auth/domain/auth_session.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.dart';
@@ -544,6 +545,44 @@ void main() {
 
     expect(find.text('ยืนยันการลบบัญชี'), findsOneWidget);
     expect(find.text('สิ่งที่จะถูกลบถาวร'), findsNothing);
+  });
+
+  testWidgets('ขั้นใหม่จางเข้าแทนขั้นเดิม ไม่วาดสองขั้นซ้อน', (tester) async {
+    signIn(const AppAuthSession.authenticated(_user));
+    await tester.pumpWidget(_host(cubit, disableAnimations: false));
+    await openFlow(tester);
+
+    await tester.tap(find.text('ต่อไป'));
+    await tester.pump();
+    await tester.pump(motionPage * 0.4);
+
+    expect(find.text('ยืนยันการลบบัญชี'), findsOneWidget);
+    expect(find.text('สิ่งที่จะถูกลบถาวร'), findsNothing);
+    final fade = tester.widget<FadeTransition>(
+      find
+          .ancestor(
+            of: find.text('ยืนยันการลบบัญชี'),
+            matching: find.byType(FadeTransition),
+          )
+          .first,
+    );
+    expect(fade.opacity.value, inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(fade.opacity.value, 1);
+  });
+
+  testWidgets('ปิดแอประหว่างเปลี่ยนขั้น ไม่มีอะไรค้าง', (tester) async {
+    signIn(const AppAuthSession.authenticated(_user));
+    await tester.pumpWidget(_host(cubit, disableAnimations: false));
+    await openFlow(tester);
+
+    await tester.tap(find.text('ต่อไป'));
+    await tester.pump();
+    await tester.pump(motionPage * 0.4);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('ลดการเคลื่อนไหว ไม่สั่นตอนแตะ', (tester) async {

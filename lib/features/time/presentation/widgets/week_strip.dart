@@ -380,11 +380,13 @@ class _DayCell extends StatelessWidget {
                   children: [
                     AnimatedDefaultTextStyle(
                       duration: duration,
+                      curve: curveNavFill,
                       style: weekdayStyle,
                       child: Text(thaiWeekdayNarrow(day), maxLines: 1),
                     ),
                     AnimatedDefaultTextStyle(
                       duration: duration,
+                      curve: curveNavFill,
                       style: numberStyle,
                       child: Text('${day.day}', maxLines: 1),
                     ),

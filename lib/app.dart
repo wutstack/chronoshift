@@ -93,6 +93,8 @@ class _Router extends StatelessWidget {
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
       themeMode: context.watch<ThemeCubit>().state.themeMode,
+      themeAnimationStyle: themeAnimation(context),
+      builder: motionAwareInk,
       locale: const Locale('th'),
       supportedLocales: const [Locale('th')],
       localizationsDelegates: const [

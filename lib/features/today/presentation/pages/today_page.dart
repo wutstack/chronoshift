@@ -10,8 +10,10 @@ import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.da
 import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
+import 'package:chronoshifts/features/today/domain/today_digest.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_bento.dart';
+import 'package:chronoshifts/features/today/presentation/widgets/today_celebration.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_heading.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_sections.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +35,7 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   late final TodayCubit _today;
 
   /// ตัวเลขใน bento นับขึ้นครั้งเดียวต่อการเปิดแอป — หน้านี้เป็นสาขาแรกของ
@@ -41,6 +43,23 @@ class _TodayPageState extends State<TodayPage>
   late final AnimationController _count;
   late final CurvedAnimation _countCurve;
   var _counted = false;
+
+  /// พลุและสติกเกอร์ตอนเคลียร์งานวันนี้ครบ — อยู่ที่หน้า ไม่ใช่ที่หมวดงาน
+  /// เพราะงานสุดท้ายหายแล้ววันนี้อาจว่างทั้งหน้า และหมวดงานอยู่ใน ListView
+  /// ที่ทิ้งวิดเจ็ตนอกจอได้
+  late final AnimationController _burst;
+
+  /// รายการงานวันนี้ที่เห็นครั้งล่าสุด ใช้เทียบว่างานหมดเพราะอะไร
+  TodayList<TodayTask>? _tasks;
+
+  /// id ของงานที่ผู้ใช้ติ๊กจากหน้านี้และยังไม่หลุดจากรายการ
+  final _tickedHere = <String>{};
+
+  /// กำลังฉลองอยู่ — จบเมื่อออกจากหน้าหรือมีงานวันนี้เข้ามาใหม่
+  var _celebrating = false;
+
+  /// สติกเกอร์ประกาศให้ screen reader ฟังไปแล้ว
+  var _announced = false;
 
   @override
   void initState() {
@@ -51,6 +70,15 @@ class _TodayPageState extends State<TodayPage>
     // ตัวจับเวลาใหม่ตอน dispose ซึ่งต้นไม้ถูกถอดไปแล้ว
     _count = AnimationController(vsync: this, duration: motionCount);
     _countCurve = CurvedAnimation(parent: _count, curve: curveCount);
+    _burst = AnimationController(vsync: this, duration: motionCelebrate);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // shell ปิด ticker ของ Lens ที่ไม่ได้เห็น — ออกจากหน้าแล้วกลับมา หมวดงาน
+    // เป็นข้อความว่างเดิม ไม่ฉลองซ้ำ
+    if (!TickerMode.valuesOf(context).enabled) _endCelebration();
   }
 
   @override
@@ -59,6 +87,7 @@ class _TodayPageState extends State<TodayPage>
     WidgetsBinding.instance.removeObserver(this);
     _countCurve.dispose();
     _count.dispose();
+    _burst.dispose();
     super.dispose();
   }
 
@@ -83,6 +112,53 @@ class _TodayPageState extends State<TodayPage>
     }
     _count.duration = duration;
     unawaited(_count.forward());
+  }
+
+  /// เทียบรายการงานวันนี้กับครั้งก่อน แล้วเริ่มหรือจบการฉลอง
+  ///
+  /// เรียกระหว่าง build ก่อนสร้างหมวดงาน เหมือน [_startCountOnce] — ตอนเริ่ม
+  /// ยังไม่มีสติกเกอร์ฟัง [_burst] อยู่
+  void _noteTasks(TodayList<TodayTask> tasks) {
+    final before = _tasks;
+    _tasks = tasks;
+    if (before == null) return;
+
+    // มีงานวันนี้เข้ามาใหม่ สติกเกอร์หลีกให้รายการ
+    if (!tasks.isEmpty) _endCelebration();
+    if (clearedByTicking(before: before, after: tasks, ticked: _tickedHere)) {
+      _celebrate();
+    }
+
+    final present = {for (final row in tasks.items) row.task.id};
+    _tickedHere.retainWhere(present.contains);
+  }
+
+  void _celebrate() {
+    _celebrating = true;
+    _announced = false;
+    // ลดการเคลื่อนไหว: ไม่มีพลุ สติกเกอร์อยู่ที่ขนาดจริงตั้งแต่เฟรมแรก
+    if (context.motion(motionCelebrate) == Duration.zero) {
+      _burst.value = 1;
+      return;
+    }
+    unawaited(_burst.forward(from: 0));
+  }
+
+  void _endCelebration() {
+    if (!_celebrating) return;
+    _celebrating = false;
+    _burst.stop();
+  }
+
+  /// สติกเกอร์ของหมวดงาน หรือ `null` ถ้าไม่ได้ฉลอง
+  Widget? _celebration() {
+    if (!_celebrating) return null;
+    final announce = !_announced;
+    if (announce) {
+      // ประกาศในเฟรมแรกที่สติกเกอร์ขึ้นเท่านั้น
+      WidgetsBinding.instance.addPostFrameCallback((_) => _announced = true);
+    }
+    return TodayCelebration(burst: _burst, announce: announce);
   }
 
   void _goTo(Lens lens) =>
@@ -110,13 +186,16 @@ class _TodayPageState extends State<TodayPage>
     final projects = context.watch<ProjectsCubit>().projectsOrEmpty;
 
     if (digest == null) return const SizedBox.shrink();
+    _noteTasks(digest.tasks);
 
     Widget pad(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: _inset),
       child: child,
     );
 
-    if (digest.isEmpty) {
+    // งานสุดท้ายหายแล้ววันนี้อาจว่างทั้งหน้า ระหว่างฉลองยังคงโครงเดิมไว้
+    // สติกเกอร์จะได้อยู่ในที่ของหมวดงาน
+    if (digest.isEmpty && !_celebrating) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(0, 4, 0, 132),
         children: [
@@ -167,6 +246,8 @@ class _TodayPageState extends State<TodayPage>
             tasks: digest.tasks,
             projects: projects,
             onMore: _openSpace,
+            onTicked: _tickedHere.add,
+            celebration: _celebration(),
           ),
         ),
         pad(

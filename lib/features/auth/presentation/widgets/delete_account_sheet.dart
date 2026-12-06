@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/page_enter.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/account_sheet.dart';
 import 'package:chronoshifts/features/export/presentation/cubit/export_cubit.dart';
@@ -93,7 +94,11 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
                         : null,
                   ),
             children: [
-              _StepTransition(
+              // ขั้นใหม่จางเข้าและขยับขึ้นแทนที่ขั้นเดิมตาม motionPage
+              // วาดขั้นเดียวเสมอ ลดการเคลื่อนไหวแล้วจึงไม่มีขั้นเดิมค้าง
+              // (docs/troubleshooting/animated-switcher-zero-duration-overlap.md)
+              PageEnter(
+                trigger: _step,
                 child: _step == _Step.explain
                     ? const _Explanation(key: ValueKey(_Step.explain))
                     : _Confirmation(
@@ -119,24 +124,6 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
 const _syncedElsewhere =
     'ข้อมูลที่เคยซิงก์ลงเครื่องอื่น '
     'เครื่องนั้นจะออกจากระบบเองและไม่แสดงข้อมูลนี้อีก';
-
-/// เฟดระหว่างขั้น ลดการเคลื่อนไหวแล้วเปลี่ยนทันที
-///
-/// AnimatedSwitcher ที่ตั้งเวลาเป็นศูนย์ยังค้างขั้นเดิมไว้อีกหนึ่งเฟรม
-class _StepTransition extends StatelessWidget {
-  const _StepTransition({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 180),
-      child: child,
-    );
-  }
-}
 
 class _Explanation extends StatelessWidget {
   const _Explanation({super.key});

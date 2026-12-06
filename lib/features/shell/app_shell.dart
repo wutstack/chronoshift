@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/rise_in.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/widgets/settings_sheet.dart';
@@ -120,8 +121,8 @@ class _AppShellState extends State<AppShell>
       child: Scaffold(
         body: Stack(
           children: [
-            _Enter(
-              animation: _enterCurve,
+            RiseIn(
+              progress: _enterCurve,
               child: Column(
                 children: [
                   SafeArea(bottom: false, child: _Header(lens: _current)),
@@ -151,29 +152,6 @@ class _AppShellState extends State<AppShell>
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// จางเข้าและขยับขึ้น 12px ตาม [animation] (ADR-0009 `motionPage`)
-class _Enter extends StatelessWidget {
-  const _Enter({required this.animation, required this.child});
-
-  final Animation<double> animation;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: animation,
-      child: AnimatedBuilder(
-        animation: animation,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, 12 * (1 - animation.value)),
-          child: child,
-        ),
-        child: child,
       ),
     );
   }

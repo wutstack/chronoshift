@@ -89,6 +89,15 @@ Flow: เข้า Lens Time → เปิดวันนี้ → เลื่
 
 DLL lock อาจเป็นผลตามมาจาก test ไม่จบ อย่าใช้การลบ build ซ้ำเป็นหลักฐานว่าแก้ lifecycle แล้ว อาการ lock ที่ยังอยู่หลัง test จบต้องตรวจแยกตาม process ที่ถือไฟล์จริง
 
+พบซ้ำ 2026-12-06 (pop-bento ticket 12) ด้วยสาเหตุที่ไม่เกี่ยวกับเทสต์: ใน PowerShell ส่งผลของ `fvm flutter test` เข้า `Select-Object -First N` แล้ว pipeline หยุดทันทีที่ได้ครบ N บรรทัด `flutter` ถูกตัด แต่ `flutter_tester.exe` ที่มันเปิดไว้ค้างอยู่ (parent หายไปแล้ว) และถือ DLL ไว้ คำสั่งถัดไปล้มด้วย `PathAccessException` ทันที ให้กรองผลด้วย `Select-String` ทั้งก้อนหรือเก็บเป็น `Out-String` ก่อน อย่าตัดด้วย `-First` · ตรวจหา process ค้างด้วย
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='flutter_tester.exe'" |
+  ForEach-Object { "$($_.ProcessId) parentAlive=$([bool](Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ParentProcessId)")) $($_.CreationDate)" }
+```
+
+ตัวที่ parent หายแล้วและ command line ชี้ `chronoshifts\.dart_tool` คือตัวที่ค้างของโปรเจกต์นี้ หยุดเฉพาะตัวนั้น
+
 ## ไฟล์สำหรับตรวจต่อ
 
 - [Fixture cleanup](../../test/helpers/app_widget_fixture.dart)

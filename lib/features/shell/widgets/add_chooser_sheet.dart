@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/rise_in.dart';
 import 'package:flutter/material.dart';
 
 /// ชนิดของที่เพิ่มได้จากปุ่ม + ของ Today
@@ -70,44 +71,36 @@ class AddChooserSheet extends StatefulWidget {
 
 class _AddChooserSheetState extends State<AddChooserSheet>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _enter = AnimationController(vsync: this);
+  /// เส้นเวลารวมของทุกปุ่ม — สร้างใน initState ไม่ใช่ late ที่สร้างตอนใช้
+  /// ครั้งแรก
+  /// (docs/troubleshooting/late-animation-controller-created-in-dispose.md)
+  late final AnimationController _enter;
+  var _started = false;
 
-  /// ช่วงของแต่ละปุ่มบนเส้นเวลารวม — `null` จนกว่าจะรู้ว่าลดการเคลื่อนไหวไหม
-  List<Animation<double>>? _slots;
+  @override
+  void initState() {
+    super.initState();
+    // ปุ่มแรกขึ้นเต็มใน motionSheet ปุ่มถัดไปเริ่มช้ากว่ากันทีละ motionStagger
+    _enter = AnimationController(
+      vsync: this,
+      duration: staggerTotal(widget.choices.length, step: motionSheet),
+    );
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_slots != null) return;
-    final count = widget.choices.length;
+    if (_started) return;
+    _started = true;
     if (context.motion(motionSheet) == Duration.zero) {
       _enter.value = 1;
-      _slots = List.filled(count, _enter);
       return;
     }
-    // ปุ่มแรกขึ้นเต็มใน motionSheet ปุ่มถัดไปเริ่มช้ากว่ากันทีละ motionStagger
-    final total = motionSheet + motionStagger * (count - 1);
-    _enter.duration = total;
-    _slots = [
-      for (var index = 0; index < count; index++)
-        CurvedAnimation(
-          parent: _enter,
-          curve: Interval(
-            (motionStagger * index).inMicroseconds / total.inMicroseconds,
-            (motionStagger * index + motionSheet).inMicroseconds /
-                total.inMicroseconds,
-            curve: curveSheet,
-          ),
-        ),
-    ];
     unawaited(_enter.forward());
   }
 
   @override
   void dispose() {
-    for (final slot in _slots ?? const <Animation<double>>[]) {
-      if (slot is CurvedAnimation) slot.dispose();
-    }
     _enter.dispose();
     super.dispose();
   }
@@ -132,34 +125,17 @@ class _AddChooserSheetState extends State<AddChooserSheet>
           ),
         ),
         for (final (index, choice) in widget.choices.indexed)
-          _Rise(
-            animation: _slots![index],
+          RiseIn(
+            progress: staggerSlot(
+              _enter,
+              index,
+              slots: widget.choices.length,
+              step: motionSheet,
+              curve: curveSheet,
+            ),
             child: _ChoiceButton(choice: choice),
           ),
       ],
-    );
-  }
-}
-
-/// จางเข้าและขยับขึ้นจากด้านล่าง 12px
-class _Rise extends StatelessWidget {
-  const _Rise({required this.animation, required this.child});
-
-  final Animation<double> animation;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: animation,
-      child: AnimatedBuilder(
-        animation: animation,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, 12 * (1 - animation.value)),
-          child: child,
-        ),
-        child: child,
-      ),
     );
   }
 }

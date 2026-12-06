@@ -773,6 +773,42 @@ void main() {
         );
       },
     );
+
+    group('แผงสีกำหนดเองกางและหุบ', () {
+      Finder panel() => find.byType(ProjectColorPicker);
+
+      appTestWidgets('ลดการเคลื่อนไหว แผงกางเต็มทันที', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await _pumpTallForm(tester, ProjectFormSheet(onSave: (_) {}));
+
+        await tester.tap(find.bySemanticsLabel('กำหนดเอง'));
+        await tester.pump();
+        final opened = tester.getSize(panel()).height;
+        expect(find.byType(Slider), findsOneWidget);
+        expect(find.byType(AnimatedSize), findsNothing);
+
+        await tester.pumpAndSettle();
+        expect(tester.getSize(panel()).height, opened);
+      });
+
+      appTestWidgets('ปิดฟอร์มระหว่างแผงกำลังกาง ไม่มีอะไรค้าง', (
+        tester,
+      ) async {
+        await _pumpTallForm(tester, ProjectFormSheet(onSave: (_) {}));
+
+        await tester.tap(find.bySemanticsLabel('กำหนดเอง'));
+        await tester.pump();
+        await tester.pump(motionPage * 0.4);
+        expect(tester.hasRunningAnimations, isTrue);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(tester.takeException(), isNull);
+      });
+    });
   });
 
   group('ProjectPicker', () {

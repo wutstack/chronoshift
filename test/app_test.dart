@@ -83,6 +83,44 @@ void main() {
 
       expect(find.byType(TodayPage), findsOneWidget);
     });
+
+    appTestWidgets('ปิดอนิเมชันไว้ splash ไม่เต้นและไม่จาง เข้า Today ทันที', (
+      tester,
+    ) async {
+      tester.view.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.view.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+
+      await tester.pumpWidget(const ChronoShiftApp());
+      expect(tester.hasRunningAnimations, isFalse);
+      // วาดเฟรมต่อโดยไม่ให้เวลาเดิน — ถ้าต้องรอจุดเต้นหรือจางออก จะไม่ถึง
+      for (var frame = 0; frame < 10; frame++) {
+        if (find.byType(TodayPage).evaluate().isNotEmpty) break;
+        await tester.pump(Duration.zero);
+      }
+
+      // เปลี่ยนหน้าจาก splash เข้า Today ไม่มีอนิเมชันค้างอยู่ด้วย
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(find.byType(SplashPage), findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    for (final (name, at) in [
+      ('ระหว่างจุดเต้น', splashFadeStart * 0.5),
+      ('ระหว่างจางออก', splashFadeStart + motionSplashFade * 0.5),
+      ('ระหว่างเปลี่ยนหน้าเข้า Today', SplashPage.total + motionPage * 0.5),
+    ]) {
+      appTestWidgets('ปิดแอป$name ไม่มีตัวจับเวลาค้าง', (tester) async {
+        await tester.pumpWidget(const ChronoShiftApp());
+        await tester.pump(at);
+        expect(find.byType(SplashPage), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('การสลับ Lens', () {
@@ -416,6 +454,81 @@ void main() {
       expect(t.dark, isTrue);
       expect(t.bg, const Color(0xFF0D0D12));
     });
+
+    void goDark(WidgetTester tester) {
+      tester.view.platformDispatcher.platformBrightnessTestValue =
+          Brightness.dark;
+      addTearDown(
+        tester.view.platformDispatcher.clearPlatformBrightnessTestValue,
+      );
+    }
+
+    void reduceMotion(WidgetTester tester) {
+      tester.view.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.view.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
+
+    appTestWidgets('สลับธีมแล้วสีทั้งแอปค่อย ๆ เปลี่ยนตาม motionPage', (
+      tester,
+    ) async {
+      // token สลับทั้งชุดที่ครึ่งทาง ดูสีพื้นของ Material ที่ไล่สีจริง
+      Color background() =>
+          Theme.of(tester.element(find.byType(SpacePage))).colorScheme.surface;
+      final light = buildLightTheme().colorScheme.surface;
+      final dark = buildDarkTheme().colorScheme.surface;
+      await pumpToSpace(tester);
+      goDark(tester);
+      await tester.pump();
+      await tester.pump(motionPage * 0.2);
+
+      expect(background(), isNot(light));
+      expect(background(), isNot(dark));
+      await tester.pump(motionPage);
+      expect(background(), dark);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหว สลับธีมแล้วสีทั้งแอปเปลี่ยนทันที', (
+      tester,
+    ) async {
+      reduceMotion(tester);
+      await pumpToSpace(tester);
+      goDark(tester);
+      await tester.pump();
+
+      final t = tokensOf(tester, find.byType(SpacePage));
+      expect(t.dark, isTrue);
+      expect(t.bg, const Color(0xFF0D0D12));
+    });
+
+    appTestWidgets('ปิดแอประหว่างสลับธีม ไม่มีอะไรค้าง', (tester) async {
+      await pumpToSpace(tester);
+      goDark(tester);
+      await tester.pump();
+      await tester.pump(motionPage * 0.4);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหว แตะแล้วไม่มีระลอกวงขยาย', (tester) async {
+      reduceMotion(tester);
+      await pumpToSpace(tester);
+
+      final theme = Theme.of(tester.element(find.byType(SpacePage)));
+      expect(theme.splashFactory, NoSplash.splashFactory);
+    });
+
+    appTestWidgets('การเคลื่อนไหวปกติ ระลอกยังเป็นของ Material', (
+      tester,
+    ) async {
+      await pumpToSpace(tester);
+
+      final theme = Theme.of(tester.element(find.byType(SpacePage)));
+      expect(theme.splashFactory, isNot(NoSplash.splashFactory));
+    });
   });
 
   group('AppTokens', () {
@@ -450,6 +563,82 @@ void main() {
   });
 
   group('แถบล่าง', () {
+    Widget bar({
+      required Lens current,
+      bool addOpen = false,
+      bool reduceMotion = false,
+    }) => MaterialApp(
+      theme: buildLightTheme(),
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduceMotion),
+        child: Scaffold(
+          body: LensNavBar(
+            lenses: Lens.values,
+            current: current,
+            addOpen: addOpen,
+            onSelect: (_) {},
+            onAdd: () {},
+          ),
+        ),
+      ),
+    );
+
+    /// มุมที่ปุ่ม + หมุนไปแล้ว (รอบ)
+    double fabTurns(WidgetTester tester) => tester
+        .widget<RotationTransition>(
+          find.ancestor(
+            of: find.byIcon(Icons.add_rounded),
+            matching: find.byType(RotationTransition),
+          ),
+        )
+        .turns
+        .value;
+
+    Color? indicatorColor(WidgetTester tester) {
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(AnimatedPositioned),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      return (box.decoration as BoxDecoration).color;
+    }
+
+    appTestWidgets('ลดการเคลื่อนไหว เปลี่ยน Lens แล้วก้อนสีอยู่ช่องใหม่ทันที', (
+      tester,
+    ) async {
+      await tester.pumpWidget(bar(current: Lens.today, reduceMotion: true));
+      await tester.pumpWidget(bar(current: Lens.time, reduceMotion: true));
+
+      final indicator = tester.getRect(find.byType(AnimatedPositioned));
+      final label = tester.getRect(find.text(Lens.time.label));
+      expect(indicator.center.dx, moreOrLessEquals(label.center.dx));
+      expect(indicatorColor(tester), timeAccent.hex);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหว ปุ่ม + หมุนเป็น × ทันที', (tester) async {
+      await tester.pumpWidget(bar(current: Lens.today, reduceMotion: true));
+      await tester.pumpWidget(
+        bar(current: Lens.today, addOpen: true, reduceMotion: true),
+      );
+
+      expect(fabTurns(tester), 0.125);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    appTestWidgets('ปิดแอประหว่างก้อนสีเลื่อนและปุ่มหมุน ไม่มีอะไรค้าง', (
+      tester,
+    ) async {
+      await tester.pumpWidget(bar(current: Lens.today));
+      await tester.pumpWidget(bar(current: Lens.time, addOpen: true));
+      await tester.pump(motionFab * 0.4);
+      expect(tester.hasRunningAnimations, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+
     appTestWidgets('ปิดอนิเมชันไว้ ตัวชี้ไม่ต้องเลื่อน', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

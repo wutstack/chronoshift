@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
@@ -948,6 +949,23 @@ void main() {
       expect(find.text('เวลานี้ทับกับนัดเดิม'), findsOneWidget);
       expect(shift(tester), 0);
       expect(haptics, isEmpty);
+    });
+
+    testWidgets('ปิดฟอร์มระหว่างกล่องกำลังสั่น ไม่มี ticker หรือ error ค้าง', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        events: [_other('ประชุมเช้า', start: _at(8), end: _at(8, 45))],
+      );
+      await chooseOnsite(tester);
+      await tester.pump(motionShake * 0.4);
+      expect(shift(tester), isNot(0));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(tester.takeException(), isNull);
+      expect(tester.binding.transientCallbackCount, 0);
     });
   });
 }

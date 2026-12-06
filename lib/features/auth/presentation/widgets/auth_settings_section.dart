@@ -158,6 +158,7 @@ class AuthSettingsSection extends StatelessWidget {
     hapticSelect(context);
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: modalAnimation(context),
       builder: (dialogContext) => AlertDialog(
         title: const Text('ออกจากระบบ?'),
         content: const Text(

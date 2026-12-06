@@ -1000,4 +1000,161 @@ void main() {
       }
     }
   });
+  group('การเคลื่อนไหว', () {
+    /// มุมที่ลูกศร [icon] หมุนไปแล้ว (รอบ)
+    double turns(WidgetTester tester, IconData icon) => tester
+        .widget<RotationTransition>(
+          find.ancestor(
+            of: find.byIcon(icon),
+            matching: find.byType(RotationTransition),
+          ),
+        )
+        .turns
+        .value;
+
+    /// ค่าที่วงความคืบหน้าของการ์ดสรุปวาดอยู่ตอนนี้
+    double? ring(WidgetTester tester) => tester
+        .widget<CircularProgressIndicator>(
+          find.descendant(
+            of: find.byType(SpaceOverviewCard),
+            matching: find.byType(CircularProgressIndicator),
+          ),
+        )
+        .value;
+
+    appTestWidgets('ลดการเคลื่อนไหว ลูกศรแถบเสร็จแล้วและหัวการ์ดหมุนทันที', (
+      tester,
+    ) async {
+      _reduceMotion(tester);
+      final web = await _addProject('เว็บ');
+      await _addTask('งานเว็บ', projectId: web.id);
+      await _addTask('เว็บที่เสร็จ', projectId: web.id, done: true);
+      await _pumpSpace(tester);
+
+      await tester.tap(find.bySemanticsLabel('เสร็จแล้ว 1 งานใน เว็บ'));
+      await tester.pump();
+      expect(turns(tester, Icons.keyboard_arrow_down_rounded), 0.5);
+
+      await tester.tap(_inGroup('เว็บ'));
+      await tester.pump();
+      expect(
+        turns(tester, Icons.expand_more_rounded),
+        -0.25,
+        reason: 'การ์ดยุบแล้ว ลูกศรชี้ข้าง',
+      );
+    });
+
+    appTestWidgets('ปิดหน้าระหว่างการ์ดยุบและลูกศรหมุน ไม่มีอะไรค้าง', (
+      tester,
+    ) async {
+      final web = await _addProject('เว็บ');
+      await _addTask('งานเว็บ', projectId: web.id);
+      await _pumpSpace(tester);
+
+      await tester.tap(_inGroup('เว็บ'));
+      await tester.pump();
+      await tester.pump(motionPage * 0.4);
+      expect(tester.hasRunningAnimations, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหว แท็บที่เลือกเลื่อนเข้าจอเปลี่ยนสีทันที', (
+      tester,
+    ) async {
+      _reduceMotion(tester);
+      Project? last;
+      for (var i = 0; i < 12; i++) {
+        last = await _addProject('โปรเจกต์ที่ $i');
+      }
+      await _pumpSpace(tester);
+      expect(tester.getTopLeft(_inTabs(last!.name)).dx, greaterThan(390));
+
+      getIt<ProjectFilterCubit>().select(last.id);
+      await tester.pump();
+      // เลื่อนหลังวาดเฟรมที่แท็บถูกเลือก
+      await tester.pump();
+
+      final box = tester.getRect(_inTabs(last.name));
+      expect(box.left, greaterThanOrEqualTo(0));
+      expect(box.right, lessThanOrEqualTo(390));
+      // สีที่วาดจริง ไม่ใช่ค่าปลายทางที่ส่งให้ AnimatedContainer
+      final painted = tester.widget<DecoratedBox>(
+        find
+            .ancestor(
+              of: _inTabs(last.name),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect((painted.decoration as BoxDecoration).color, spaceAccent.hex);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    appTestWidgets('ปิดหน้าระหว่างแท็บกำลังเลื่อนเข้าจอ ไม่มีอะไรค้าง', (
+      tester,
+    ) async {
+      Project? last;
+      for (var i = 0; i < 12; i++) {
+        last = await _addProject('โปรเจกต์ที่ $i');
+      }
+      await _pumpSpace(tester);
+
+      getIt<ProjectFilterCubit>().select(last!.id);
+      await tester.pump();
+      await tester.pump(motionPage * 0.4);
+      expect(tester.hasRunningAnimations, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหว วงความคืบหน้าเติมถึงค่าใหม่ทันที', (
+      tester,
+    ) async {
+      _reduceMotion(tester);
+      await _addTask('ทำหน้าแรก', start: _today, end: _today);
+      await _addTask('ทำหน้าติดต่อ', start: _today, end: _today);
+      await _pumpSpace(tester);
+      expect(ring(tester), 0);
+
+      await tester.tap(_doneBoxOf('ทำหน้าแรก'));
+      await _settleWrite(tester);
+
+      expect(ring(tester), 0.5);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    appTestWidgets('ปิดหน้าระหว่างวงความคืบหน้ากำลังเติม ไม่มีอะไรค้าง', (
+      tester,
+    ) async {
+      await _addTask('ทำหน้าแรก', start: _today, end: _today);
+      await _addTask('ทำหน้าติดต่อ', start: _today, end: _today);
+      await _pumpSpace(tester);
+
+      await tester.tap(_doneBoxOf('ทำหน้าแรก'));
+      await _settleWrite(tester);
+      await tester.pump(motionCount * 0.3);
+      expect(ring(tester), inExclusiveRange(0, 0.5));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+
+    appTestWidgets('ปิดหน้าระหว่างจอว่างกำลังสลับเป็นรายการ ไม่มีอะไรค้าง', (
+      tester,
+    ) async {
+      await _pumpSpace(tester);
+      expect(find.text('ยังไม่มีงาน'), findsOneWidget);
+
+      await _addTask('งานแรก');
+      await _settleWrite(tester);
+      await tester.pump(motionPage * 0.4);
+      expect(tester.hasRunningAnimations, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

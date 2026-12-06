@@ -178,6 +178,21 @@ TodayDigest buildTodayDigest({
   );
 }
 
+/// งานวันนี้หมดเพราะผู้ใช้ติ๊กจากหน้า Today — เงื่อนไขของการฉลอง
+///
+/// จริงเมื่อรายการเปลี่ยนจากมีอย่างน้อยหนึ่งงาน ([before]) เป็นว่าง ([after])
+/// และงานที่หลุดออกไปในการเปลี่ยนครั้งนี้มีงานที่ผู้ใช้ติ๊กจากหน้านี้ ([ticked]
+/// คือ id ของงานเหล่านั้น) งานที่หายด้วยเหตุอื่น เช่น เลื่อนวัน ลบ หรือติ๊กจาก
+/// Lens อื่น ไม่นับ
+bool clearedByTicking({
+  required TodayList<TodayTask> before,
+  required TodayList<TodayTask> after,
+  required Set<String> ticked,
+}) =>
+    !before.isEmpty &&
+    after.isEmpty &&
+    before.items.any((row) => ticked.contains(row.task.id));
+
 /// งานที่ต้องสนใจวันนี้
 ///
 /// - งานที่ช่วงวันที่คร่อมวันนี้ ตามกติกาเดียวกับ `tasksOnDate`

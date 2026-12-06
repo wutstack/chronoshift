@@ -1,12 +1,15 @@
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/widgets/page_enter.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/week_strip.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -103,5 +106,67 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(todayHeading(), findsOneWidget);
+  });
+
+  group('สลับมุมมอง', () {
+    final now = DateTime(2026, 8, 24);
+
+    /// ความทึบกับระยะที่เนื้อของมุมมองถูกขยับลงอยู่ตอนนี้ — PageEnter ตัวนอก
+    /// สุดคือของการสลับมุมมอง ตัวในเป็นของการเปลี่ยนวันใน DayView
+    (double, double) content(WidgetTester tester) {
+      final page = find.byType(PageEnter).first;
+      final fade = tester.widget<FadeTransition>(
+        find.descendant(of: page, matching: find.byType(FadeTransition)).first,
+      );
+      final shift = tester.widget<Transform>(
+        find.descendant(of: page, matching: find.byType(Transform)).first,
+      );
+      return (fade.opacity.value, shift.transform.getTranslation().y);
+    }
+
+    /// เปิดหน้าที่มุมมองนัดหมาย แล้วแตะ "วันนี้" บนตัวสลับ
+    Future<void> openThenSwitchToToday(WidgetTester tester) async {
+      getIt<DayCubit>().selectDate(now);
+      await pumpTimePage(tester, todayProvider: () => now);
+      expect(getIt<TimeViewCubit>().state, TimeView.agenda);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(TimeViewToggle),
+          matching: find.text(TimeView.today.label),
+        ),
+      );
+      await tester.pump();
+    }
+
+    appTestWidgets('ลดการเคลื่อนไหว สลับมุมมองแล้วเนื้อขึ้นเต็มทันที', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+
+      await openThenSwitchToToday(tester);
+
+      expect(find.text('ไม่มีงานที่ต้องทำในวันนี้'), findsOneWidget);
+      expect(content(tester), (1.0, 0.0));
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    appTestWidgets('ปิดหน้าระหว่างสลับมุมมอง ไม่มี ticker หรือ error ค้าง', (
+      tester,
+    ) async {
+      await openThenSwitchToToday(tester);
+      await tester.pump(motionPage * 0.4);
+      final (opacity, _) = content(tester);
+      expect(opacity, inExclusiveRange(0, 1));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(tester.takeException(), isNull);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
   });
 }

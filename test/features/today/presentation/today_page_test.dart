@@ -33,6 +33,7 @@ import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:chronoshifts/features/today/presentation/pages/today_page.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_bento.dart';
+import 'package:chronoshifts/features/today/presentation/widgets/today_celebration.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_sections.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -1347,5 +1348,260 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     });
+  });
+
+  group('เคลียร์งานวันนี้ครบ', () {
+    final sticker = find.text('เคลียร์งานวันนี้');
+
+    Finder header(String title) => find.byWidgetPredicate(
+      (w) => w is TodaySectionHeader && w.title == title,
+    );
+    final confetti = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is ConfettiPainter,
+    );
+
+    void reduceMotion(WidgetTester tester) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
+
+    /// งานวันนี้หนึ่งงาน และ (ถ้า [withEvent]) นัดหนึ่งนัดให้หน้าไม่ว่าง
+    Future<void> seedLastTask({bool withEvent = true}) async {
+      await getIt<TaskRepository>().create(
+        title: 'เตรียมสไลด์',
+        endDate: _day(0),
+      );
+      if (!withEvent) return;
+      await getIt<EventRepository>().create(
+        title: 'สรุปสปรินต์',
+        date: _day(0),
+        start: _hm(14),
+        end: _hm(15),
+        kind: EventKind.online,
+      );
+    }
+
+    Semantics announcer(WidgetTester tester) => tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == TodayCelebration.label,
+      ),
+    );
+
+    appTestWidgets('ติ๊กงานสุดท้ายของวัน มีพลุและสติกเกอร์ในที่ของหมวดงาน', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await seedLastTask();
+      await _pumpApp(tester);
+      Finder slot() => find
+          .ancestor(
+            of: find.text('เตรียมสไลด์'),
+            matching: find.byType(ClipRect),
+          )
+          .first;
+      final rowHeight = tester.getSize(slot()).height;
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      await tester.pump(motionCelebrate * 0.3);
+
+      // งานสุดท้ายไม่ค้างให้เห็นเครื่องหมายถูกแบบงานอื่น เริ่มยุบทันที
+      expect(tester.getSize(slot()).height, lessThan(rowHeight));
+      // พลุ 24 ชิ้นกำลังพุ่ง สติกเกอร์อยู่ใต้หัวหมวดงาน เหนือหมวดนัดหมาย
+      expect(confetti, paintsExactlyCountTimes(#drawRRect, 24));
+      expect(sticker, findsOneWidget);
+      expect(find.text('ไปพักได้เลย'), findsOneWidget);
+      final y = tester.getCenter(sticker).dy;
+      expect(y, greaterThan(tester.getCenter(header('งานวันนี้')).dy));
+      expect(y, lessThan(tester.getCenter(header('นัดหมาย')).dy));
+      // งานสุดท้ายไม่ค้างรอ ยุบจางอยู่ใต้สติกเกอร์ และกดไม่ได้แล้ว
+      expect(tester.widget<TaskDoneBox>(_doneBox('เตรียมสไลด์')).done, isTrue);
+
+      await tester.pumpAndSettle();
+      expect(find.text('เตรียมสไลด์'), findsNothing);
+      expect(find.text('วันนี้ไม่มีงานค้าง'), findsNothing);
+      // พลุจบแล้วไม่วาดอะไร สติกเกอร์ค้างอยู่ที่ขนาดจริง
+      expect(confetti, paintsNothing);
+      expect(sticker, findsOneWidget);
+    });
+
+    appTestWidgets('งานสุดท้ายหายเพราะเลื่อนวันจากที่อื่น ไม่ฉลอง', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await seedLastTask();
+      await _pumpApp(tester);
+
+      final tasks = getIt<TaskRepository>();
+      final all = await tester.runAsync(() => tasks.watchAll().first);
+      final task = all!.single;
+      await tester.runAsync(
+        () => tasks.update(task.copyWith(startDate: _day(3), endDate: _day(4))),
+      );
+      await _writeTick(tester);
+      await tester.pumpAndSettle();
+
+      expect(sticker, findsNothing);
+      expect(find.text('วันนี้ไม่มีงานค้าง'), findsOneWidget);
+    });
+
+    appTestWidgets('ยังเหลืองาน ไม่ฉลอง', (tester) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      await tester.pumpAndSettle();
+
+      expect(sticker, findsNothing);
+      expect(find.text('ส่งแบบร่าง'), findsOneWidget);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหว ไม่มีพลุ สติกเกอร์ขึ้นทันที', (
+      tester,
+    ) async {
+      _tallView(tester);
+      reduceMotion(tester);
+      await seedLastTask();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+
+      expect(find.text('เตรียมสไลด์'), findsNothing);
+      expect(confetti, paintsNothing);
+      final pop = tester.widget<Opacity>(
+        find.ancestor(of: sticker, matching: find.byType(Opacity)).first,
+      );
+      expect(pop.opacity, 1);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    appTestWidgets('ประกาศให้ screen reader ฟังครั้งเดียว', (tester) async {
+      _tallView(tester);
+      await seedLastTask();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      expect(announcer(tester).properties.liveRegion, isTrue);
+
+      // หน้าถูกวาดใหม่ด้วยเหตุอื่น สติกเกอร์ยังอยู่แต่ไม่ประกาศซ้ำ
+      _hideSub();
+      await tester.pumpAndSettle();
+      expect(sticker, findsOneWidget);
+      expect(announcer(tester).properties.liveRegion, isFalse);
+    });
+
+    appTestWidgets('ออกจากหน้าแล้วกลับมา เป็นข้อความว่างเดิม ไม่ฉลองซ้ำ', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await seedLastTask();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      await tester.pumpAndSettle();
+      expect(sticker, findsOneWidget);
+
+      await tapLens(tester, Lens.space);
+      await tapLens(tester, Lens.today);
+      await tester.pumpAndSettle();
+
+      expect(sticker, findsNothing);
+      expect(confetti, findsNothing);
+      expect(find.text('วันนี้ไม่มีงานค้าง'), findsOneWidget);
+    });
+
+    appTestWidgets('วันนี้ว่างทั้งหน้าหลังติ๊ก ยังฉลองในที่ของหมวดงาน', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await seedLastTask(withEvent: false);
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      await tester.pumpAndSettle();
+      expect(sticker, findsOneWidget);
+      expect(find.byType(TodayTaskList), findsOneWidget);
+
+      // ออกแล้วกลับมา เป็นหน้าว่างของวันนี้ตามปกติ
+      await tapLens(tester, Lens.space);
+      await tapLens(tester, Lens.today);
+      await tester.pumpAndSettle();
+      expect(sticker, findsNothing);
+      expect(find.text('เพิ่มงานวันนี้'), findsOneWidget);
+    });
+
+    appTestWidgets('มีงานวันนี้เข้ามาใหม่ระหว่างฉลอง สติกเกอร์หลีกให้รายการ', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await seedLastTask();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      await tester.pumpAndSettle();
+      expect(sticker, findsOneWidget);
+
+      final tasks = getIt<TaskRepository>();
+      final added = await tester.runAsync(
+        () => tasks.create(title: 'ส่งอีเมล', endDate: _day(0)),
+      );
+      await _writeTick(tester);
+      await tester.pumpAndSettle();
+
+      expect(sticker, findsNothing);
+      expect(find.text('ส่งอีเมล'), findsOneWidget);
+
+      // การฉลองจบไปแล้ว งานใหม่หายด้วยเหตุอื่นก็ไม่เอาสติกเกอร์กลับมา
+      await tester.runAsync(() => tasks.delete(added!.id));
+      await _writeTick(tester);
+      await tester.pumpAndSettle();
+      expect(sticker, findsNothing);
+      expect(find.text('วันนี้ไม่มีงานค้าง'), findsOneWidget);
+    });
+
+    appTestWidgets('ปิดแอประหว่างพลุ ไม่มีตัวจับเวลาค้าง', (tester) async {
+      _tallView(tester);
+      await seedLastTask();
+      await _pumpApp(tester);
+
+      await tester.tap(_doneBox('เตรียมสไลด์'));
+      await _writeTick(tester);
+      await tester.pump(motionCelebrate * 0.4);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (name, width, scale) in [
+      ('จอ 320 ตัวอักษร 1.3 เท่า', 320.0, 1.3),
+      ('จอ 360 ตัวอักษรปกติ', 360.0, 1.0),
+    ]) {
+      appTestWidgets('$name สติกเกอร์ไม่ล้นและไม่หักกลางคำ', (tester) async {
+        _tallView(tester, width: width, scale: scale);
+        reduceMotion(tester);
+        await seedLastTask();
+        await _pumpApp(tester);
+
+        await tester.tap(_doneBox('เตรียมสไลด์'));
+        await _writeTick(tester);
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        // หัวสติกเกอร์ขึ้นบรรทัดใหม่ได้เฉพาะที่รอยต่อของสองชิ้น
+        expect(_lines(tester, sticker, 'เคลียร์งานวันนี้'), 1);
+        expect(_lines(tester, find.text('ครบแล้ว!'), 'ครบแล้ว!'), 1);
+        expect(_lines(tester, find.text('ไปพักได้เลย'), 'ไปพักได้เลย'), 1);
+      });
+    }
   });
 }

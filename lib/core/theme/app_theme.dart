@@ -15,6 +15,34 @@ ThemeData buildLightTheme() => _buildTheme(_lightTokens);
 
 ThemeData buildDarkTheme() => _buildTheme(_darkTokens);
 
+/// จังหวะเปลี่ยนสีทั้งแอปตอนสลับธีม ตาม `motionPage` ลดการเคลื่อนไหวแล้ว
+/// เปลี่ยนทันที — ค่าตั้งต้นของ `MaterialApp` ไม่สนการตั้งค่านี้
+///
+/// เรียกจากเหนือ `MaterialApp` ซึ่งยังไม่มี `MediaQuery` จึงอ่านจากเครื่องตรง ๆ
+AnimationStyle themeAnimation(BuildContext context) {
+  final reduce =
+      MediaQuery.maybeDisableAnimationsOf(context) ??
+      View.of(
+        context,
+      ).platformDispatcher.accessibilityFeatures.disableAnimations;
+  return AnimationStyle(
+    duration: reduce ? Duration.zero : motionPage,
+    curve: curvePage,
+  );
+}
+
+/// ลดการเคลื่อนไหวแล้วไม่มีระลอกวงขยายตอนแตะ — ระลอกของ Material ไม่สน
+/// การตั้งค่านี้ สีตอนกดยังขึ้นเหมือนเดิม จึงยังเห็นว่าแตะติด
+/// (ใช้เป็น `builder` ของ `MaterialApp` route และ sheet ทุกอันจึงได้ด้วย)
+Widget motionAwareInk(BuildContext context, Widget? child) {
+  final content = child ?? const SizedBox.shrink();
+  if (context.motion(motionTick) != Duration.zero) return content;
+  return Theme(
+    data: Theme.of(context).copyWith(splashFactory: NoSplash.splashFactory),
+    child: content,
+  );
+}
+
 const _lightTokens = AppTokens(
   dark: false,
   bg: Color(0xFFF4F3F8),

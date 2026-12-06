@@ -356,17 +356,28 @@ class TodaySectionHeader extends StatelessWidget {
 /// [motionCollapseHold] แล้วการ์ดยุบลง [motionCollapse] ที่ตำแหน่งเดิม ส่วนงาน
 /// ที่ออกจากรายการด้วยเหตุอื่น เช่น ถูกเลื่อนวันจาก Lens อื่น หายทันที
 /// ผู้ใช้ที่ตั้งลดการเคลื่อนไหวเห็นงานที่ติ๊กหายทันทีเช่นกัน
+///
+/// เมื่อหน้า Today ส่ง [celebration] มา (ติ๊กงานสุดท้ายของวัน) สติกเกอร์ขึ้นแทน
+/// ข้อความว่าง งานสุดท้ายไม่ค้างรอ แต่ยุบจางลงใต้สติกเกอร์ทันที
 class TodayTaskList extends StatefulWidget {
   const TodayTaskList({
     required this.tasks,
     required this.projects,
     required this.onMore,
+    this.onTicked,
+    this.celebration,
     super.key,
   });
 
   final TodayList<TodayTask> tasks;
   final List<Project> projects;
   final VoidCallback onMore;
+
+  /// ผู้ใช้ติ๊กงาน id นี้จากหน้านี้ — หน้า Today ใช้ตัดสินว่างานหมดเพราะการติ๊ก
+  final ValueChanged<String>? onTicked;
+
+  /// สติกเกอร์ฉลอง วางแทนรายการเมื่อรายการว่าง `null` = ไม่ได้ฉลอง
+  final Widget? celebration;
 
   @override
   State<TodayTaskList> createState() => _TodayTaskListState();
@@ -393,7 +404,11 @@ class _TodayTaskListState extends State<TodayTaskList>
     // ลดการเคลื่อนไหว: ไม่มีแถวค้าง หายทันทีแบบเดียวกับ Duration.zero
     // (docs/troubleshooting/animated-switcher-zero-duration-overlap.md)
     final collapse = context.motion(motionCollapse);
-    final hold = context.motion(motionCollapseHold);
+    // งานสุดท้ายของวันไม่ค้าง สติกเกอร์ที่เด้งขึ้นแทนคือสิ่งที่บอกว่าติ๊กแล้ว
+    // ถ้าค้างต่อ แถวจะซ้อนอยู่ใต้สติกเกอร์ทั้งแถว
+    final hold = widget.celebration != null
+        ? Duration.zero
+        : context.motion(motionCollapseHold);
     for (final (index, row) in oldWidget.tasks.items.indexed) {
       final id = row.task.id;
       if (present.contains(id) || !_ticked.remove(id)) continue;
@@ -427,6 +442,7 @@ class _TodayTaskListState extends State<TodayTaskList>
 
   void _tick(TodayTask row) {
     _ticked.add(row.task.id);
+    widget.onTicked?.call(row.task.id);
     unawaited(context.read<TasksCubit>().toggleDone(row.task));
   }
 
@@ -450,7 +466,8 @@ class _TodayTaskListState extends State<TodayTaskList>
   @override
   Widget build(BuildContext context) {
     final tasks = widget.tasks;
-    if (tasks.isEmpty && _leaving.isEmpty) {
+    final celebration = tasks.isEmpty ? widget.celebration : null;
+    if (tasks.isEmpty && _leaving.isEmpty && celebration == null) {
       return const _EmptyLine(text: 'วันนี้ไม่มีงานค้าง');
     }
 
@@ -464,11 +481,23 @@ class _TodayTaskListState extends State<TodayTaskList>
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // ห่อด้วย Stack เสมอ ไม่ใช่เฉพาะตอนฉลอง รายการจะได้เป็น element เดิมตอน
+    // สติกเกอร์ขึ้น ช่องติ๊กของงานสุดท้ายจึงยังเด้งเป็นติ๊กแล้วได้ ไม่ตัดขอบ
+    // เพราะเงาการ์ดในธีมสว่างอยู่นอกกรอบ
+    // (docs/troubleshooting/card-shadow-clipped-by-size-transition.md)
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
       children: [
-        ...rows,
-        if (tasks.more > 0) _MoreLine(count: tasks.more, onTap: widget.onMore),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...rows,
+            if (tasks.more > 0)
+              _MoreLine(count: tasks.more, onTap: widget.onMore),
+          ],
+        ),
+        ?celebration,
       ],
     );
   }

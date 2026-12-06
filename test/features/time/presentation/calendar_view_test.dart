@@ -1,4 +1,6 @@
+import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/page_enter.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
@@ -378,6 +380,61 @@ void main() {
       expect(grid.opacity.value, lessThan(1));
       await tester.pumpAndSettle();
       expect(grid.opacity.value, 1);
+    });
+
+    /// สีพื้นที่ AnimatedContainer ของช่องวัน [day] วาดอยู่ตอนนี้
+    Color? fillOf(WidgetTester tester, String day) {
+      final cell = find.ancestor(
+        of: find.text(day),
+        matching: find.byType(AnimatedContainer),
+      );
+      final box = tester.widget<Container>(
+        find.descendant(of: cell, matching: find.byType(Container)).first,
+      );
+      return (box.decoration as BoxDecoration?)?.color;
+    }
+
+    /// ความทึบกับระยะที่รายการของวันที่เลือกถูกขยับลงอยู่ตอนนี้
+    (double, double) dayList(WidgetTester tester) {
+      final list = find.byType(PageEnter).last;
+      final fade = tester.widget<FadeTransition>(
+        find.descendant(of: list, matching: find.byType(FadeTransition)).first,
+      );
+      final shift = tester.widget<Transform>(
+        find.descendant(of: list, matching: find.byType(Transform)).first,
+      );
+      return (fade.opacity.value, shift.transform.getTranslation().y);
+    }
+
+    testWidgets('ลดการเคลื่อนไหว เปลี่ยนวันแล้วช่องและรายการเป็นวันใหม่ทันที', (
+      tester,
+    ) async {
+      await pump(tester, reduceMotion: true);
+      expect(fillOf(tester, '10'), isNull);
+
+      await pump(tester, date: _dec(10), reduceMotion: true);
+
+      expect(fillOf(tester, '10'), timeAccent.hex);
+      expect(fillOf(tester, '4'), isNull);
+      expect(dayList(tester), (1.0, 0.0));
+      expect(find.text('รีวิวงาน'), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('ปิดปฏิทินระหว่างเปลี่ยนวัน ไม่มี ticker หรือ error ค้าง', (
+      tester,
+    ) async {
+      await pump(tester);
+      await pump(tester, date: _dec(10));
+      await tester.pump(motionPage * 0.4);
+      final (opacity, _) = dayList(tester);
+      expect(opacity, inExclusiveRange(0, 1));
+      expect(fillOf(tester, '10'), isNot(timeAccent.hex));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(tester.takeException(), isNull);
+      expect(tester.binding.transientCallbackCount, 0);
     });
   });
 

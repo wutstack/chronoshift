@@ -110,5 +110,28 @@ void main() {
 
     expect(scale(tester), 1);
     expect(haptics, isEmpty);
+    // ช่องเป็นสีเต็มและเครื่องหมายถูกขึ้นเต็มขนาดตั้งแต่เฟรมนี้
+    expect(tester.hasRunningAnimations, isFalse);
+    final check = tester.widget<ScaleTransition>(
+      find
+          .ancestor(
+            of: find.byIcon(Icons.check_rounded),
+            matching: find.byType(ScaleTransition),
+          )
+          .first,
+    );
+    expect(check.scale.value, 1);
+  });
+
+  testWidgets('ปิดหน้าระหว่างช่องกำลังเด้ง ไม่มีอะไรค้าง', (tester) async {
+    await pump(tester);
+
+    await tester.tap(find.byType(TaskDoneBox));
+    await tester.pump();
+    await tester.pump(motionTick * 0.4);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
   });
 }

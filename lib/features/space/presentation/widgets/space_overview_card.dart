@@ -63,12 +63,12 @@ class SpaceOverviewCard extends StatelessWidget {
                       children: [
                         SizedBox.square(
                           dimension: 56,
+                          // วงเติมตามงานที่ติ๊กด้วยจังหวะเดียวกับตัวเลข
+                          // ที่นับขึ้นใน bento ของ Today
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(end: summary.progress),
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 420),
-                            curve: Curves.easeOutCubic,
+                            duration: context.motion(motionCount),
+                            curve: curveCount,
                             builder: (context, value, _) =>
                                 CircularProgressIndicator(
                                   value: value,
