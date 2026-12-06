@@ -1,6 +1,6 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `6a91052` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01–10 อยู่บน branch นี้ ticket 11 ยังอยู่ใน working tree ยังไม่ commit · ยังไม่ merge
+อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `72a3ed1` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01–11 อยู่บน branch นี้ ยังไม่ merge
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
