@@ -38,6 +38,7 @@
 | ลดการเคลื่อนไหวแล้วเทสต์ล้ม, `RenderAnimatedSize was mutated in its own performLayout`, `AnimatedSize` `Duration.zero`, ยุบ/กางการ์ดใน Space, `MotionSize`, AnimatedSize ซ้อนสองชั้นวัดความสูงไม่เห็น | [AnimatedSize ระยะศูนย์ล้มตอนขนาดเปลี่ยน](animated-size-zero-duration-layout-error.md) | แก้ + automated regression 2026-12-05 |
 | เงาการ์ดเป็นแถบเหลี่ยมใต้การ์ด, เงาถูกตัด, ธีมสว่าง, `SizeTransition` ตัดขอบ, `ClipRect`, แถวเลื่อนแนวนอนตัดเงา | [เงาการ์ดถูกตัดเป็นแถบเหลี่ยม](card-shadow-clipped-by-size-transition.md) | แก้ + ตรวจบน Pixel AVD 2026-12-05 |
 | แตะชื่อแถวสวิตช์ในแผงตั้งค่าแล้วไม่สลับ, ต้องแตะที่ตัวสวิตช์, "ซ่อนแท็บ Subscription", `SettingsRow` `trailing: Switch`, `SettingsRow.toggle` | [แถวสวิตช์ในแผงตั้งค่ารับแตะแค่ที่สวิตช์](settings-switch-row-label-not-tappable.md) | แก้ + automated regression + ตรวจบน Pixel AVD 2026-12-05 |
+| TalkBack อ่าน Slider สองรอบ, "เขียว, เฉดสี · เขียว, เฉดสี · Slider", แถบเฉดสี, `TYPE_VIEW_SELECTED` ตอนได้โฟกัส, "SeekBars only announce themselves", `MergeSemantics` ไม่ใช่สาเหตุ | [TalkBack อ่าน Slider สองรอบ](talkback-slider-announced-twice.md) | ยืนยันสาเหตุใน engine ตรวจบน Pixel AVD 2026-12-06 · เลือกไม่แก้ |
 
 ## วิธีใช้และบันทึกเคสใหม่
 

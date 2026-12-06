@@ -31,6 +31,8 @@
 
 ข้อสังเกตที่ไม่ได้แก้ในรอบนี้ (เจ้าของงานให้แก้ก่อนเริ่ม ticket 05 ดู `docs/NEXT.md`): แถบเฉดสีอ่านชื่อกับค่าสองรอบ ("เขียว, เฉดสี" ซ้ำ) แบบเดียวกับแถบของรอบก่อน ปุ่มยืนยันไม่ใส่ปี พ.ศ. แม้วันที่อยู่ปีหน้า ("ใช้ 4 ม.ค.") ปีอยู่บนหัวเดือนเหนือปุ่ม
 
+ผลหลังตรวจ 2026-12-06: ปุ่มยืนยันใส่ปี พ.ศ. ให้วันที่ที่ไม่ใช่ปีนี้แล้ว ("ใช้ 4 ม.ค. 2570") ส่วนแถบเฉดสี การอ่านซ้ำมาจาก Flutter engine ซึ่งส่งอีเวนต์ SELECTED ตามหลัง FOCUSED ให้ทุก Slider เจ้าของงานเลือกคง Slider ไว้ รายละเอียดใน [TalkBack อ่าน Slider สองรอบ](../troubleshooting/talkback-slider-announced-twice.md)
+
 ## คืนค่าเครื่องหลังตรวจ
 
 ลบงานและโปรเจกต์ที่สร้างระหว่างตรวจ (Smoke task 04, Smoke flow task, Smoke Proj, Smoke Custom) ป้าย Space กลับเป็น "ค้าง 2 งาน · 3 โปรเจกต์" เท่าก่อนเริ่ม ธีมของแอปกลับเป็น "สว่าง" `cmd uimode night no`, `font_scale 1.0`, `wm density reset`, ค่าภาพเคลื่อนไหวทั้งสามเป็น 1, ปิด TalkBack (`enabled_accessibility_services` ว่าง, `accessibility_enabled 0`), Log output level ของ TalkBack กลับเป็น ERROR และล้าง flag สิทธิ์แจ้งเตือนของ Accessibility Suite แอปในเครื่องเป็น build ของ ticket นี้
