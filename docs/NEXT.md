@@ -24,7 +24,7 @@ merge branch `dod-followups` เข้า `main` แล้ว (fast-forward) แ
 | Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/done-tickets/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
 | Today (หน้าแรก) + ปรับหน้าตา | `docs/done-tickets/today-tickets/` 01–04 | done ทุกใบ (02–04 ผ่าน Android smoke) · หน้าตาชั่วคราว ถูกแทนที่ด้วย Pop Bento |
 | ข้อสังเกตจาก DoD ของ v1 | `docs/done-tickets/dod-followup-tickets/` 01–02 | done ทุกใบ ผ่าน Android smoke 2026-12-05 · merge เข้า `main` แล้ว |
-| Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/pop-bento-tickets/` 01–12 | **เปิดอยู่** · 01–04 done (ผ่าน Android smoke 2026-12-05) · 05–09 done (ผ่าน Android smoke 2026-12-06) · 10 done 2026-12-06 (ข้อมูลล้วน ไม่มี UI จึงไม่มี smoke) · 11 done 2026-12-06 (smoke ผ่านยกเว้นซิงก์ข้ามสองเครื่องที่รอ `supabase db push`) · ADR-0009 |
+| Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/pop-bento-tickets/` 01–12 | **เปิดอยู่** · 01–04 done (ผ่าน Android smoke 2026-12-05) · 05–09 done (ผ่าน Android smoke 2026-12-06) · 10 done 2026-12-06 (ข้อมูลล้วน ไม่มี UI จึงไม่มี smoke) · 11 done 2026-12-06 (ผ่าน Android smoke รวมซิงก์ข้ามสองเครื่อง) · ADR-0009 |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),
@@ -68,8 +68,7 @@ gh run view <run-id> --log-failed
 1. ~~ทำ CI ให้เขียว~~ — เสร็จแล้ว 2026-12-05 ดูหัวข้อ CI ด้านบน
 2. ~~Merge branch `dod-followups` เข้า `main`~~ — เสร็จแล้ว 2026-12-05 (fast-forward และ push แล้ว)
 3. **ทำชุด Pop Bento** — `docs/pop-bento-tickets/` 01–04 เสร็จแล้ว 2026-12-05 และ 05–11 เสร็จแล้ว 2026-12-06 เหลือ 12 (ฉลองเคลียร์งาน + ตรวจการเคลื่อนไหวทั้งแอป) ซึ่งมีหมายเหตุจาก 08, 09 และ 11 ว่าการเคลื่อนไหวของปฏิทิน Sub (`core/widgets/rise_in.dart`) และฟอร์ม Subscription อยู่ตรงไหน
-   **smoke ของ ticket 11 ข้อ 7 (ซิงก์ไอคอนข้ามสองเครื่อง) ยังไม่ได้ทำ** ต้อง `supabase db push` migration ของ ticket 10 ขึ้นโปรเจกต์จริงก่อน (ข้อถัดไป) แล้ว login Google บัญชีเดียวกันบนสองเครื่อง ตั้งไอคอนบนเครื่องหนึ่ง ซิงก์ แล้วดูอีกเครื่อง
-   **ก่อนลงแอปที่มี ticket 10 บนโทรศัพท์ที่ login อยู่** ต้อง `supabase db push` migration `20261206000100_subscription_icon.sql` ขึ้นโปรเจกต์จริงก่อน ไม่งั้นทุกแถวของ Subscription ถูก cloud ปฏิเสธ (ไม่มีคอลัมน์ `icon`) ข้อมูลไม่หาย แค่ค้าง pending จนกว่า migration จะขึ้น ขั้นตอนอยู่ที่ `docs/supabase-deployment.md` หัวข้อ Deploy order · workflow `ci` ทำงานเฉพาะ push เข้า `main` และ pull request branch `pop-bento` ยังไม่มี PR ผล CI ของ ticket 10 จะเห็นตอนเปิด PR หรือ merge
+   migration `20261206000100_subscription_icon.sql` ของ ticket 10 ขึ้นโปรเจกต์ Supabase จริงแล้ว 2026-12-06 (`supabase db push --remote` — CLI รุ่นใหม่ต้องใส่ `--remote` ดู `docs/supabase-deployment.md`) แอปที่มีไอคอนบริการลงบนเครื่องที่ login อยู่ได้แล้ว · workflow `ci` ทำงานเฉพาะ push เข้า `main` และ pull request branch `pop-bento` ยังไม่มี PR ผล CI ของ ticket 10–11 จะเห็นตอนเปิด PR หรือ merge
    ใช้จริงบนโทรศัพท์ (ข้อ 4) ทำไปพร้อมกันได้ ถ้าเจอว่าอะไรในดีไซน์ไม่เวิร์คให้แก้ spec ของชุดก่อนทำ ticket ที่เกี่ยว
    ข้อสังเกต 2 ข้อจาก smoke ของ 04 ที่เจ้าของงานสั่งให้ทำก่อน 05 ปิดแล้ว 2026-12-06:
    - ~~แถบเฉดสีถูก TalkBack อ่านซ้ำ~~ — สาเหตุอยู่ใน Flutter engine ซึ่งส่งอีเวนต์ SELECTED ตามหลัง FOCUSED ให้ทุก node ที่ปรับค่าได้ Slider เปล่าก็อ่านซ้ำ เจ้าของงานเลือกคง Slider ไว้ (ปัดขึ้น/ลงปรับค่าได้) ดู [เคส](troubleshooting/talkback-slider-announced-twice.md) ตรวจซ้ำเมื่ออัปเกรด Flutter

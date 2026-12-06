@@ -21,11 +21,13 @@ Authenticate and link the repository to the intended project before pushing. Nev
 ```powershell
 npx --yes supabase login
 npx --yes supabase link --project-ref YOUR_PROJECT_REF
-npx --yes supabase db push --dry-run
-npx --yes supabase db push
+npx --yes supabase db push --remote --dry-run
+npx --yes supabase db push --remote
 ```
 
 Review the dry-run before the final push. Do not run destructive pgTAP fixtures against production.
+
+`--remote` is required. Since late 2026 the CLI that `npx` fetches targets the local Docker stack by default, even when the repository is linked: without the flag the command prints `Target: local stack (127.0.0.1:54322)` and, with Docker stopped, fails with `ECONNREFUSED 127.0.0.1:54322`. That failure is harmless (nothing reached the real project), but a running local stack would make a plain `db push` silently apply to local instead. Check that the `Target:` line names the real project before the final push.
 
 ## Deploy order: migration before the app build
 
