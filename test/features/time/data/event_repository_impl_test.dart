@@ -160,6 +160,87 @@ void main() {
     });
   });
 
+  group('watchBetween', () {
+    test('ได้นัดทุกวันในช่วง รวมวันแรกกับวันสุดท้าย', () async {
+      await create(title: 'ก่อนช่วง', date: DateTime(2026, 11, 29));
+      await create(
+        title: 'อาทิตย์บ่าย',
+        date: DateTime(2026, 12, 6),
+        start: const Duration(hours: 14),
+        end: const Duration(hours: 15),
+      );
+      await create(title: 'จันทร์', date: DateTime(2026, 11, 30));
+      await create(title: 'อาทิตย์เช้า', date: DateTime(2026, 12, 6));
+      await create(title: 'หลังช่วง', date: DateTime(2026, 12, 7));
+
+      final found = await events
+          .watchBetween(DateTime(2026, 11, 30), DateTime(2026, 12, 6))
+          .first;
+
+      expect(found.map((e) => e.title), [
+        'จันทร์',
+        'อาทิตย์เช้า',
+        'อาทิตย์บ่าย',
+      ]);
+    });
+
+    test('เวลาที่ติดมากับขอบของช่วงไม่ทำให้วันสุดท้ายหลุด', () async {
+      await create(title: 'วันสุดท้าย', date: DateTime(2026, 12, 6));
+
+      final found = await events
+          .watchBetween(
+            DateTime(2026, 11, 30, 18),
+            DateTime(2026, 12, 6, 0, 0, 1),
+          )
+          .first;
+
+      expect(found.map((e) => e.title), ['วันสุดท้าย']);
+    });
+
+    test('ช่วงข้ามเดือนและปีเทียบเป็นวัน ไม่ใช่เป็นข้อความตัวเลขวัน', () async {
+      await create(title: '31 ธ.ค.', date: DateTime(2026, 12, 31));
+      await create(title: '3 ม.ค.', date: DateTime(2027, 1, 3));
+      await create(title: '4 ม.ค.', date: DateTime(2027, 1, 4));
+
+      final found = await events
+          .watchBetween(DateTime(2026, 12, 28), DateTime(2027, 1, 3))
+          .first;
+
+      expect(found.map((e) => e.title), ['31 ธ.ค.', '3 ม.ค.']);
+    });
+
+    test('นัดที่ลบแล้วไม่ขึ้น และปล่อยค่าใหม่เองเมื่อข้อมูลเปลี่ยน', () async {
+      final emissions = <List<String>>[];
+      final subscription = events
+          .watchBetween(DateTime(2026, 11, 30), DateTime(2026, 12, 6))
+          .listen((found) => emissions.add([for (final e in found) e.title]));
+
+      await pumpEventQueue();
+      final created = await create(title: 'ศุกร์', date: DateTime(2026, 12, 4));
+      await pumpEventQueue();
+      await events.delete(created.id);
+      await pumpEventQueue();
+      await subscription.cancel();
+
+      expect(emissions, [
+        <String>[],
+        ['ศุกร์'],
+        <String>[],
+      ]);
+    });
+
+    test('นัดของเจ้าของคนอื่นไม่ขึ้น', () async {
+      await create(title: 'ของ Guest', date: DateTime(2026, 12, 4));
+      owner.setUserId('user-b');
+
+      final found = await events
+          .watchBetween(DateTime(2026, 11, 30), DateTime(2026, 12, 6))
+          .first;
+
+      expect(found, isEmpty);
+    });
+  });
+
   group('update', () {
     test('บันทึกค่าใหม่และเลื่อน updatedAt', () async {
       final created = await create();

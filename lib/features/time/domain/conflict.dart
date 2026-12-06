@@ -156,6 +156,75 @@ Event? findConflict({
   return null;
 }
 
+/// นัดสองนัดในวันเดียวกันที่เวลาไม่ว่างทับกัน
+///
+/// `first` เริ่มก่อนหรือพร้อม `second` เสมอ `minutes` คือนาทีที่ช่วงไม่ว่าง
+/// (รวมเวลาเดินทาง) ทับกัน และ `includesTravel` บอกว่าเวลาเดินทางทำให้ทับ
+/// มากกว่าเวลานัดจริง ข้อความเตือนต้องบอกแบบเดียวกับในฟอร์มนัด
+typedef ConflictPair = ({
+  Event first,
+  Event second,
+  int minutes,
+  bool includesTravel,
+});
+
+/// ทุกคู่นัดที่ชนกัน คู่ที่นัดแรกเริ่มก่อนมาก่อน
+///
+/// นัดสามใบที่ทับกันหมดเป็นสามคู่ ไม่ใช่หนึ่งกลุ่ม เพราะแต่ละคู่ทับกันคนละ
+/// ช่วงคนละนาที นัดคนละวันไม่มีทางชนกัน (กติกาเดียวกับ [findConflict])
+/// นัดที่เริ่มพร้อมกันคงลำดับที่ส่งมา (repository เรียงตามเวลาที่สร้าง)
+List<ConflictPair> conflictPairs(List<Event> events) {
+  final sorted = _byDateAndStart(events);
+  return [
+    for (var i = 0; i < sorted.length; i++)
+      for (var j = i + 1; j < sorted.length; j++)
+        if (dateOnly(sorted[i].date) == dateOnly(sorted[j].date) &&
+            busyOverlaps(sorted[i].busy, sorted[j].busy))
+          (
+            first: sorted[i],
+            second: sorted[j],
+            minutes: overlapMinutes(sorted[i].busy, sorted[j].busy),
+            includesTravel: overlapIncludesTravel(
+              start: sorted[i].start,
+              end: sorted[i].end,
+              busy: sorted[i].busy,
+              other: sorted[j],
+            ),
+          ),
+  ];
+}
+
+/// วันที่มีนัดชนกันอย่างน้อยหนึ่งคู่ ใช้ติดป้าย "!" บนแถบสัปดาห์
+Set<DateTime> conflictDays(List<Event> events) => {
+  for (final pair in conflictPairs(events)) dateOnly(pair.first.date),
+};
+
+/// นัดที่ชนกับ [event] ทุกใบ เรียงตามลำดับของ [pairs] ซึ่งเรียงตามเวลาเริ่ม
+/// อยู่แล้ว: นัดที่มาก่อน [event] (คู่ที่มันเป็นตัวหลัง) แล้วนัดที่มาทีหลัง
+List<Event> conflictsOf(Event event, List<ConflictPair> pairs) => [
+  for (final pair in pairs)
+    if (pair.first.id == event.id)
+      pair.second
+    else if (pair.second.id == event.id)
+      pair.first,
+];
+
+/// เรียงตามวัน แล้วตามเวลาเริ่ม ตัวที่เท่ากันคงลำดับเดิม
+///
+/// `sort` ของ Dart ไม่รับประกันลำดับของตัวที่เท่ากัน จึงใช้ตำแหน่งเดิมตัดสิน
+/// ห้ามใช้ id ซึ่งเป็น uuid สุ่ม นัดที่สร้างทีหลังจะขึ้นก่อนแบบสุ่ม
+/// (เจอใน smoke)
+List<Event> _byDateAndStart(List<Event> events) {
+  final indexed = [...events.indexed]
+    ..sort((a, b) {
+      final day = dateOnly(a.$2.date).compareTo(dateOnly(b.$2.date));
+      if (day != 0) return day;
+      final start = a.$2.start.compareTo(b.$2.start);
+      return start != 0 ? start : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, event) in indexed) event];
+}
+
 /// ติดป้ายให้นัดแต่ละใบว่าชนกับใคร สำหรับวาดรายการของวัน
 List<ConflictingEvent> withConflicts(List<Event> events) => [
   for (final event in events)

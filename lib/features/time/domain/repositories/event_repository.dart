@@ -9,6 +9,12 @@ abstract interface class EventRepository {
   /// เฉพาะนัดในวันเดียวกัน ปีหนึ่งมีนัดเป็นพันรายการ แต่ที่ต้องส่งมาคือหลักสิบ
   Stream<List<Event>> watchByDate(DateTime date);
 
+  /// นัดตั้งแต่วัน [from] ถึงวัน [to] รวมทั้งสองวัน เรียงตามวันแล้วตามเวลาเริ่ม
+  ///
+  /// มุมมองนัดหมายใช้หาวันที่มีนัดชนในสัปดาห์ (จันทร์–อาทิตย์) ซึ่งยังเป็น
+  /// หลักสิบรายการ ไม่ใช่ทั้งตาราง
+  Stream<List<Event>> watchBetween(DateTime from, DateTime to);
+
   /// สร้างนัดใหม่ คืนตัวที่สร้างพร้อม id และเวลาที่ตั้งให้แล้ว
   Future<Event> create({
     required String title,

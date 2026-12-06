@@ -12,6 +12,16 @@ class WatchEventsByDate {
   Stream<List<Event>> call(DateTime date) => _repository.watchByDate(date);
 }
 
+/// เฝ้าดูนัดของช่วงวันหนึ่ง (รวมวันแรกและวันสุดท้าย) เช่น ทั้งสัปดาห์
+class WatchEventsBetween {
+  const WatchEventsBetween(this._repository);
+
+  final EventRepository _repository;
+
+  Stream<List<Event>> call(DateTime from, DateTime to) =>
+      _repository.watchBetween(from, to);
+}
+
 /// สร้างนัดใหม่
 class CreateEvent {
   const CreateEvent(this._repository);

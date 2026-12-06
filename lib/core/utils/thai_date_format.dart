@@ -25,6 +25,14 @@ String thaiMonth(DateTime date) => DateFormat('MMM', _thai).format(date);
 /// ชื่อวันเต็ม เช่น `วันอังคาร`
 String thaiWeekday(DateTime date) => DateFormat('EEEE', _thai).format(date);
 
+/// ชื่อวันเต็มโดยไม่มีคำว่า "วัน" นำหน้า เช่น `อังคาร`
+String thaiWeekdayName(DateTime date) =>
+    thaiWeekday(date).replaceFirst(RegExp('^วัน'), '');
+
+/// หัวข้อของวัน: ชื่อวันกับวันที่ เช่น `ศุกร์ 4` คู่กับ [thaiMonthYear]
+String thaiWeekdayDay(DateTime date) =>
+    '${thaiWeekdayName(date)} ${date.day}';
+
 /// ชื่อวันแบบสั้นที่สุด เช่น `พฤ` ใช้เป็นหัวคอลัมน์ของปฏิทิน
 String thaiWeekdayNarrow(DateTime date) =>
     DateFormat('EEEEE', _thai).format(date);

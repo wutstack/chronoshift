@@ -241,7 +241,9 @@ class _Header extends StatelessWidget {
             ),
             // หัวข้อของ Today เป็นคำทักทายที่เลื่อนไปกับเนื้อ (`TodayHeading`)
             // เพราะยาวหลายบรรทัด ตรึงไว้บนหัวจอแล้วจอเตี้ยจะไม่เหลือที่
-            if (lens != Lens.today)
+            // หัวข้อของ Time อยู่ใต้ตัวสลับมุมมองในหน้า Time เอง เพราะวันนี้/
+            // นัดหมายใช้วันที่ที่เลือกเป็นหัวข้อ (pop-bento ticket 06)
+            if (lens != Lens.today && lens != Lens.time)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Row(

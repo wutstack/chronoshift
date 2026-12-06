@@ -5,11 +5,13 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
 import 'package:chronoshifts/features/today/presentation/pages/today_page.dart';
@@ -96,7 +98,12 @@ void main() {
       await tester.tap(find.text(Lens.time.label));
       await tester.pumpAndSettle();
 
-      expect(find.text(Lens.time.title), findsOneWidget);
+      // Time เปิดมาที่มุมมองนัดหมาย หัวข้อเป็นวันที่ที่เลือก ไม่ใช่ชื่อ Lens
+      // (pop-bento ticket 06)
+      expect(
+        find.text(thaiWeekdayDay(getIt<DayCubit>().state.date)),
+        findsOneWidget,
+      );
       // Time เปิดมาที่มุมมองนัดหมายเป็นค่าเริ่มต้น — เจาะที่ toggle โดยตรง
       // เพื่อไม่ผูก regression test กับข้อความ subtitle ของ header
       expect(

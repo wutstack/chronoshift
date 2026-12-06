@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chronoshifts/core/domain/calendar_month.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
@@ -15,13 +16,30 @@ abstract class DayState with _$DayState {
     /// วันที่ที่มุมมองวันเปิดอยู่ — คนละเรื่องกับ "วันนี้"
     required DateTime date,
 
-    /// `null` = ยังไม่ได้ข้อมูลของวันนี้มา ต่างจาก `[]` ที่หมายถึงวันนั้นว่าง
-    /// ถ้าไม่แยกกัน จอจะขึ้น "ไม่มีนัดหมายในวันนี้" แวบหนึ่งก่อนนัดจะโผล่มา
-    List<Event>? events,
+    /// นัดทั้งสัปดาห์ (จันทร์–อาทิตย์) ที่มี [date] อยู่ เรียงตามวันแล้วเวลา
+    ///
+    /// `null` = ยังไม่ได้ข้อมูลของสัปดาห์นี้มา ต่างจาก `[]` ที่หมายถึงสัปดาห์
+    /// ว่าง ถ้าไม่แยกกัน จอจะขึ้น "ไม่มีนัดหมาย" แวบหนึ่งก่อนนัดจะโผล่มา
+    List<Event>? weekEvents,
   }) = _DayState;
+
+  const DayState._();
+
+  /// นัดของ [date] — `null` เมื่อยังไม่ได้ข้อมูลของสัปดาห์
+  List<Event>? get events {
+    final week = weekEvents;
+    if (week == null) return null;
+    return [
+      for (final event in week)
+        if (dateOnly(event.date) == date) event,
+    ];
+  }
 }
 
-/// ถือวันที่ที่มุมมองวันเปิดอยู่ และนัดของวันนั้น
+/// ถือวันที่ที่มุมมองวันเปิดอยู่ และนัดของสัปดาห์นั้น
+///
+/// ฟังทั้งสัปดาห์ในสตรีมเดียว แถบสัปดาห์จะรู้ว่าวันไหนมีนัดชน และแตะวันอื่น
+/// ในสัปดาห์เดียวกันแล้วนัดขึ้นทันที ไม่ต้องรอ query ใหม่
 ///
 /// วันที่เริ่มต้นอ่านจากนาฬิกาตอนสร้าง cubit ไม่ใช่ตัวแปรระดับโมดูล เมื่อข้าม
 /// วัน shell เรียก [followToday] ถ้าที่เปิดอยู่คือวันนี้ก็เลื่อนตามวันใหม่ แต่
@@ -29,7 +47,7 @@ abstract class DayState with _$DayState {
 /// แอบเลื่อนวันที่ผู้ใช้เลือกใต้มือ (v1-dod-android-smoke.md ข้อสังเกต 3)
 class DayCubit extends Cubit<DayState> {
   DayCubit({
-    required this.watchEventsByDate,
+    required this.watchEventsBetween,
     required this.createEvent,
     required this.updateEvent,
     required this.deleteEvent,
@@ -38,7 +56,7 @@ class DayCubit extends Cubit<DayState> {
     _today = state.date;
   }
 
-  final WatchEventsByDate watchEventsByDate;
+  final WatchEventsBetween watchEventsBetween;
   final CreateEvent createEvent;
   final UpdateEvent updateEvent;
   final DeleteEvent deleteEvent;
@@ -57,10 +75,17 @@ class DayCubit extends Cubit<DayState> {
     _listen(state.date);
   }
 
-  /// เปลี่ยนวันที่ที่เปิดอยู่ — เลิกฟังวันเดิมแล้วไปฟังวันใหม่
+  /// เปลี่ยนวันที่ที่เปิดอยู่
+  ///
+  /// วันในสัปดาห์เดียวกันใช้นัดที่ได้มาแล้ว ข้ามสัปดาห์ถึงเลิกฟังสัปดาห์เดิม
+  /// แล้วไปฟังสัปดาห์ใหม่
   void selectDate(DateTime date) {
     final day = dateOnly(date);
     if (day == state.date) return;
+    if (_subscription != null && sameWeek(day, state.date)) {
+      emit(state.copyWith(date: day));
+      return;
+    }
     emit(DayState(date: day));
     _listen(day);
   }
@@ -76,6 +101,22 @@ class DayCubit extends Cubit<DayState> {
     if (showingToday) selectDate(day);
   }
 
+  /// นัดของวัน [date] สำหรับฟอร์มนัด ซึ่งเปลี่ยนวันในฟอร์มเองได้
+  ///
+  /// ฟังผ่าน query ของทั้งสัปดาห์ชุดเดียวกับที่ cubit ใช้ แล้วกรองเหลือวันนั้น
+  /// drift ใช้ query ที่เหมือนกันร่วมกัน ฟอร์มที่เปิดวันในสัปดาห์ที่มุมมองวัน
+  /// เปิดอยู่จึงไม่เปิด query ใหม่ และปิดฟอร์มแล้วไม่ต้องปิด query
+  Stream<List<Event>> watchDay(DateTime date) {
+    final day = dateOnly(date);
+    final week = weekOf(day);
+    return watchEventsBetween(week.first, week.last).map(
+      (events) => [
+        for (final event in events)
+          if (dateOnly(event.date) == day) event,
+      ],
+    );
+  }
+
   /// เลื่อนไปวันก่อนหน้า/ถัดไป
   ///
   /// บวกวันด้วย [DateTime.new] ไม่ใช่ `add(Duration(days: 1))` เพราะแบบหลังบวก
@@ -87,14 +128,15 @@ class DayCubit extends Cubit<DayState> {
   void _listen(DateTime date) {
     final generation = ++_listenGeneration;
     final previous = _subscription;
+    final week = weekOf(date);
 
-    // ไม่ให้การเปิดวันใหม่รอ Future จากการยกเลิก stream วันเก่า เพราะ query
+    // ไม่ให้การเปิดสัปดาห์ใหม่รอ Future จากการยกเลิก stream เก่า เพราะ query
     // stream บางชนิดอาจทำ cleanup แบบ async. Generation guard ด้านล่างทำให้
-    // ค่าที่มาช้าจาก stream เก่าถูกทิ้งอยู่แล้ว จึงสลับวันได้ทันทีโดยปลอดภัย.
-    _subscription = watchEventsByDate(date).listen(
+    // ค่าที่มาช้าจาก stream เก่าถูกทิ้งอยู่แล้ว จึงสลับได้ทันทีโดยปลอดภัย.
+    _subscription = watchEventsBetween(week.first, week.last).listen(
       (events) {
         if (!isClosed && generation == _listenGeneration) {
-          emit(state.copyWith(events: events));
+          emit(state.copyWith(weekEvents: events));
         }
       },
     );

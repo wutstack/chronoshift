@@ -13,15 +13,24 @@ class _MockEventRepository extends Mock implements EventRepository {}
 const _nine = Duration(hours: 9);
 const _ten = Duration(hours: 10);
 
+// 9 มิ.ย. 2569 เป็นวันอังคาร สัปดาห์ของมันคือจันทร์ 8 – อาทิตย์ 14
+final _june8 = DateTime(2026, 6, 8);
 final _june9 = DateTime(2026, 6, 9);
 final _june10 = DateTime(2026, 6, 10);
+final _june14 = DateTime(2026, 6, 14);
+final _june15 = DateTime(2026, 6, 15);
+final _june21 = DateTime(2026, 6, 21);
 
-Event _event({String id = 'e1', String title = 'สแตนด์อัพทีม'}) {
+Event _event({
+  String id = 'e1',
+  String title = 'สแตนด์อัพทีม',
+  DateTime? date,
+}) {
   final now = DateTime.utc(2026, 8, 24);
   return Event(
     id: id,
     title: title,
-    date: _june9,
+    date: date ?? _june9,
     start: _nine,
     end: _ten,
     kind: EventKind.online,
@@ -45,7 +54,7 @@ void main() {
   });
 
   DayCubit buildCubit({DateTime? initialDate}) => DayCubit(
-    watchEventsByDate: WatchEventsByDate(repository),
+    watchEventsBetween: WatchEventsBetween(repository),
     createEvent: CreateEvent(repository),
     updateEvent: UpdateEvent(repository),
     deleteEvent: DeleteEvent(repository),
@@ -53,9 +62,22 @@ void main() {
   );
 
   void stubEmpty() {
-    when(() => repository.watchByDate(any())).thenAnswer(
+    when(() => repository.watchBetween(any(), any())).thenAnswer(
       (_) => const Stream.empty(),
     );
+  }
+
+  /// สัปดาห์ของ 9 มิ.ย. (8–14) และสัปดาห์ถัดไป (15–21)
+  void stubWeeks(
+    Stream<List<Event>> Function() thisWeek, [
+    Stream<List<Event>> Function()? nextWeek,
+  ]) {
+    when(
+      () => repository.watchBetween(_june8, _june14),
+    ).thenAnswer((_) => thisWeek());
+    when(
+      () => repository.watchBetween(_june15, _june21),
+    ).thenAnswer((_) => nextWeek?.call() ?? const Stream.empty());
   }
 
   group('สถานะเริ่มต้น', () {
@@ -74,7 +96,7 @@ void main() {
     test('ไม่ได้ระบุวันมา ใช้วันปัจจุบันแบบตัดเวลาออก', () {
       stubEmpty();
       final cubit = DayCubit(
-        watchEventsByDate: WatchEventsByDate(repository),
+        watchEventsBetween: WatchEventsBetween(repository),
         createEvent: CreateEvent(repository),
         updateEvent: UpdateEvent(repository),
         deleteEvent: DeleteEvent(repository),
@@ -86,20 +108,18 @@ void main() {
   });
 
   blocTest<DayCubit, DayState>(
-    'start() แล้วนัดของวันนั้นไหลเข้ามา',
-    setUp: () {
-      when(() => repository.watchByDate(_june9)).thenAnswer(
-        (_) => Stream.fromIterable([
-          <Event>[],
-          [_event()],
-        ]),
-      );
-    },
+    'start() แล้วนัดของทั้งสัปดาห์ (จันทร์–อาทิตย์) ไหลเข้ามา',
+    setUp: () => stubWeeks(
+      () => Stream.fromIterable([
+        <Event>[],
+        [_event()],
+      ]),
+    ),
     build: buildCubit,
     act: (cubit) => cubit.start(),
     expect: () => [
-      DayState(date: _june9, events: const []),
-      DayState(date: _june9, events: [_event()]),
+      DayState(date: _june9, weekEvents: const []),
+      DayState(date: _june9, weekEvents: [_event()]),
     ],
   );
 
@@ -110,20 +130,53 @@ void main() {
     act: (cubit) => cubit
       ..start()
       ..start(),
-    verify: (_) => verify(() => repository.watchByDate(_june9)).called(1),
+    verify: (_) =>
+        verify(() => repository.watchBetween(_june8, _june14)).called(1),
   );
+
+  group('events', () {
+    test('ยังไม่ได้ข้อมูลของสัปดาห์เป็น null ไม่ใช่รายการว่าง', () {
+      expect(DayState(date: _june9).events, isNull);
+    });
+
+    test('เหลือเฉพาะนัดของวันที่เปิดอยู่ ตามลำดับเดิม', () {
+      final state = DayState(
+        date: _june10,
+        weekEvents: [
+          _event(id: 'a'),
+          _event(id: 'b', date: _june10),
+          _event(id: 'c', date: DateTime(2026, 6, 10, 9)),
+          _event(id: 'd', date: _june14),
+        ],
+      );
+
+      expect([for (final e in state.events!) e.id], ['b', 'c']);
+    });
+  });
 
   group('selectDate', () {
     blocTest<DayCubit, DayState>(
-      'เปลี่ยนวันแล้วรายการนัดถูกล้าง ไม่ใช่ค้างของวันเดิมไว้',
-      setUp: () {
-        when(() => repository.watchByDate(_june9)).thenAnswer(
-          (_) => Stream.value([_event()]),
-        );
-        when(() => repository.watchByDate(_june10)).thenAnswer(
-          (_) => const Stream.empty(),
-        );
+      'ข้ามไปสัปดาห์อื่นแล้วรายการนัดถูกล้าง ไม่ใช่ค้างของสัปดาห์เดิมไว้',
+      setUp: () => stubWeeks(() => Stream.value([_event()])),
+      build: buildCubit,
+      act: (cubit) async {
+        cubit.start();
+        await Future<void>.delayed(Duration.zero);
+        cubit.selectDate(_june15);
       },
+      expect: () => [
+        DayState(date: _june9, weekEvents: [_event()]),
+        DayState(date: _june15),
+      ],
+      verify: (_) =>
+          verify(() => repository.watchBetween(_june15, _june21)).called(1),
+    );
+
+    blocTest<DayCubit, DayState>(
+      'วันอื่นในสัปดาห์เดียวกันได้นัดทันที ไม่ query ใหม่',
+      setUp: () => stubWeeks(
+        () => Stream.value([_event(), _event(id: 'e2', date: _june10)]),
+      ),
       build: buildCubit,
       act: (cubit) async {
         cubit.start();
@@ -131,9 +184,19 @@ void main() {
         cubit.selectDate(_june10);
       },
       expect: () => [
-        DayState(date: _june9, events: [_event()]),
-        DayState(date: _june10),
+        DayState(
+          date: _june9,
+          weekEvents: [_event(), _event(id: 'e2', date: _june10)],
+        ),
+        DayState(
+          date: _june10,
+          weekEvents: [_event(), _event(id: 'e2', date: _june10)],
+        ),
       ],
+      verify: (cubit) {
+        verify(() => repository.watchBetween(_june8, _june14)).called(1);
+        expect([for (final e in cubit.state.events!) e.id], ['e2']);
+      },
     );
 
     blocTest<DayCubit, DayState>(
@@ -144,7 +207,8 @@ void main() {
         ..start()
         ..selectDate(_june9),
       expect: () => <DayState>[],
-      verify: (_) => verify(() => repository.watchByDate(_june9)).called(1),
+      verify: (_) =>
+          verify(() => repository.watchBetween(_june8, _june14)).called(1),
     );
 
     blocTest<DayCubit, DayState>(
@@ -157,45 +221,51 @@ void main() {
       expect: () => <DayState>[],
     );
 
-    test('ค่าที่มาถึงช้าจากวันเก่าไม่ทับรายการของวันใหม่', () async {
-      // ผู้ใช้กดลูกศรรัว ๆ แล้วค่าของวันเก่าเพิ่งมาถึง ต้องไม่ไปโผล่ใต้หัว
-      // วันที่ของวันใหม่ — เทสต์นี้จับกรณีลืม cancel() สตรีมของวันเก่า
-      // ซึ่งทำให้สองวันแย่งกัน emit ทับกันไปมา
+    blocTest<DayCubit, DayState>(
+      'เลือกวันก่อน start() ฟังสัปดาห์ของวันที่เลือก ไม่ใช่วันตั้งต้น',
+      setUp: stubEmpty,
+      build: buildCubit,
+      act: (cubit) => cubit
+        ..selectDate(_june15)
+        ..start(),
+      expect: () => [DayState(date: _june15)],
+      verify: (_) {
+        verify(() => repository.watchBetween(_june15, _june21)).called(1);
+        verifyNever(() => repository.watchBetween(_june8, _june14));
+      },
+    );
+
+    test('ค่าที่มาถึงช้าจากสัปดาห์เก่าไม่ทับรายการของสัปดาห์ใหม่', () async {
+      // ผู้ใช้ปัดแถบสัปดาห์รัว ๆ แล้วค่าของสัปดาห์เก่าเพิ่งมาถึง ต้องไม่ไปโผล่
+      // ใต้วันที่ของสัปดาห์ใหม่ — เทสต์นี้จับกรณีลืม cancel() สตรีมเก่า
+      // ซึ่งทำให้สองสัปดาห์แย่งกัน emit ทับกันไปมา
       final slow = StreamController<List<Event>>();
-      when(() => repository.watchByDate(_june9)).thenAnswer((_) => slow.stream);
-      when(
-        () => repository.watchByDate(_june10),
-      ).thenAnswer((_) => const Stream.empty());
+      stubWeeks(() => slow.stream);
 
       final cubit = buildCubit()..start();
       expect(slow.hasListener, isTrue, reason: 'start() ต้อง subscribe ทันที');
-      cubit.selectDate(_june10);
+      cubit.selectDate(_june15);
       slow.add([_event()]);
       await Future<void>.delayed(Duration.zero);
 
-      expect(cubit.state, DayState(date: _june10));
+      expect(cubit.state, DayState(date: _june15));
       await slow.close();
       await cubit.close();
     });
 
-    test('เปิดวันใหม่ได้ทันทีแม้ stream วันเก่ายัง cancel ไม่เสร็จ', () async {
+    test('เปิดสัปดาห์ใหม่ได้ทันทีแม้ stream เก่ายัง cancel ไม่เสร็จ', () async {
       final cancelOld = Completer<void>();
       final oldStream = StreamController<List<Event>>(
         onCancel: () => cancelOld.future,
       );
-      when(
-        () => repository.watchByDate(_june9),
-      ).thenAnswer((_) => oldStream.stream);
-      when(
-        () => repository.watchByDate(_june10),
-      ).thenAnswer((_) => const Stream.empty());
+      stubWeeks(() => oldStream.stream);
 
       final cubit = buildCubit()..start();
       expect(oldStream.hasListener, isTrue);
 
-      cubit.selectDate(_june10);
-      verify(() => repository.watchByDate(_june10)).called(1);
-      expect(cubit.state.date, _june10);
+      cubit.selectDate(_june15);
+      verify(() => repository.watchBetween(_june15, _june21)).called(1);
+      expect(cubit.state.date, _june15);
 
       cancelOld.complete();
       await oldStream.close();
@@ -208,14 +278,25 @@ void main() {
 
     // วันนี้ตอนสร้าง cubit คือ 9 มิ.ย. (initialDate)
     blocTest<DayCubit, DayState>(
-      'เปิดวันนี้ค้างไว้ ข้ามวันแล้วเลื่อนเป็นวันใหม่ และฟังนัดของวันใหม่',
+      'เปิดวันนี้ค้างไว้ ข้ามวันแล้วเลื่อนเป็นวันใหม่',
       setUp: stubEmpty,
       build: buildCubit,
       act: (cubit) => cubit
         ..start()
         ..followToday(_june10),
       expect: () => [DayState(date: _june10)],
-      verify: (_) => verify(() => repository.watchByDate(_june10)).called(1),
+    );
+
+    blocTest<DayCubit, DayState>(
+      'ข้ามเที่ยงคืนวันอาทิตย์ เลื่อนเป็นวันจันทร์และฟังนัดของสัปดาห์ใหม่',
+      setUp: stubEmpty,
+      build: () => buildCubit(initialDate: _june14),
+      act: (cubit) => cubit
+        ..start()
+        ..followToday(_june15),
+      expect: () => [DayState(date: _june15)],
+      verify: (_) =>
+          verify(() => repository.watchBetween(_june15, _june21)).called(1),
     );
 
     blocTest<DayCubit, DayState>(

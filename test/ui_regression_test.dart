@@ -13,6 +13,7 @@ import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_date_picker.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/app_time_picker.dart';
+import 'package:chronoshifts/core/widgets/segment_toggle.dart';
 import 'package:chronoshifts/core/widgets/settings_row.dart';
 import 'package:chronoshifts/features/settings/domain/theme_preference.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
@@ -41,6 +42,7 @@ import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet
 import 'package:chronoshifts/features/time/presentation/widgets/event_time_sheet.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/schedule_bar.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/week_strip.dart';
 import 'package:chronoshifts/features/today/domain/today_digest.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:drift/native.dart';
@@ -409,7 +411,7 @@ void main() {
             tasks: const [],
             events: const [],
             date: _day,
-            today: _day,
+            now: _day,
             onShiftDate: (_) {},
             onSelectDate: (_) {},
             onOpenTask: (_) {},
@@ -1479,7 +1481,7 @@ void main() {
               tasks: const [],
               events: const [],
               date: _day,
-              today: _day,
+              now: _day,
               section: DayViewSection.events,
               onShiftDate: (_) {},
               onSelectDate: (_) {},
@@ -1495,8 +1497,10 @@ void main() {
         expect(staysWhole(tester, 'ไม่มีนัดหมายในวันนี้', 'นัดหมาย'), isTrue);
       });
 
-      testWidgets('แถบเวลาเดินทางไม่บีบคำ กว้าง $width', (tester) async {
-        _setView(tester, width: width, height: 1000, scale: 2);
+      testWidgets('Travel block ไม่หักคำ ตัดท้ายแทน กว้าง $width', (
+        tester,
+      ) async {
+        _setView(tester, width: width, height: 1400, scale: 2);
         await tester.pumpWidget(
           _app(
             DayView(
@@ -1509,7 +1513,7 @@ void main() {
                 ),
               ],
               date: _day,
-              today: _day,
+              now: _day,
               section: DayViewSection.events,
               onShiftDate: (_) {},
               onSelectDate: (_) {},
@@ -1521,10 +1525,12 @@ void main() {
         );
 
         expect(tester.takeException(), isNull);
-        expect(
-          staysWhole(tester, 'เวลาเดินทาง 45 นาที', 'เวลาเดินทาง'),
-          isTrue,
-        );
+        // บล็อกสูงตามเวลา ไม่ขยายตามตัวอักษร ข้อความจึงอยู่บรรทัดเดียวเสมอ
+        // ไม่พอก็ตัดด้วย ellipsis ไม่หักคำไทยลงบรรทัดใหม่
+        expect(lineCount(tester, 'ออกเดินทาง 08:15'), 1);
+        final leave = tester.widget<Text>(find.text('ออกเดินทาง 08:15'));
+        expect(leave.maxLines, 1);
+        expect(leave.overflow, TextOverflow.ellipsis);
       });
 
       testWidgets('กลุ่มว่างไม่บีบคำว่าโปรเจกต์ กว้าง $width', (tester) async {
@@ -2398,5 +2404,253 @@ void main() {
         lessThanOrEqualTo(tester.getRect(pickerConfirm).top),
       );
     });
+  });
+
+  group('Time ด้วยฟอนต์จริง (pop-bento ticket 06)', () {
+    int lineCount(WidgetTester tester, String text) {
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text(text).first,
+      );
+      return paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: text.length),
+          )
+          .map((box) => box.top.round())
+          .toSet()
+          .length;
+    }
+
+    // วันพฤหัสบดีที่ 31 ธันวาคม ชื่อวันกับชื่อเดือนยาวที่สุดในปี
+    final thursday = DateTime(2026, 12, 31);
+    const longName = 'ประชุมวางแผนงานไตรมาสกับทีมออกแบบและการตลาด';
+    final project = Project(
+      id: 'p1',
+      name: 'รีแบรนด์เว็บไซต์บริษัทและแอปพลิเคชัน',
+      color: 'purple',
+      createdAt: _utc,
+      updatedAt: _utc,
+    );
+    Event event(
+      String id,
+      String title,
+      Duration start,
+      Duration end, {
+      EventKind kind = EventKind.online,
+      String link = '',
+      String? projectId = 'p1',
+    }) => Event(
+      id: id,
+      title: title,
+      date: thursday,
+      start: start,
+      end: end,
+      kind: kind,
+      meetingLink: link,
+      projectId: projectId,
+      createdAt: _utc,
+      updatedAt: _utc,
+    );
+    final events = [
+      event('a', longName, const Duration(hours: 9), const Duration(hours: 12)),
+      event(
+        'b',
+        'พบลูกค้าที่สยามพารากอน',
+        const Duration(hours: 10),
+        const Duration(hours: 11),
+        kind: EventKind.onsite,
+      ),
+      event(
+        'c',
+        'คุยงานสั้น',
+        const Duration(hours: 10, minutes: 30),
+        const Duration(hours: 10, minutes: 45),
+        link: 'https://meet.example.com/c',
+      ),
+      event(
+        'd',
+        'ประชุมสรุปสปรินต์',
+        const Duration(hours: 14),
+        const Duration(hours: 15),
+        link: 'https://meet.example.com/d',
+        projectId: null,
+      ),
+      event(
+        'e',
+        'โทรหาแม่',
+        const Duration(hours: 16),
+        const Duration(hours: 16, minutes: 10),
+      ),
+    ];
+
+    Widget scaled(TextScaler scaler, Widget child) => Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: scaler),
+        child: child,
+      ),
+    );
+
+    DayView dayView(DayViewSection section) => DayView(
+      projects: [project],
+      tasks: [
+        _task(start: DateTime(2026, 12, 28), end: thursday).copyWith(
+          id: 't1',
+          title: 'ส่งแบบร่างหน้าแรกให้ลูกค้าตรวจ',
+          projectId: 'p1',
+        ),
+        _task(start: DateTime(2026, 12, 28), end: DateTime(2027, 1, 5))
+            .copyWith(id: 't2', title: 'ซื้อของขวัญปีใหม่'),
+      ],
+      events: events,
+      weekEvents: events,
+      date: thursday,
+      // ไม่ได้ดูวันนี้ ปุ่มกลับมาวันนี้ต้องหาที่ให้ด้วย
+      now: DateTime(2026, 12, 29, 10),
+      section: section,
+      onShiftDate: (_) {},
+      onSelectDate: (_) {},
+      onOpenTask: (_) {},
+      onOpenEvent: (_) {},
+      onJoinMeeting: (_) {},
+      onAddEvent: () {},
+      onAddTask: () {},
+    );
+
+    for (final (themeName, theme) in [
+      ('สว่าง', buildLightTheme()),
+      ('มืด', buildDarkTheme()),
+    ]) {
+      for (final width in [320.0, 360.0]) {
+        for (final (scaleName, scaler) in [
+          ('1.0', TextScaler.noScaling),
+          ('1.3', const TextScaler.linear(1.3)),
+          ('แบบ Android 14', const NonlinearScaler()),
+        ]) {
+          testWidgets(
+            'นัดหมาย ธีม$themeName $width × $scaleName ไม่ล้นและไม่หักคำ',
+            (tester) async {
+              _setView(tester, width: width, height: 2000);
+              await tester.pumpWidget(
+                _app(
+                  scaled(scaler, dayView(DayViewSection.events)),
+                  theme: theme,
+                ),
+              );
+              await tester.pump();
+
+              expect(tester.takeException(), isNull);
+              for (final whole in [
+                'พฤหัสบดี 31',
+                'ธันวาคม 2569',
+                'กลับมาวันนี้',
+                'มีนัดชนกัน 3 คู่',
+                'นัดหมาย',
+              ]) {
+                expect(lineCount(tester, whole), 1, reason: whole);
+              }
+              for (var day = 28; day <= 31; day++) {
+                expect(lineCount(tester, '$day'), 1, reason: '$day');
+              }
+              expect(lineCount(tester, 'พฤ'), 1);
+              // ป้าย "!" ไม่บังชื่อวันในช่องแคบ (เจอใน smoke ที่ 320 × 1.3)
+              final mark = tester.getRect(find.byType(ConflictMark));
+              final weekday = tester.getRect(
+                find.descendant(
+                  of: find.byType(WeekStrip),
+                  matching: find.text('พฤ'),
+                ),
+              );
+              // กล่องของข้อความสูงกว่าตัวอักษรจริง ยอมให้ชนมุมกล่องได้นิดเดียว
+              expect(
+                mark.bottom <= weekday.top + 2 ||
+                    mark.left >= weekday.right - 4,
+                isTrue,
+                reason: '$mark ทับ $weekday',
+              );
+              final cut = _truncated(tester);
+              for (final whole in [
+                'พฤหัสบดี 31',
+                'ธันวาคม 2569',
+                'กลับมาวันนี้',
+              ]) {
+                expect(cut, isNot(contains(whole)), reason: whole);
+              }
+              // ทุกนัดที่ชนมีป้ายหรือไอคอนเตือน ไม่ใช่สีอย่างเดียว
+              expect(
+                find.byIcon(Icons.warning_amber_rounded),
+                findsAtLeastNWidgets(3),
+              );
+              // ปุ่มเข้าประชุมยังอยู่ ถึงคอลัมน์จะแคบเหลือแค่ไอคอน
+              expect(
+                find.byIcon(Icons.videocam_rounded),
+                findsAtLeastNWidgets(1),
+              );
+            },
+          );
+
+          testWidgets(
+            'วันนี้ ธีม$themeName $width × $scaleName ไม่ล้นและไม่หักคำ',
+            (tester) async {
+              _setView(tester, width: width, height: 1400);
+              await tester.pumpWidget(
+                _app(
+                  scaled(scaler, dayView(DayViewSection.tasks)),
+                  theme: theme,
+                ),
+              );
+              await tester.pump();
+
+              expect(tester.takeException(), isNull);
+              for (final whole in ['ครบกำหนด', 'ช่วงทำงาน', 'กล่องเข้า']) {
+                expect(lineCount(tester, whole), 1, reason: whole);
+              }
+            },
+          );
+
+          testWidgets(
+            'ตัวสลับสี่ช่อง ธีม$themeName $width × $scaleName '
+            'ช่องที่เลือกอยู่ในจอ',
+            (tester) async {
+              _setView(tester, width: width, height: 400);
+              const labels = ['ไทม์ไลน์', 'วันนี้', 'นัดหมาย', 'ปฏิทิน'];
+              for (final selected in labels) {
+                await tester.pumpWidget(
+                  _app(
+                    scaled(
+                      scaler,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: SegmentToggle<String>(
+                          values: labels,
+                          selected: selected,
+                          labelOf: (label) => label,
+                          accent: timeAccent,
+                          onTap: (_) {},
+                        ),
+                      ),
+                    ),
+                    theme: theme,
+                  ),
+                );
+                await tester.pumpAndSettle();
+
+                expect(tester.takeException(), isNull, reason: selected);
+                for (final label in labels) {
+                  expect(lineCount(tester, label), 1, reason: label);
+                }
+                // ไม่เลื่อนก็ต้องเต็มแถว เลื่อนก็ต้องเต็มแถว
+                expect(
+                  tester.getSize(find.byType(SegmentToggle<String>)).width,
+                  width - 32,
+                );
+                expect(_truncated(tester), isEmpty);
+                final cell = tester.getRect(find.bySemanticsLabel(selected));
+                expect(cell.left, greaterThanOrEqualTo(0), reason: selected);
+                expect(cell.right, lessThanOrEqualTo(width), reason: selected);
+              }
+            },
+          );
+        }
+      }
+    }
   });
 }

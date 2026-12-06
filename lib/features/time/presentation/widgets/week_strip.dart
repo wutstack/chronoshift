@@ -1,0 +1,452 @@
+import 'dart:async';
+
+import 'package:chronoshifts/core/domain/calendar_month.dart';
+import 'package:chronoshifts/core/theme/app_palette.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
+import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/app_date_field.dart';
+import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+/// หัวข้อและแถบสัปดาห์จำกัดการขยายตัวอักษรที่เท่านี้ เหมือนหัวจอของ shell
+/// และตารางวันของตัวเลือกวันที่ — ขยายต่อแล้วเจ็ดช่องไม่พอวางบนจอ 320
+const _maxTextScale = 1.3;
+
+/// หัวข้อของมุมมองวันนี้/นัดหมาย: "ศุกร์ 4" คู่ "ธันวาคม 2569"
+///
+/// แตะหัวข้อแล้วเปิดปฏิทินไปวันไกล ๆ ได้ ปุ่ม "กลับมาวันนี้" อยู่ขวาเมื่อ
+/// ไม่ได้ดูวันนี้ ถ้าไม่พอวางแถวเดียวกันลงไปอยู่ใต้หัวข้อ
+class DayHeading extends StatelessWidget {
+  const DayHeading({
+    required this.date,
+    required this.today,
+    required this.onSelectDate,
+    super.key,
+  });
+
+  /// วันที่ที่เปิดอยู่
+  final DateTime date;
+
+  /// วันนี้ (ตัดเวลาออกแล้ว)
+  final DateTime today;
+  final ValueChanged<DateTime> onSelectDate;
+
+  static const _buttonGap = 12.0;
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await pickAppDate(
+      context,
+      initial: date,
+      accent: timeAccent,
+    );
+    if (picked != null) onSelectDate(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _maxTextScale,
+      child: Builder(builder: _build),
+    );
+  }
+
+  Widget _build(BuildContext context) {
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+    final isToday = date == today;
+    final titleStyle = text.headlineLarge!;
+    final monthStyle = text.titleMedium!.copyWith(
+      color: t.ink2,
+      fontWeight: FontWeight.w600,
+    );
+    final title = thaiWeekdayDay(date);
+
+    final heading = GestureDetector(
+      // screen reader ใช้ปุ่ม "เปิดปฏิทิน" ข้างใน ไม่ต้องมี action ซ้อนอีกชั้น
+      excludeFromSemantics: true,
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        hapticSelect(context);
+        unawaited(_pick(context));
+      },
+      child: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        children: [
+          // หัวข้อกับปุ่มเปิดปฏิทินเป็นคนละโหนด screen reader จะประกาศหัวข้อ
+          // เป็น heading และปุ่มเป็นปุ่ม ไม่ใช่รวมเป็นก้อนเดียว
+          Semantics(
+            container: true,
+            header: true,
+            headingLevel: 1,
+            label: [thaiSpokenDate(date), if (isToday) 'วันนี้'].join(' '),
+            excludeSemantics: true,
+            child: Text(title, style: titleStyle),
+          ),
+          Semantics(
+            container: true,
+            button: true,
+            label: 'เปิดปฏิทิน เลือกวันอื่น',
+            onTap: () => unawaited(_pick(context)),
+            excludeSemantics: true,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(thaiMonthYear(date), style: monthStyle),
+                  const SizedBox(width: 2),
+                  Icon(Icons.expand_more_rounded, size: 20, color: t.ink2),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (isToday) return heading;
+
+    final button = BackToTodayButton(onTap: () => onSelectDate(today));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final room =
+            constraints.maxWidth -
+            singleLineWidth(context, title, titleStyle) -
+            BackToTodayButton.widthOf(context) -
+            _buttonGap;
+        if (room < 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [heading, const SizedBox(height: 6), button],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: heading),
+            const SizedBox(width: _buttonGap),
+            button,
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// ปุ่ม "กลับมาวันนี้" พื้นทึบสี Today แบบเดียวกับปุ่มไปวันนี้ของไทม์ไลน์
+class BackToTodayButton extends StatelessWidget {
+  const BackToTodayButton({required this.onTap, super.key});
+
+  final VoidCallback onTap;
+
+  static const label = 'กลับมาวันนี้';
+  static const _padding = EdgeInsets.symmetric(horizontal: 16, vertical: 9);
+
+  static TextStyle _style(BuildContext context) =>
+      Theme.of(context).textTheme.labelLarge!;
+
+  /// ความกว้างของปุ่ม ณ ขนาดตัวอักษรปัจจุบัน
+  static double widthOf(BuildContext context) =>
+      singleLineWidth(context, label, _style(context)) + _padding.horizontal;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Semantics(
+      // โหนดของตัวเอง ไม่งั้นรวมเข้ากับแถวหัวข้อ TalkBack จะไฮไลต์ทั้งแถว
+      // เป็นปุ่มนี้ (เจอใน smoke)
+      container: true,
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          hapticSelect(context);
+          onTap();
+        },
+        child: MinTapTarget(
+          child: ExcludeSemantics(
+            child: Container(
+              padding: _padding,
+              decoration: BoxDecoration(
+                color: todayAccent.hex,
+                borderRadius: BorderRadius.circular(radiusChip),
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: _style(context).copyWith(color: t.inkOnAccent),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// แถบจันทร์–อาทิตย์ของสัปดาห์ที่มีวันที่เลือกอยู่
+///
+/// แตะวันเพื่อเลือก ปัดซ้าย/ขวาเพื่อเลื่อนทีละสัปดาห์ (วันที่เลือกเลื่อนไป
+/// 7 วัน) screen reader ปัดไม่ได้ ทุกช่องจึงมี action "สัปดาห์ก่อนหน้า" /
+/// "สัปดาห์ถัดไป" ให้เลือกจากเมนูแทน วันที่มีนัดชนมีป้าย "!" ที่มุม
+class WeekStrip extends StatefulWidget {
+  const WeekStrip({
+    required this.date,
+    required this.today,
+    required this.conflictDays,
+    required this.onSelectDate,
+    required this.onShiftWeek,
+    super.key,
+  });
+
+  final DateTime date;
+
+  /// วันนี้ (ตัดเวลาออกแล้ว)
+  final DateTime today;
+
+  /// วันที่มีนัดชน (ตัดเวลาออกแล้ว)
+  final Set<DateTime> conflictDays;
+  final ValueChanged<DateTime> onSelectDate;
+
+  /// เลื่อนไปเท่าจำนวนสัปดาห์ที่ส่งมา บวก = ถัดไป ลบ = ก่อนหน้า
+  final ValueChanged<int> onShiftWeek;
+
+  /// ปัดไกลกว่านี้หรือเร็วกว่านี้ถึงนับว่าตั้งใจเปลี่ยนสัปดาห์
+  static const swipeDistance = 48.0;
+  static const swipeVelocity = 350.0;
+
+  @override
+  State<WeekStrip> createState() => _WeekStripState();
+}
+
+class _WeekStripState extends State<WeekStrip> {
+  var _dragged = 0.0;
+
+  void _shift(int weeks) {
+    hapticSelect(context);
+    widget.onShiftWeek(weeks);
+  }
+
+  void _endDrag(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final distance = _dragged;
+    _dragged = 0;
+    final direction = distance.abs() >= WeekStrip.swipeDistance
+        ? distance.sign
+        : velocity.abs() >= WeekStrip.swipeVelocity
+        ? velocity.sign
+        : 0.0;
+    // ปัดไปทางซ้าย (ค่าติดลบ) = ไปสัปดาห์ถัดไป แบบเดียวกับพลิกหน้า
+    if (direction < 0) _shift(1);
+    if (direction > 0) _shift(-1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final days = weekOf(widget.date);
+    final actions = {
+      const CustomSemanticsAction(label: 'สัปดาห์ก่อนหน้า'): () => _shift(-1),
+      const CustomSemanticsAction(label: 'สัปดาห์ถัดไป'): () => _shift(1),
+    };
+
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _maxTextScale,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: (_) => _dragged = 0,
+        onHorizontalDragUpdate: (details) => _dragged += details.delta.dx,
+        onHorizontalDragEnd: _endDrag,
+        onHorizontalDragCancel: () => _dragged = 0,
+        child: Padding(
+          // เว้นที่ให้ป้าย "!" ที่ยื่นเหนือมุมช่อง ช่องว่างระหว่างช่องอยู่ใน
+          // ช่องเองครึ่งละข้าง แตะช่องว่างก็โดนวันที่ใกล้ที่สุด เป้าแตะจะได้
+          // กว้างเต็มหนึ่งในเจ็ดของแถบ
+          padding: const EdgeInsets.only(top: 6),
+          child: LayoutBuilder(
+            builder: (context, constraints) => OverflowBox(
+              // สูงเท่าแถว ไม่ใช่สูงเต็มที่ ซึ่งไม่มีขอบเมื่ออยู่ใน ListView
+              fit: OverflowBoxFit.deferToChild,
+              minWidth: constraints.maxWidth + _DayCell.gap,
+              maxWidth: constraints.maxWidth + _DayCell.gap,
+              child: Row(
+                children: [
+                  for (final day in days)
+                    Expanded(
+                      child: _DayCell(
+                        day: day,
+                        selected: day == widget.date,
+                        isToday: day == widget.today,
+                        hasConflict: widget.conflictDays.contains(day),
+                        actions: actions,
+                        onTap: () {
+                          if (day == widget.date) return;
+                          hapticSelect(context);
+                          widget.onSelectDate(day);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.day,
+    required this.selected,
+    required this.isToday,
+    required this.hasConflict,
+    required this.actions,
+    required this.onTap,
+  });
+
+  final DateTime day;
+  final bool selected;
+  final bool isToday;
+  final bool hasConflict;
+  final Map<CustomSemanticsAction, VoidCallback> actions;
+  final VoidCallback onTap;
+
+  static const _minHeight = 64.0;
+  static const _radius = 18.0;
+
+  /// ระยะห่างระหว่างช่อง อยู่ในเป้าแตะของช่องครึ่งละข้าง
+  static const gap = 6.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+    final duration = context.motion(motionNav);
+    final border = selected ? null : t.raisedBorder;
+    final weekdayStyle = text.bodySmall!.copyWith(
+      color: selected ? t.inkOnAccent : t.ink2,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    );
+    final numberStyle = text.titleSmall!.copyWith(
+      color: selected ? t.inkOnAccent : t.ink,
+      fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+      height: 1.15,
+    );
+
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: [
+        thaiSpokenDate(day),
+        if (isToday) 'วันนี้',
+        if (hasConflict) 'มีนัดชนกัน',
+      ].join(' '),
+      customSemanticsActions: actions,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedContainer(
+                margin: const EdgeInsets.symmetric(horizontal: gap / 2),
+                duration: duration,
+                curve: curveNavFill,
+                constraints: const BoxConstraints(minHeight: _minHeight),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: selected ? timeAccent.hex : t.surface,
+                  border: border == null ? null : Border.all(color: border),
+                  borderRadius: BorderRadius.circular(_radius),
+                ),
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedDefaultTextStyle(
+                      duration: duration,
+                      style: weekdayStyle,
+                      child: Text(thaiWeekdayNarrow(day), maxLines: 1),
+                    ),
+                    AnimatedDefaultTextStyle(
+                      duration: duration,
+                      style: numberStyle,
+                      child: Text('${day.day}', maxLines: 1),
+                    ),
+                    // จุดบอกวันนี้แบบเดียวกับตัวเลือกวันที่ ช่องอื่นเว้นที่
+                    // ไว้เท่ากัน ตัวเลขทุกช่องจะได้อยู่แนวเดียวกัน
+                    Container(
+                      width: 5,
+                      height: 5,
+                      margin: const EdgeInsets.only(top: 3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: !isToday
+                            ? null
+                            : selected
+                            ? t.inkOnAccent
+                            : t.accentInk(todayAccent),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // ยื่นออกนอกมุมช่องเข้าไปในช่องว่าง ช่องแคบตัวอักษรใหญ่ป้ายจะได้
+              // ไม่บังชื่อวัน (เจอใน smoke ที่ 320 × 1.3)
+              if (hasConflict)
+                const Positioned(
+                  top: -9,
+                  right: gap / 2 - 8,
+                  child: ConflictMark(),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ป้ายวงกลม "!" ของวันที่มีนัดชน — ความหมายอยู่ใน semantics ของช่องวัน
+///
+/// ขนาดคงที่ไม่ขยายตามตัวอักษร ป้ายใหญ่ขึ้นแล้วบังชื่อวันในช่องที่แคบ
+class ConflictMark extends StatelessWidget {
+  const ConflictMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final style = Theme.of(context).textTheme.labelMedium!.copyWith(
+      color: t.conflictBadgeInk,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0,
+      height: 1,
+    );
+
+    return MediaQuery.withNoTextScaling(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: t.conflictBadgeFill,
+          // ขอบสีพื้นหลังแยกป้ายออกจากช่องที่เลือกซึ่งเป็นสีสดเหมือนกัน
+          border: Border.all(color: t.bg, width: 2),
+        ),
+        child: Text('!', style: style),
+      ),
+    );
+  }
+
+  static const size = 18.0;
+}

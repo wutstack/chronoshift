@@ -381,6 +381,64 @@ void main() {
         expectText(t.ink, t.sunk, 'ปุ่มปรับเวลา');
         expectText(t.inkOnAccent, t.statusOverdueFill, 'ปุ่มบันทึกซ้อน');
       });
+
+      // ticket 06: ตัวสลับมุมมอง หัวข้อวัน แถบสัปดาห์ แถบเตือน และตาราง
+      test('ตัวสลับมุมมอง หัวข้อวัน และแถบสัปดาห์อ่านออก', () {
+        expectText(t.inkOnAccent, timeAccent.hex, 'ช่องที่เลือก');
+        expectText(t.ink2, t.raised, 'ช่องที่ไม่ได้เลือกของตัวสลับ');
+        expectText(t.ink2, t.bg, 'เดือนและปีข้างหัวข้อ');
+        expectText(t.inkOnAccent, todayAccent.hex, 'ปุ่มกลับมาวันนี้');
+        expectText(t.ink, t.surface, 'เลขวันที่ไม่ได้เลือก');
+        expectText(t.ink2, t.surface, 'ชื่อวันย่อที่ไม่ได้เลือก');
+        expectMark(t.accentInk(todayAccent), t.surface, 'จุดบอกวันนี้');
+        expectMark(t.inkOnAccent, timeAccent.hex, 'จุดวันนี้บนช่องที่เลือก');
+        expectText(t.conflictBadgeInk, t.conflictBadgeFill, 'ป้าย "!"');
+        expectMark(t.conflictBadgeFill, t.bg, 'ป้าย "!" บนพื้นหลัง');
+      });
+
+      test('แถบเตือนนัดชนและหัวหมวดนัดหมายอ่านออก', () {
+        expectText(t.statusOverdueFg, t.statusOverdueBg, 'หัวแถบเตือน');
+        expectText(t.ink, t.statusOverdueBg, 'รายละเอียดแถบเตือน');
+        expectMark(t.conflictBadgeInk, t.conflictBadgeFill, 'ไอคอนเตือน');
+        expectMark(t.statusOverdueFg, t.bg, 'ขอบแถบเตือน');
+        expectText(t.inkOnAccent, timeAccent.hex, 'ป้ายนับนัด');
+      });
+
+      test('ตารางรายชั่วโมง บล็อกนัด และ Travel block อ่านออก', () {
+        expectText(t.ink3, t.bg, 'ป้ายชั่วโมง');
+        expectMark(t.accentInk(todayAccent), t.bg, 'เส้นตอนนี้');
+        expectText(t.inkOnAccent, todayAccent.hex, 'ป้ายเวลาตอนนี้');
+        expectText(t.overdueOnInk, t.inkOnAccent, 'ป้ายชนกับบนบล็อก');
+        expectText(t.heroStripInk, t.inkOnAccent, 'ปุ่มเข้าประชุมบนบล็อก');
+        for (final color in [
+          ...projectColors,
+          inboxColor,
+          // สีที่ผู้ใช้กำหนดเอง ทุกเฉดทุก 30° ทั้งอ่อนสุด กลาง และเข้มสุด
+          for (var hue = 0.0; hue < 360; hue += 30)
+            for (final tone in [0.0, 0.5, 1.0])
+              customPaletteColor(
+                'custom-$hue-$tone',
+                customColorFrom(hue: hue, tone: tone),
+              ),
+        ]) {
+          final fill = color.hex;
+          expectText(t.inkOnFill(fill), fill, 'ข้อความในบล็อก ${color.id}');
+          expectMark(
+            t.fillEdgeOf(color) ?? fill,
+            t.bg,
+            'ขอบบล็อกบนพื้นหลัง ${color.id}',
+          );
+          // Travel block วางลายบนพื้นการ์ด
+          final ink = t.inkOf(color);
+          expectText(ink, t.surface, 'Travel block ช่องพื้น ${color.id}');
+          expectText(
+            ink,
+            over(t.surfaceOf(color), t.surface),
+            'Travel block ช่องลาย ${color.id}',
+          );
+          expectMark(ink, t.bg, 'เส้นประของ Travel block ${color.id}');
+        }
+      });
     });
   }
 }

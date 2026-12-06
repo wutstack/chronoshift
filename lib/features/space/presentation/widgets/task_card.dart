@@ -16,6 +16,9 @@ import 'package:flutter/material.dart';
 /// ไม่มีกรอบของตัวเอง กรอบเป็นของ `TaskGroupCard` รายการยาว ๆ จะได้ไม่เต็มไป
 /// ด้วยเส้นขอบกับเงาซ้อนกัน ช่วงวันที่อยู่ใต้ชื่อ ชิปสถานะอยู่ขวา ถ้าชิปทำให้
 /// ชื่องานเหลือแคบเกินไปชิปลงไปต่อท้ายวันที่ ชื่อภาษาไทยจะได้ไม่หักกลางคำ
+///
+/// มุมมองวันนี้ของ Time ใช้แถวเดียวกันโดยไม่มีช่องติ๊ก ([onToggleDone] เป็น
+/// `null`) และใช้ป้ายของวันที่เปิดดู ([chip]) แทนชิปสถานะ
 class TaskCard extends StatelessWidget {
   const TaskCard({
     required this.task,
@@ -23,12 +26,18 @@ class TaskCard extends StatelessWidget {
     required this.onToggleDone,
     required this.today,
     this.accent = spaceAccent,
+    this.chip,
     super.key,
   });
 
   final Task task;
   final VoidCallback onTap;
-  final VoidCallback onToggleDone;
+
+  /// `null` = ไม่มีช่องติ๊ก
+  final VoidCallback? onToggleDone;
+
+  /// ป้ายท้ายแถวแทนชิปสถานะของช่วงวันที่ `null` = ใช้ชิปสถานะ
+  final StatusChip? chip;
 
   /// "วันนี้" ที่หน้าจออ่านมาให้ — การ์ดห้ามอ่านนาฬิกาเอง ไม่งั้นการ์ดแต่ละใบ
   /// จะคิดคนละเวลาตอนแอปถูกเปิดค้างคร่อมเที่ยงคืน
@@ -53,6 +62,9 @@ class TaskCard extends StatelessWidget {
     final status = task.done
         ? null
         : dateStatus(task.startDate, task.endDate, today: today);
+    final custom = chip;
+    final Widget? badge =
+        custom ?? (status == null ? null : DateStatusChip(status: status));
 
     Widget info({required bool chipBelow}) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,7 +90,7 @@ class TaskCard extends StatelessWidget {
               style: text.bodySmall!.copyWith(color: t.ink2),
             ),
           ),
-        if (range != null || hasNote || (chipBelow && status != null))
+        if (range != null || hasNote || (chipBelow && badge != null))
           Padding(
             padding: const EdgeInsets.only(top: 3),
             // แต่ละส่วนขึ้นบรรทัดใหม่ทั้งก้อน ช่วงวันที่ไม่หักกลางคำ
@@ -90,35 +102,37 @@ class TaskCard extends StatelessWidget {
                 if (range != null)
                   Text(range, style: text.bodySmall!.copyWith(color: t.ink3)),
                 if (hasNote) _NoteBadge(color: t.ink2),
-                if (chipBelow && status != null) DateStatusChip(status: status),
+                if (chipBelow && badge != null) badge,
               ],
             ),
           ),
       ],
     );
 
+    final toggle = onToggleDone;
     final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 6),
-          child: TaskDoneBox(
-            done: task.done,
-            accent: accent,
-            onToggle: onToggleDone,
+        if (toggle != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: TaskDoneBox(
+              done: task.done,
+              accent: accent,
+              onToggle: toggle,
+            ),
           ),
-        ),
         Expanded(
           child: Padding(
             // บนสุด 13 ให้บรรทัดแรกอยู่แนวเดียวกับกลางช่องติ๊ก
-            padding: const EdgeInsets.fromLTRB(2, 13, 16, 12),
+            padding: EdgeInsets.fromLTRB(toggle == null ? 16 : 2, 13, 16, 12),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                if (status == null) return info(chipBelow: false);
-                final room =
-                    constraints.maxWidth -
-                    DateStatusChip.widthOf(context, status) -
-                    _chipGap;
+                if (badge == null) return info(chipBelow: false);
+                final badgeWidth =
+                    custom?.widthIn(context) ??
+                    DateStatusChip.widthOf(context, status!);
+                final room = constraints.maxWidth - badgeWidth - _chipGap;
                 if (room < scaledLength(context, _minTitleWidth)) {
                   return info(chipBelow: true);
                 }
@@ -126,7 +140,7 @@ class TaskCard extends StatelessWidget {
                   children: [
                     Expanded(child: info(chipBelow: false)),
                     const SizedBox(width: _chipGap),
-                    DateStatusChip(status: status),
+                    badge,
                   ],
                 );
               },

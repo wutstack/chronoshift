@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/segment_toggle.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
@@ -20,6 +21,7 @@ import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/week_strip.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -153,7 +155,7 @@ void main() {
             tasks: [_task()],
             events: [_event()],
             date: _today,
-            today: _today,
+            now: _today,
             onShiftDate: (_) {},
             onSelectDate: (_) {},
             onOpenTask: (_) {},
@@ -368,12 +370,14 @@ void main() {
         scale: 1,
       );
 
-      final toggle = find.byType(TimeViewToggle);
-      final topLeft = tester.getTopLeft(toggle);
-      final size = tester.getSize(toggle);
+      // ฟอนต์ของเทสต์กว้างกว่าฟอนต์จริง แถบอาจเลื่อนอยู่ ใช้ส่วนที่อยู่ในจอ
+      final segment = tester
+          .getRect(find.bySemanticsLabel('ไทม์ไลน์'))
+          .intersect(tester.getRect(find.byType(SegmentToggle<TimeView>)));
 
-      // แตะบริเวณว่างซ้ายสุดของ segment แรก ไม่ใช่บน icon/ข้อความ
-      await tester.tapAt(Offset(topLeft.dx + 25, topLeft.dy + size.height / 2));
+      // แตะบริเวณว่างซ้ายสุดของ segment แรก ไม่ใช่บนข้อความ
+      expect(segment.height, greaterThanOrEqualTo(48));
+      await tester.tapAt(Offset(segment.left + 4, segment.center.dy));
       await tester.pump();
 
       expect(selected, TimeView.gantt);
@@ -480,7 +484,7 @@ void main() {
       );
     });
 
-    appTestWidgets('ปุ่มวันก่อนหน้า/ถัดไปและเข้าประชุมมีเป้าแตะ 48px', (
+    appTestWidgets('ช่องวันสูง 48px กว้างเต็มหนึ่งในเจ็ด และเข้าประชุม 48px', (
       tester,
     ) async {
       await _pumpScaled(
@@ -490,7 +494,7 @@ void main() {
           tasks: const [],
           events: [_event()],
           date: _today,
-          today: _today,
+          now: _today,
           onShiftDate: (_) {},
           onSelectDate: (_) {},
           onOpenTask: (_) {},
@@ -500,8 +504,17 @@ void main() {
         scale: 1,
       );
 
-      _expectAtLeast48(tester, find.bySemanticsLabel('วันก่อนหน้า'));
-      _expectAtLeast48(tester, find.bySemanticsLabel('วันถัดไป'));
+      // เจ็ดช่องบนจอ 360 กว้างช่องละ 48 ไม่ได้ ช่องว่างระหว่างช่องจึงเป็น
+      // เป้าแตะของช่องข้าง ๆ แต่ละช่องได้เต็มหนึ่งในเจ็ดของแถบ
+      final strip = tester.getSize(find.byType(WeekStrip)).width;
+      final cell = tester.getSize(
+        find.descendant(
+          of: find.byType(WeekStrip),
+          matching: find.bySemanticsLabel(RegExp('^วัน')),
+        ).first,
+      );
+      expect(cell.height, greaterThanOrEqualTo(48));
+      expect(cell.width, closeTo((strip + 6) / 7, 0.01));
       _expectAtLeast48(tester, find.bySemanticsLabel('เข้าประชุม'));
     });
 
@@ -515,7 +528,7 @@ void main() {
           tasks: const [],
           events: const [],
           date: _today.add(const Duration(days: 1)),
-          today: _today,
+          now: _today,
           onShiftDate: (_) {},
           onSelectDate: (_) {},
           onOpenTask: (_) {},

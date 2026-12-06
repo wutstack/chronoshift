@@ -1,6 +1,7 @@
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/domain/calendar_month.dart';
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
@@ -18,6 +19,7 @@ import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.da
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/week_strip.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +83,25 @@ Future<void> openGantt(WidgetTester tester) async {
 }
 
 Future<void> openDay(WidgetTester tester) => openAgenda(tester);
+
+/// ไปวันถัดไปผ่านแถบสัปดาห์: แตะช่องของพรุ่งนี้ ถ้าพรุ่งนี้อยู่สัปดาห์หน้า
+/// (วันนี้เป็นวันอาทิตย์) ปัดแถบไปสัปดาห์ถัดไปก่อน
+Future<void> goToNextDay(WidgetTester tester) async {
+  final current = getIt<DayCubit>().state.date;
+  final next = DateTime(current.year, current.month, current.day + 1);
+  if (!sameWeek(current, next)) {
+    await tester.drag(find.byType(WeekStrip), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.bySemanticsLabel(RegExp('^${thaiSpokenDate(next)}')));
+  await tester.pumpAndSettle();
+}
+
+/// หัวข้อของมุมมองวันบอกว่าเป็นวันนี้ (คำอ่านของหัวข้อลงท้ายด้วย "วันนี้")
+Finder todayHeading() => find.descendant(
+  of: find.byType(DayHeading),
+  matching: find.bySemanticsLabel(RegExp(r'^วัน\S+ที่ .+ วันนี้$')),
+);
 
 /// เปิดฟอร์มนัดหมายจากปุ่ม + ที่แถบล่าง แล้วพิมพ์ชื่อให้
 Future<void> openEventForm(WidgetTester tester, String title) async {
@@ -206,25 +227,56 @@ void main() {
       expect(find.byType(DayView), findsNothing);
     });
 
+    appTestWidgets('เลื่อนตารางนัดลงแล้วสลับมุมมอง มุมมองใหม่เริ่มที่หัวข้อ', (
+      tester,
+    ) async {
+      await getIt<EventRepository>().create(
+        title: 'นัดดึก',
+        date: today(),
+        start: const Duration(hours: 21),
+        end: const Duration(hours: 22),
+        kind: EventKind.online,
+      );
+      // มุมมองวันนี้ต้องยาวพอให้ค้างตำแหน่งที่เลื่อนได้
+      // ไม่งั้นถูกตัดกลับไปบนสุดเองและเทสต์ไม่ได้ตรวจอะไร
+      for (var i = 0; i < 8; i++) {
+        await tasks.create(
+          title: 'งานที่ $i',
+          startDate: today(),
+          endDate: today(),
+        );
+      }
+      await pumpToTime(tester, view: null);
+
+      await tester.drag(find.byType(DayView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(WeekStrip),
+        findsNothing,
+        reason: 'เลื่อนแถบสัปดาห์พ้นจอไปแล้ว',
+      );
+
+      await openToday(tester);
+
+      expect(find.byType(WeekStrip), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(DayHeading)).dy,
+        greaterThanOrEqualTo(tester.getTopLeft(find.byType(DayView)).dy),
+      );
+    });
+
     appTestWidgets('กดวันนี้ซ้ำพากลับมาวันปัจจุบัน', (tester) async {
       await pumpToTime(tester, view: null);
       await openToday(tester);
 
       final todayDate = dateOnly(today());
-      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
-      await tester.pumpAndSettle();
+      await goToNextDay(tester);
       expect(getIt<DayCubit>().state.date, isNot(todayDate));
 
       await openToday(tester);
 
       expect(getIt<DayCubit>().state.date, todayDate);
-      expect(
-        find.descendant(
-          of: find.byType(DayView),
-          matching: find.text('วันนี้'),
-        ),
-        findsOneWidget,
-      );
+      expect(todayHeading(), findsOneWidget);
     });
   });
 
@@ -508,7 +560,7 @@ void main() {
       expect(getIt<TimeViewCubit>().state, TimeView.agenda);
       expect(find.byType(DayView), findsOneWidget);
       expect(find.text('สแตนด์อัพจากไทม์ไลน์'), findsOneWidget);
-      expect(find.text('09:00–10:00'), findsOneWidget);
+      expect(find.text('09:00–10:00 · ออนไลน์'), findsOneWidget);
     });
 
     appTestWidgets('สร้างนัดจากปุ่ม + แล้วโผล่ในรายการของวันนั้น', (
@@ -524,8 +576,14 @@ void main() {
 
       expect(find.text('สแตนด์อัพทีม'), findsOneWidget);
       // ค่าตั้งต้นของฟอร์มตามต้นแบบ: 09:00–10:00 ออนไลน์ โปรเจกต์ใบแรก
-      expect(find.text('09:00–10:00'), findsOneWidget);
-      expect(find.text('สุขภาพ · ออนไลน์'), findsOneWidget);
+      // บล็อกบอกโปรเจกต์ด้วยสี ชื่อโปรเจกต์อยู่ในคำอ่านของบล็อก
+      expect(find.text('09:00–10:00 · ออนไลน์'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'สแตนด์อัพทีม, 09:00 ถึง 10:00, ออนไลน์, สุขภาพ',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('ไม่มีนัดหมายในวันนี้'), findsNothing);
     });
 
@@ -536,7 +594,10 @@ void main() {
       await openDay(tester);
       await addEvent(tester, 'ไปหาหมอ');
 
-      expect(find.text('กล่องเข้า · ออนไลน์'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('ไปหาหมอ, 09:00 ถึง 10:00, ออนไลน์, กล่องเข้า'),
+        findsOneWidget,
+      );
     });
 
     appTestWidgets('นัดที่สร้างไว้อยู่แค่วันของตัวเอง เลื่อนวันแล้วหาย', (
@@ -546,30 +607,17 @@ void main() {
       await openDay(tester);
       await addEvent(tester, 'สแตนด์อัพทีม');
 
-      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
-      await tester.pumpAndSettle();
+      await goToNextDay(tester);
 
       expect(find.text('สแตนด์อัพทีม'), findsNothing);
       expect(find.text('ไม่มีนัดหมายในวันที่เลือก'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(DayView),
-          matching: find.text('วันนี้'),
-        ),
-        findsNothing,
-      );
+      expect(todayHeading(), findsNothing);
 
       await tester.tap(find.text('กลับมาวันนี้'));
       await tester.pumpAndSettle();
 
       expect(find.text('สแตนด์อัพทีม'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(DayView),
-          matching: find.text('วันนี้'),
-        ),
-        findsOneWidget,
-      );
+      expect(todayHeading(), findsOneWidget);
     });
 
     appTestWidgets('นัดใหม่เกิดในวันที่เปิดดูอยู่ ไม่ใช่วันนี้เสมอ', (
@@ -578,8 +626,7 @@ void main() {
       await pumpToTime(tester);
       await openDay(tester);
 
-      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
-      await tester.pumpAndSettle();
+      await goToNextDay(tester);
       await addEvent(tester, 'นัดพรุ่งนี้');
 
       expect(find.text('นัดพรุ่งนี้'), findsOneWidget);
@@ -720,15 +767,13 @@ void main() {
       await openToday(tester);
       expect(find.text('ไม่มีงานที่ต้องทำในวันนี้'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
-      await tester.pumpAndSettle();
+      await goToNextDay(tester);
       final tomorrow = getIt<DayCubit>().state.date;
 
       await tester.tap(find.text('เพิ่มงาน'));
       await tester.pumpAndSettle();
       expect(find.text('งานใหม่'), findsOneWidget);
-      // หัววัน + วันเริ่มกับวันจบของฟอร์มที่แสดงชื่อวันแบบสั้น
-      expect(find.text(thaiFullDate(tomorrow)), findsOneWidget);
+      // วันเริ่มกับวันจบของฟอร์มที่แสดงชื่อวันแบบสั้น
       expect(
         find.text(thaiWeekdayDate(tomorrow, today: today())),
         findsNWidgets(2),
@@ -764,11 +809,7 @@ void main() {
       await openDay(tester);
       final current = getIt<DayCubit>().state.date;
 
-      await tester.tap(
-        find.bySemanticsLabel(
-          'เปิดปฏิทิน ปัจจุบันคือ ${thaiFullDate(current)}',
-        ),
-      );
+      await tester.tap(find.bySemanticsLabel('เปิดปฏิทิน เลือกวันอื่น'));
       await tester.pumpAndSettle();
       // วันที่ 15 กับ 16 มีครบทุกเดือน และอย่างน้อยหนึ่งวันไม่ใช่วันปัจจุบัน
       final target = current.day == 15 ? 16 : 15;
@@ -839,8 +880,9 @@ void main() {
       await tapSave(tester, 'บันทึกซ้อน');
 
       // บันทึกซ้อนได้จริง และรายการวันขึ้นคำเตือนที่การ์ดทั้งสองใบ
-      expect(find.text('ชนกับ "สแตนด์อัพทีม"'), findsOneWidget);
-      expect(find.text('ชนกับ "พบลูกค้า"'), findsOneWidget);
+      expect(find.text('ชนกับ “สแตนด์อัพทีม”'), findsOneWidget);
+      expect(find.text('ชนกับ “พบลูกค้า”'), findsOneWidget);
+      expect(find.text('มีนัดชนกัน 1 คู่'), findsOneWidget);
     });
 
     appTestWidgets('ปรับเวลาไปช่วงที่ว่างแล้วบันทึกได้โดยไม่ซ้อน', (
@@ -905,8 +947,7 @@ void main() {
       await openDay(tester);
       await addEvent(tester, 'สแตนด์อัพทีม');
 
-      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
-      await tester.pumpAndSettle();
+      await goToNextDay(tester);
       await openEventForm(tester, 'นัดพรุ่งนี้');
       expect(find.text('เวลานี้ทับกับนัดเดิม'), findsNothing);
       await tapSave(tester);
@@ -924,8 +965,7 @@ void main() {
       await addEvent(tester, 'สแตนด์อัพทีม');
 
       // เปิดฟอร์มจากวันถัดไป แล้วเปลี่ยนวันในฟอร์มกลับมาวันที่มีนัด
-      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
-      await tester.pumpAndSettle();
+      await goToNextDay(tester);
       await openEventForm(tester, 'พบลูกค้า');
       expect(find.text('เวลานี้ทับกับนัดเดิม'), findsNothing);
 
@@ -948,6 +988,13 @@ void main() {
         next,
         reason: 'วันที่มุมมองวันเปิดอยู่ต้องไม่ขยับตามฟอร์ม',
       );
+
+      // วันนี้เป็นวันอาทิตย์เมื่อไหร่ วันในฟอร์มอยู่คนละสัปดาห์กับมุมมองวัน
+      // query ของฟอร์มจึงไม่ได้ใช้ร่วมกับใคร ปิดแล้ว drift ตั้ง Timer.run ไว้
+      // ต้องปิดฟอร์มและเดินเวลาก่อนจบเทสต์ (flutter-widget-test-teardown-hang)
+      await tester.tap(find.bySemanticsLabel('ปิด'));
+      await tester.pumpAndSettle();
+      await tester.pump(Duration.zero);
     });
   });
 

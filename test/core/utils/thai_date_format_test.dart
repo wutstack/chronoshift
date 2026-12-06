@@ -133,6 +133,23 @@ void main() {
       expect(thaiWeekday(DateTime(2026, 6, 9)), 'วันอังคาร');
       expect(thaiWeekday(DateTime(2026, 6, 14)), 'วันอาทิตย์');
     });
+
+    test('หัวข้อของ Time ไม่มีคำว่า "วัน" นำหน้า ทุกวันในสัปดาห์', () {
+      final week = [
+        for (var day = 30; day <= 36; day++)
+          thaiWeekdayName(DateTime(2026, 11, day)),
+      ];
+      expect(week, [
+        'จันทร์',
+        'อังคาร',
+        'พุธ',
+        'พฤหัสบดี',
+        'ศุกร์',
+        'เสาร์',
+        'อาทิตย์',
+      ]);
+      expect(thaiWeekdayDay(DateTime(2026, 12, 4)), 'ศุกร์ 4');
+    });
   });
 
   group('ข้อความของปฏิทิน', () {

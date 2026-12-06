@@ -24,7 +24,22 @@ class EventRepositoryImpl implements EventRepository {
   final Uuid _uuid;
 
   @override
-  Stream<List<Event>> watchByDate(DateTime date) => _activeOwner.bind((userId) {
+  Stream<List<Event>> watchByDate(DateTime date) =>
+      _watchWhere(_db.events.eventDate.equalsValue(dateOnly(date)));
+
+  @override
+  Stream<List<Event>> watchBetween(DateTime from, DateTime to) => _watchWhere(
+    // วันที่เก็บเป็นข้อความ YYYY-MM-DD ลำดับของข้อความจึงตรงกับลำดับของวัน
+    _db.events.eventDate.isBetweenValues(
+      const DateOnlyConverter().toSql(dateOnly(from)),
+      const DateOnlyConverter().toSql(dateOnly(to)),
+    ),
+  );
+
+  /// นัดของเจ้าของปัจจุบันที่ยังไม่ถูกลบและตรง [dates] เรียงตามวันแล้วตาม
+  /// เวลาเริ่ม โปรเจกต์ที่ถูกลบหรือเป็นของคนอื่นกลายเป็นกล่องเข้า
+  Stream<List<Event>> _watchWhere(Expression<bool> dates) =>
+      _activeOwner.bind((userId) {
     final query =
         _db.select(_db.events).join([
             leftOuterJoin(
@@ -35,11 +50,12 @@ class EventRepositoryImpl implements EventRepository {
             ),
           ])
           ..where(
-            _db.events.eventDate.equalsValue(dateOnly(date)) &
+            dates &
                 ownedBy(_db.events.userId, userId) &
                 _db.events.deletedAt.isNull(),
           )
           ..orderBy([
+            OrderingTerm.asc(_db.events.eventDate),
             OrderingTerm.asc(_db.events.startTime),
             OrderingTerm.asc(_db.events.createdAt),
           ]);

@@ -85,6 +85,17 @@ extension MotionContext on BuildContext {
 /// ความสูงมาตรฐานของ field/control ที่ต้องคงเป้าแตะอย่างน้อย 48px
 const inputControlHeight = 50.0;
 
+// ── ตารางรายชั่วโมงของมุมมองนัดหมาย ────────────────────────────
+
+/// ความสูงของหนึ่งชั่วโมงบนตาราง
+const hourHeight = 72.0;
+
+/// บล็อกนัดสูงอย่างน้อยเท่านี้ นัดสั้น ๆ จะได้ยังมีชื่อให้อ่านและแตะติด
+///
+/// spec กำหนดอย่างน้อย 44 แต่บล็อกและปุ่มเข้าประชุมในบล็อกเป็นเป้าแตะ
+/// ซึ่งแอปให้สูงอย่างน้อย 48 ทุกที่ (`MinTapTarget`)
+const hourGridMinBlock = 48.0;
+
 /// สีพื้นผิวและตัวอักษรที่ Material ColorScheme ไม่มีที่ให้เก็บ
 ///
 /// อ่านผ่าน `Theme.of(context).extension<AppTokens>()!` หรือ `context.tokens`
@@ -212,6 +223,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// เพราะเขียวมะนาวกับเหลืองต่ำกว่า 3:1 บนพื้นขาว สี่เหลี่ยมจะจางจนเห็นไม่ชัด
   Color? swatchBorderOf(PaletteColor color) => dark ? null : inkOf(color);
 
+  /// เส้นขอบของพื้นทึบสีข้อมูลบนพื้นหลังของจอ เช่น บล็อกนัดบนตารางรายชั่วโมง
+  ///
+  /// ธีมสว่างเหมือน [swatchBorderOf] ธีมมืดไม่ต้องมีขอบถ้าสีพื้นเห็นชัดอยู่แล้ว
+  /// แต่สีที่ผู้ใช้กำหนดเองแบบเข้มได้ไม่ถึง 3:1 บนพื้นเกือบดำ บล็อกจะกลืน
+  /// ไปกับพื้น จึงใช้เฉดสว่างของสีเดียวกันเป็นขอบ
+  Color? fillEdgeOf(PaletteColor color) {
+    if (!dark) return swatchBorderOf(color);
+    return contrastRatio(color.hex, bg) >= 3 ? null : color.light;
+  }
+
   /// พื้นหลังอ่อนของสีจากจานสี
   ///
   /// ธีมมืดใช้สีหลักผสมความโปร่งใสแทนเฉด soft ของธีมสว่าง เพราะเฉด soft
@@ -239,10 +260,19 @@ class AppTokens extends ThemeExtension<AppTokens> {
   ///
   /// เลือกระหว่าง [inkOnAccent] กับขาวตัวที่ contrast สูงกว่า สีสดของ Pop Bento
   /// ได้ตัวอักษรเกือบดำ ส่วนสีเข้มที่ผู้ใช้กำหนดเองได้ตัวขาว
+  ///
+  /// สีกลาง ๆ บางสีที่ผู้ใช้กำหนดเองได้ไม่ถึง 4.5:1 ทั้งกับเกือบดำและขาว
+  /// (เช่น ชมพูเข้มกลาง) กรณีนั้นใช้ดำสนิท ดำสนิทกับขาวตัวใดตัวหนึ่งผ่าน
+  /// อย่างน้อย 4.58:1 เสมอ (จุดที่สองฝั่งเท่ากัน)
   Color inkOnFill(Color fill) {
     const white = Color(0xFFFFFFFF);
-    return contrastRatio(inkOnAccent, fill) >= contrastRatio(white, fill)
+    const black = Color(0xFF000000);
+    final best = contrastRatio(inkOnAccent, fill) >= contrastRatio(white, fill)
         ? inkOnAccent
+        : white;
+    if (contrastRatio(best, fill) >= minTextContrast) return best;
+    return contrastRatio(black, fill) >= contrastRatio(white, fill)
+        ? black
         : white;
   }
 
@@ -291,6 +321,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   /// พื้นทึบของปุ่มอันตรายและชิปเวลาชน ใช้คู่กับ [inkOnAccent] ทั้งสองธีม
   Color get statusOverdueFill => _overdue;
+
+  /// พื้นทึบของป้าย "!" วันที่มีนัดชน และกล่องไอคอนของแถบเตือนนัดชน
+  ///
+  /// ธีมสว่างใช้แดงเข้มแทนสีทึบสด เพราะ [statusOverdueFill] ได้ไม่ถึง 3:1
+  /// บนพื้นสว่าง ป้ายเล็กจะจางจนไม่เห็น
+  Color get conflictBadgeFill => dark ? _overdue : statusOverdueFg;
+
+  /// "!" และไอคอนบน [conflictBadgeFill]
+  Color get conflictBadgeInk =>
+      dark ? inkOnAccent : const Color(0xFFFFFFFF);
 
   /// พื้นโปร่งของช่วงที่นัดทับกันบนแถบตาราง ขอบเป็น [statusOverdueFg]
   /// ต้องโปร่งพอให้เห็นบล็อกนัดที่อยู่ข้างใต้

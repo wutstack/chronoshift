@@ -255,6 +255,9 @@ void configureDependencies({
     ..registerLazySingleton<WatchEventsByDate>(
       () => WatchEventsByDate(getIt<EventRepository>()),
     )
+    ..registerLazySingleton<WatchEventsBetween>(
+      () => WatchEventsBetween(getIt<EventRepository>()),
+    )
     ..registerLazySingleton<CreateEvent>(
       () => CreateEvent(getIt<EventRepository>()),
     )
@@ -269,7 +272,7 @@ void configureDependencies({
     // เปิดวันไหนค้างอยู่เพื่อใช้เป็นค่าตั้งต้น
     ..registerLazySingleton<DayCubit>(
       () => DayCubit(
-        watchEventsByDate: getIt<WatchEventsByDate>(),
+        watchEventsBetween: getIt<WatchEventsBetween>(),
         createEvent: getIt<CreateEvent>(),
         updateEvent: getIt<UpdateEvent>(),
         deleteEvent: getIt<DeleteEvent>(),

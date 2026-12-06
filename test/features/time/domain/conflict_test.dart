@@ -468,4 +468,111 @@ void main() {
       expect(withConflicts(events).map((e) => e.event.id), ['a', 'b', 'c']);
     });
   });
+
+  group('conflictPairs', () {
+    test('สองนัดที่ทับกันเป็นหนึ่งคู่ พร้อมนาทีที่ทับ', () {
+      final a = event(id: 'a', start: at(10, 30), end: at(12));
+      final b = event(id: 'b', start: at(11, 30), end: at(12, 30));
+
+      final pairs = conflictPairs([b, a]);
+
+      expect(pairs, hasLength(1));
+      expect(pairs.single.first, a, reason: 'นัดที่เริ่มก่อนอยู่หน้า');
+      expect(pairs.single.second, b);
+      expect(pairs.single.minutes, 30);
+      expect(pairs.single.includesTravel, isFalse);
+    });
+
+    test('สามนัดซ้อนกันหมดเป็นสามคู่ เรียงตามนัดที่เริ่มก่อน', () {
+      final a = event(id: 'a', start: at(9), end: at(12));
+      final b = event(id: 'b', start: at(10), end: at(11));
+      final c = event(id: 'c', start: at(10, 30), end: at(11, 30));
+
+      final pairs = conflictPairs([c, b, a]);
+
+      expect(
+        [for (final p in pairs) '${p.first.id}${p.second.id}:${p.minutes}'],
+        ['ab:60', 'ac:60', 'bc:30'],
+      );
+    });
+
+    test('นัดที่เริ่มพร้อมกันคงลำดับที่ส่งมา ไม่ใช่ลำดับของ id', () {
+      // repository เรียงตามเวลาที่สร้าง ลำดับนั้นต้องอยู่ต่อ ไม่ใช่สลับตาม
+      // uuid ที่สุ่ม (เจอใน smoke: แถบเตือนขึ้น "Bravo กับ Charlie")
+      final a = event(id: 'zz-alpha');
+      final b = event(id: 'aa-bravo');
+      final c = event(id: 'mm-charlie');
+
+      final pairs = conflictPairs([a, b, c]);
+
+      expect(
+        [for (final p in pairs) '${p.first.id}/${p.second.id}'],
+        ['zz-alpha/aa-bravo', 'zz-alpha/mm-charlie', 'aa-bravo/mm-charlie'],
+      );
+      expect(conflictsOf(b, pairs), [a, c]);
+      expect(conflictsOf(c, pairs), [a, b]);
+    });
+
+    test('ต่อกันพอดีไม่ชน', () {
+      expect(
+        conflictPairs([
+          event(id: 'a', start: at(9), end: at(10)),
+          event(id: 'b', start: at(10), end: at(11)),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('เวลาเดินทางทำให้ชน นับนาทีรวมเวลาเดินทางและบอกว่ารวม', () {
+      final pairs = conflictPairs([
+        event(id: 'a', start: at(9), end: at(10)),
+        event(
+          id: 'b',
+          start: at(10),
+          end: at(11),
+          kind: EventKind.onsite,
+        ),
+      ]);
+
+      expect(pairs.single.minutes, 30);
+      expect(pairs.single.includesTravel, isTrue);
+    });
+
+    test('นัดคนละวันไม่ชน ถึงเวลาบนหน้าปัดจะทับกัน', () {
+      expect(
+        conflictPairs([
+          event(id: 'a'),
+          event(id: 'b', date: DateTime(2026, 8, 25)),
+        ]),
+        isEmpty,
+      );
+    });
+  });
+
+  group('conflictDays', () {
+    test('เฉพาะวันที่มีคู่ชน ตัดเวลาออก', () {
+      final days = conflictDays([
+        event(id: 'a', date: DateTime(2026, 8, 24, 9)),
+        event(id: 'b', date: DateTime(2026, 8, 24)),
+        event(id: 'c', date: DateTime(2026, 8, 25)),
+        event(id: 'd', date: DateTime(2026, 8, 26), start: at(13), end: at(14)),
+        event(id: 'e', date: DateTime(2026, 8, 26)),
+      ]);
+
+      expect(days, {DateTime(2026, 8, 24)});
+    });
+  });
+
+  group('conflictsOf', () {
+    test('นัดที่ชนกับนัดนี้ทุกใบ ทั้งฝั่งที่เริ่มก่อนและหลัง', () {
+      final a = event(id: 'a', start: at(9), end: at(12));
+      final b = event(id: 'b', start: at(10), end: at(11));
+      final c = event(id: 'c', start: at(10, 30), end: at(11, 30));
+      final pairs = conflictPairs([a, b, c]);
+
+      expect(conflictsOf(b, pairs), [a, c]);
+      expect(conflictsOf(c, pairs), [a, b]);
+      expect(conflictsOf(event(id: 'x'), pairs), isEmpty);
+    });
+  });
 }

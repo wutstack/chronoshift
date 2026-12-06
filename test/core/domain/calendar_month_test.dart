@@ -54,4 +54,31 @@ void main() {
     expect(addMonths(DateTime(2026, 1, 15), -1), DateTime(2025, 12));
     expect(addMonths(DateTime(2026, 3, 31), -1), DateTime(2026, 2));
   });
+
+  group('weekOf', () {
+    test('จันทร์ถึงอาทิตย์ ไม่ว่าวันที่ให้มาเป็นวันไหน', () {
+      final expected = [
+        for (var day = 30; day <= 36; day++) DateTime(2026, 11, day),
+      ];
+      for (final day in expected) {
+        expect(weekOf(day), expected, reason: '$day');
+      }
+    });
+
+    test('เวลาที่ติดมาถูกตัดออก', () {
+      final week = weekOf(DateTime(2026, 12, 4, 23, 59));
+      expect(week.first, DateTime(2026, 11, 30));
+      expect(week.last, DateTime(2026, 12, 6));
+    });
+
+    test('สัปดาห์ข้ามปี', () {
+      expect(weekOf(DateTime(2027)).first, DateTime(2026, 12, 28));
+      expect(weekOf(DateTime(2027)).last, DateTime(2027, 1, 3));
+    });
+
+    test('sameWeek เทียบจากวันจันทร์', () {
+      expect(sameWeek(DateTime(2026, 11, 30), DateTime(2026, 12, 6)), isTrue);
+      expect(sameWeek(DateTime(2026, 12, 6), DateTime(2026, 12, 7)), isFalse);
+    });
+  });
 }

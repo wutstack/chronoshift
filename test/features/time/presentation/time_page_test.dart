@@ -7,7 +7,7 @@ import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart'
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/pages/time_page.dart';
-import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/week_strip.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,6 +15,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../helpers/app_widget_fixture.dart';
+
+/// หัวข้อของมุมมองวันบอกว่าเป็นวันนี้ (คำอ่านของหัวข้อลงท้ายด้วย "วันนี้")
+Finder todayHeading() => find.descendant(
+  of: find.byType(DayHeading),
+  matching: find.bySemanticsLabel(RegExp(r'^วัน\S+ที่ .+ วันนี้$')),
+);
 
 /// วางหน้า Time เดี่ยว ๆ นอก shell เพื่อฉีด [TimePage.todayProvider] เข้าไปได้
 /// — router สร้างหน้านี้เป็น `const TimePage()` จึงส่งค่าผ่าน app_test ไม่ได้
@@ -68,21 +74,16 @@ void main() {
     getIt<TimeViewCubit>().select(TimeView.agenda);
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(of: find.byType(DayView), matching: find.text('วันนี้')),
-      findsOneWidget,
-    );
+    expect(todayHeading(), findsOneWidget);
     expect(find.text('กลับมาวันนี้'), findsNothing);
 
     now = DateTime(2026, 8, 25);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(of: find.byType(DayView), matching: find.text('วันนี้')),
-      findsNothing,
-    );
-    expect(find.text('วันจันทร์'), findsOneWidget);
+    // หัวข้อยังเป็นวันที่ 24 ที่เปิดค้างไว้ แต่ไม่ใช่ "วันนี้" แล้ว
+    expect(todayHeading(), findsNothing);
+    expect(find.text('จันทร์ 24'), findsOneWidget);
     expect(find.text('กลับมาวันนี้'), findsOneWidget);
   });
 
@@ -101,9 +102,6 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(of: find.byType(DayView), matching: find.text('วันนี้')),
-      findsOneWidget,
-    );
+    expect(todayHeading(), findsOneWidget);
   });
 }

@@ -65,7 +65,7 @@ Future<void> openEventSheet(
       defaultDate: defaultDate ?? day.state.date,
       // ฟอร์มฟังนัดของวันในฟอร์มเอง ไม่ใช่วันที่มุมมองวันเปิดอยู่ — ผู้ใช้
       // เปลี่ยนวันในฟอร์มได้ ถ้าเทียบกับวันที่เปิดค้างไว้จะตรวจชนผิดวัน
-      watchDay: day.watchEventsByDate.call,
+      watchDay: day.watchDay,
       onSave: (draft) {
         Navigator.of(sheetContext).pop();
         unawaited(save(draft));

@@ -65,6 +65,14 @@ SettingsRepositoryImpl.saveHideSub ← SubVisibilityCubit.setHidden ← _hideSub
 .\.fvm\flutter_sdk\bin\flutter.bat test test/features/today/presentation/today_page_test.dart
 ```
 
+## อาการใกล้เคียง (2026-12-06): Timer ของ drift ที่ค้างหลังปิดฟอร์มนัด
+
+อาการ: ระหว่างทำ pop-bento ticket 06 เทสต์แอปเต็มใน `time_widgets_test.dart` ที่เปิดแล้วปิดฟอร์มนัดล้มด้วยข้อความเดียวกัน log `Pending timers:` ชี้ว่าเป็น Timer ระยะศูนย์จาก `StreamQueryStore.markAsClosed` ← `ActiveOwner.bind.cleanup` ← `_EventFormSheetState.dispose`
+
+สาเหตุที่ยืนยัน: drift ใช้ query ที่ SQL กับค่าเหมือนกันร่วมกัน และตั้ง `Timer.run` ไว้ปิด query ตอนผู้ฟังคนสุดท้ายเลิกฟัง ก่อน ticket 06 ฟอร์มกับ `DayCubit` ฟัง `watchByDate` ของวันเดียวกัน ปิดฟอร์มแล้ว query ยังมีผู้ฟังจึงไม่ตั้ง Timer ticket 06 เปลี่ยน `DayCubit` ไปฟังทั้งสัปดาห์ ฟอร์มจึงเป็นผู้ฟังคนสุดท้ายของ query รายวัน ปิดฟอร์มในเฟรมสุดท้ายของเทสต์แล้ว Timer ค้าง (บนเครื่องจริงไม่มีผล Timer เดินเอง)
+
+แก้: ฟอร์มฟังผ่าน `DayCubit.watchDay` ซึ่งใช้ query ทั้งสัปดาห์ชุดเดียวกับ cubit แล้วกรองเหลือวันของฟอร์ม query จึงถูกใช้ร่วมกันอีกครั้งเมื่อวันในฟอร์มอยู่สัปดาห์ที่มุมมองวันเปิดอยู่ (กรณีปกติ) เทสต์ที่ตั้งใจเปิดฟอร์มค้างไว้ที่วันของสัปดาห์อื่นจนจบ ("เปลี่ยนวันในฟอร์มไปวันที่มีนัด" ซึ่งเป็นแบบนั้นเมื่อวันนี้เป็นวันอาทิตย์) ปิดฟอร์มแล้ว `tester.pump(Duration.zero)` ก่อนจบ
+
 ## ไฟล์ที่เกี่ยวข้อง
 
 - [TodayCubit](../../lib/features/today/presentation/cubit/today_cubit.dart)

@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
+import 'package:chronoshifts/core/widgets/page_enter.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
@@ -18,17 +19,21 @@ import 'package:chronoshifts/features/time/presentation/widgets/event_sheet_laun
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/join_meeting.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
+import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-/// Lens Time — ไทม์ไลน์ (ticket 07) และมุมมองรายวัน (ticket 08)
+/// Lens Time — ตัวสลับมุมมองอยู่แถวของตัวเองใต้หัวจอ แล้วตามด้วยเนื้อของ
+/// มุมมองนั้น หัวข้อใหญ่อยู่ในเนื้อของแต่ละมุมมอง ไม่ใช่บนหัวจอของ shell
+/// เพราะวันนี้/นัดหมายใช้วันที่เป็นหัวข้อ (pop-bento ticket 06)
 class TimePage extends StatefulWidget {
   const TimePage({super.key, this.todayProvider});
 
-  /// ทางให้เทสต์ตรึง "วันนี้" ได้ เหมือน `SpacePage`
+  /// ทางให้เทสต์ตรึง "ตอนนี้" ได้ เหมือน `SpacePage`
   ///
-  /// ของจริงอ่านนาฬิกาทุกครั้งที่วาดจอ ไม่เคย cache
+  /// ของจริงอ่านนาฬิกาของ Today ซึ่งเดินทุกนาทีและอ่านใหม่ตอนแอปกลับมา
+  /// ไม่เคย cache
   final DateTime Function()? todayProvider;
 
   @override
@@ -70,6 +75,8 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
     final projectsState = context.watch<ProjectsCubit>().state;
     final tasksState = context.watch<TasksCubit>().state;
     final view = context.watch<TimeViewCubit>().state;
+    final now =
+        widget.todayProvider?.call() ?? context.watch<TodayCubit>().state.now;
 
     if (projectsState is! ProjectsLoaded || tasksState is! TasksLoaded) {
       return const SizedBox.shrink();
@@ -81,36 +88,48 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
           current: view,
           onSelect: (value) {
             if (value == TimeView.today) {
-              context.read<DayCubit>().selectDate(_today);
+              context.read<DayCubit>().selectDate(dateOnly(now));
             }
             context.read<TimeViewCubit>().select(value);
           },
         ),
         Expanded(
-          child: switch (view) {
-            TimeView.gantt => _gantt(
-              projectsState.projects,
-              tasksState.tasks,
-            ),
-            TimeView.today => _day(
-              projectsState.projects,
-              tasksState.tasks,
-              DayViewSection.tasks,
-            ),
-            TimeView.agenda => _day(
-              projectsState.projects,
-              tasksState.tasks,
-              DayViewSection.events,
-            ),
-          },
+          child: PageEnter(
+            trigger: view,
+            child: switch (view) {
+              TimeView.gantt => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _ViewTitle(Lens.time),
+                  Expanded(
+                    child: _gantt(
+                      projectsState.projects,
+                      tasksState.tasks,
+                      dateOnly(now),
+                    ),
+                  ),
+                ],
+              ),
+              TimeView.today => _day(
+                projectsState.projects,
+                tasksState.tasks,
+                DayViewSection.tasks,
+                now,
+              ),
+              TimeView.agenda => _day(
+                projectsState.projects,
+                tasksState.tasks,
+                DayViewSection.events,
+                now,
+              ),
+            },
+          ),
         ),
       ],
     );
   }
 
-  DateTime get _today => widget.todayProvider?.call() ?? today();
-
-  Widget _gantt(List<Project> projects, List<Task> tasks) {
+  Widget _gantt(List<Project> projects, List<Task> tasks, DateTime today) {
     final dated = tasks.any((t) => t.startDate != null || t.endDate != null);
     if (projects.isEmpty && !dated) {
       return EmptyState(
@@ -128,7 +147,7 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
     return GanttView(
       projects: projects,
       tasks: tasks,
-      today: _today,
+      today: today,
       onOpenProject: (project) => _openInSpace(project.id),
       onOpenTask: (task) => _openInSpace(task.projectId),
     );
@@ -138,16 +157,21 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
     List<Project> projects,
     List<Task> tasks,
     DayViewSection section,
+    DateTime now,
   ) {
     final day = context.watch<DayCubit>();
 
     return DayView(
+      // มุมมองละรายการ สลับมุมมองแล้วเริ่มที่หัวข้อ ไม่ค้างตำแหน่งที่เลื่อน
+      // ตารางนัดลงไปไว้ ซึ่งทำให้หัวข้อของมุมมองใหม่โผล่มาครึ่งเดียว
+      key: ValueKey(section),
       projects: projects,
       tasks: tasks,
       events: day.state.events,
+      weekEvents: day.state.weekEvents,
       section: section,
       date: day.state.date,
-      today: _today,
+      now: now,
       onShiftDate: day.shiftDate,
       onSelectDate: day.selectDate,
       onOpenTask: (task) => _openInSpace(task.projectId),
@@ -158,6 +182,33 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
       onAddTask: () =>
           unawaited(openTaskSheet(context, defaultDate: day.state.date)),
       onJoinMeeting: (uri) => unawaited(joinMeeting(context, uri)),
+    );
+  }
+}
+
+/// หัวข้อใหญ่ของมุมมองที่ไม่มีวันที่เป็นหัวข้อ (ไทม์ไลน์)
+class _ViewTitle extends StatelessWidget {
+  const _ViewTitle(this.lens);
+
+  final Lens lens;
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Semantics(
+          header: true,
+          headingLevel: 1,
+          child: Text(
+            lens.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.headlineLarge,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -22,3 +22,19 @@ List<DateTime?> monthGrid(DateTime month) {
     for (var i = 0; i < trailing; i++) null,
   ];
 }
+
+/// วันจันทร์ถึงอาทิตย์ของสัปดาห์ที่มี [date] อยู่ ตัดเวลาออกแล้ว
+///
+/// นับวันตามปฏิทินด้วย [DateTime.new] ไม่ใช่บวก 24 ชั่วโมง วันที่ข้ามช่วง
+/// เปลี่ยนเวลาออมแสงจะได้เที่ยงคืนของวันถัดไปจริง ไม่ใช่ 23:00 ของวันเดิม
+List<DateTime> weekOf(DateTime date) {
+  // DateTime.weekday: จันทร์ = 1 … อาทิตย์ = 7
+  final monday = DateTime(date.year, date.month, date.day - (date.weekday - 1));
+  return [
+    for (var i = 0; i < DateTime.daysPerWeek; i++)
+      DateTime(monday.year, monday.month, monday.day + i),
+  ];
+}
+
+/// [a] กับ [b] อยู่สัปดาห์เดียวกัน (จันทร์–อาทิตย์) ไหม
+bool sameWeek(DateTime a, DateTime b) => weekOf(a).first == weekOf(b).first;
