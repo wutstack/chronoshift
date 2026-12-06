@@ -401,6 +401,8 @@ void main() {
             projectId: any(named: 'projectId'),
             meetingLink: any(named: 'meetingLink'),
             travelMinutes: any(named: 'travelMinutes'),
+            reminderMinutes: any(named: 'reminderMinutes'),
+            alarm: any(named: 'alarm'),
           ),
         ).thenAnswer((_) async => _event());
       },
@@ -423,6 +425,8 @@ void main() {
           projectId: 'p1',
           meetingLink: '',
           travelMinutes: 30,
+          reminderMinutes: 15,
+          alarm: false,
         ),
       ).called(1),
     );

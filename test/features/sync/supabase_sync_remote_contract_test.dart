@@ -212,6 +212,8 @@ void main() {
           kind: 'online',
           meetingLink: '',
           travelMinutes: 30,
+          reminderMinutes: 45,
+          alarm: true,
           createdAt: now,
           updatedAt: now,
         ),
@@ -230,6 +232,8 @@ void main() {
           note: '',
           status: 'active',
           icon: 'netflix',
+          reminderDays: 7,
+          lastBilledDate: DateTime(2026, 12, 5),
           createdAt: now,
           updatedAt: now,
         ),
@@ -247,6 +251,43 @@ void main() {
         null,
       )).projects.singleWhere((row) => row.id == subId);
       expect(pulledSub.icon, 'netflix');
+      expect(pulledSub.reminderDays, 7);
+      expect(pulledSub.lastBilledDate, DateTime(2026, 12, 5));
+
+      final eventId = rows[SyncTable.events]!.id;
+      final pulledEvent = (await remote.pullSince(
+        SyncTable.events,
+        null,
+      )).projects.singleWhere((row) => row.id == eventId);
+      expect(pulledEvent.reminderMinutes, 45);
+      expect(pulledEvent.alarm, isTrue);
+
+      // ตั้งไม่เตือนแล้วซิงก์ต้องได้ null กลับมา ไม่ใช่ค่าตั้งต้นของคอลัมน์
+      final eventWithoutReminder = SyncProject(
+        id: eventId,
+        userId: userId,
+        projectId: projectId,
+        title: 'event',
+        eventDate: now,
+        startTime: const Duration(hours: 9),
+        endTime: const Duration(hours: 10),
+        kind: 'online',
+        meetingLink: '',
+        travelMinutes: 30,
+        alarm: false,
+        createdAt: now,
+        updatedAt: now.add(const Duration(minutes: 1)),
+      );
+      final pushedEvent = await remote.push(SyncTable.events, [
+        eventWithoutReminder,
+      ]);
+      expect(pushedEvent.single.isAccepted, isTrue);
+      final eventAfterClear = (await remote.pullSince(
+        SyncTable.events,
+        null,
+      )).projects.singleWhere((row) => row.id == eventId);
+      expect(eventAfterClear.reminderMinutes, isNull);
+      expect(eventAfterClear.alarm, isFalse);
 
       final cleared = SyncProject(
         id: subId,
@@ -274,6 +315,8 @@ void main() {
         null,
       )).projects.singleWhere((row) => row.id == cleared.id);
       expect(afterClear.icon, isNull);
+      expect(afterClear.reminderDays, isNull);
+      expect(afterClear.lastBilledDate, isNull);
     },
     skip: skip,
   );

@@ -2,12 +2,7 @@ import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/features/reminders/domain/reminder.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
-
-/// นาทีที่เตือนก่อนนัด
-///
-/// ticket 01 ใช้ค่าเดียวกับทุกนัด ticket 05 เปลี่ยนเป็นค่ารายนัด
-/// (`Event.reminderMinutes`) และค่าตั้งต้นจากหน้าตั้งค่า
-const defaultEventReminderMinutes = 15;
+import 'package:chronoshifts/features/time/domain/event_reminder_rules.dart';
 
 /// จัดคิวการเตือนล่วงหน้าไม่เกินนี้ (rolling window — ADR-0010)
 const reminderWindow = Duration(days: 14);
@@ -71,6 +66,8 @@ List<Reminder> upcomingReminders({
   final end = now.add(window);
   final reminders =
       [
+          // ยังเตือนทุกนัดเท่ากัน ticket 05 เปลี่ยนเป็น `event.reminderMinutes`
+          // พร้อมช่องในฟอร์มนัด
           for (final event in events)
             eventReminder(event, minutes: defaultEventReminderMinutes),
         ].where((r) => r.fireAt.isAfter(now) && !r.fireAt.isAfter(end)).toList()

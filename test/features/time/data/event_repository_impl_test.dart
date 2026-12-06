@@ -312,4 +312,55 @@ void main() {
       throwsFormatException,
     );
   });
+
+  group('ช่องเตือน (v9)', () {
+    final day = DateTime(2026, 6, 9);
+
+    test('ไม่ระบุ ได้เตือนก่อน 15 นาทีและไม่ปลุก', () async {
+      final created = await create();
+
+      expect(created.reminderMinutes, 15);
+      expect(created.alarm, isFalse);
+      final read = (await events.watchByDate(day).first).single;
+      expect(read.reminderMinutes, 15);
+      expect(read.alarm, isFalse);
+    });
+
+    test('เก็บไม่เตือน (null) กับปลุก แล้วอ่านกลับได้', () async {
+      await events.create(
+        title: 'สอบ',
+        date: day,
+        start: _nine,
+        end: _ten,
+        kind: EventKind.onsite,
+        reminderMinutes: null,
+        alarm: true,
+      );
+
+      final read = (await events.watchByDate(day).first).single;
+      expect(read.reminderMinutes, isNull);
+      expect(read.alarm, isTrue);
+    });
+
+    test('แก้ช่องเตือนได้ แก้ช่องอื่นผ่าน copyWith ค่าเตือนไม่หาย', () async {
+      final created = await create();
+
+      await events.update(created.copyWith(reminderMinutes: 60, alarm: true));
+      final changed = (await events.watchByDate(day).first).single;
+      expect(changed.reminderMinutes, 60);
+      expect(changed.alarm, isTrue);
+
+      await events.update(changed.copyWith(title: 'ชื่อใหม่'));
+      final renamed = (await events.watchByDate(day).first).single;
+      expect(renamed.title, 'ชื่อใหม่');
+      expect(renamed.reminderMinutes, 60);
+      expect(renamed.alarm, isTrue);
+
+      await events.update(renamed.copyWith(reminderMinutes: null));
+      expect(
+        (await events.watchByDate(day).first).single.reminderMinutes,
+        isNull,
+      );
+    });
+  });
 }

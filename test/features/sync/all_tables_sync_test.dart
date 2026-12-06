@@ -715,4 +715,103 @@ void main() {
       expect(remote.cloud[SyncTable.subscriptions]!.single.icon, isNull);
     },
   );
+
+  test(
+    'reminder fields and last billed date go up and down, including null',
+    () async {
+      final otherDb = AppDatabase(NativeDatabase.memory());
+      final otherOwner = ActiveOwner('user-a');
+      final otherService = ProjectSyncService(otherDb, otherOwner, remote);
+      addTearDown(() async {
+        await otherOwner.close();
+        await otherDb.close();
+      });
+      final now = DateTime.utc(2026, 12, 7, 8);
+      await db
+          .into(db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: 'e',
+              userId: const Value('user-a'),
+              title: 'สอบ',
+              eventDate: DateTime(2026, 12, 8),
+              startTime: const Duration(hours: 9),
+              endTime: const Duration(hours: 12),
+              kind: EventKind.onsite,
+              reminderMinutes: const Value(60),
+              alarm: const Value(true),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.subscriptions)
+          .insert(
+            SubscriptionsCompanion.insert(
+              id: 's',
+              userId: const Value('user-a'),
+              name: 'Spotify',
+              category: SubCategory.music,
+              billingCycle: BillingCycle.monthly,
+              price: 149,
+              nextBillingDate: DateTime(2027, 1, 5),
+              autoRenew: const Value(false),
+              status: SubscriptionStatus.active,
+              reminderDays: const Value(3),
+              lastBilledDate: Value(DateTime(2026, 12, 5)),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      await service.syncNow();
+      final cloudEvent = remote.cloud[SyncTable.events]!.single;
+      expect(cloudEvent.reminderMinutes, 60);
+      expect(cloudEvent.alarm, isTrue);
+      final cloudSub = remote.cloud[SyncTable.subscriptions]!.single;
+      expect(cloudSub.reminderDays, 3);
+      expect(cloudSub.lastBilledDate, DateTime(2026, 12, 5));
+
+      await otherService.syncNow();
+      final otherEvent = await otherDb.select(otherDb.events).getSingle();
+      expect(otherEvent.reminderMinutes, 60);
+      expect(otherEvent.alarm, isTrue);
+      final otherSub = await otherDb.select(otherDb.subscriptions).getSingle();
+      expect(otherSub.reminderDays, 3);
+      expect(otherSub.lastBilledDate, DateTime(2026, 12, 5));
+
+      final later = now.add(const Duration(minutes: 1));
+      await (db.update(db.events)..where((e) => e.id.equals('e'))).write(
+        EventsCompanion(
+          reminderMinutes: const Value(null),
+          alarm: const Value(false),
+          updatedAt: Value(later),
+          syncPending: const Value(true),
+        ),
+      );
+      await (db.update(db.subscriptions)..where((s) => s.id.equals('s'))).write(
+        SubscriptionsCompanion(
+          reminderDays: const Value(null),
+          lastBilledDate: const Value(null),
+          updatedAt: Value(later),
+          syncPending: const Value(true),
+        ),
+      );
+      await service.syncNow();
+      await otherService.syncNow();
+
+      final clearedEvent = await otherDb.select(otherDb.events).getSingle();
+      expect(
+        clearedEvent.reminderMinutes,
+        isNull,
+        reason: 'ไม่เตือนต้องตามไปเป็น null ไม่ใช่ค่าตั้งต้นของคอลัมน์',
+      );
+      expect(clearedEvent.alarm, isFalse);
+      final clearedSub = await otherDb
+          .select(otherDb.subscriptions)
+          .getSingle();
+      expect(clearedSub.reminderDays, isNull);
+      expect(clearedSub.lastBilledDate, isNull);
+    },
+  );
 }

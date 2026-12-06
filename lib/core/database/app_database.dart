@@ -169,6 +169,17 @@ class Events extends Table {
 
   IntColumn get travelMinutes => integer().withDefault(const Constant(30))();
 
+  /// เตือนก่อนเริ่มกี่นาที (1–1440) `null` = ไม่เตือน (v9)
+  ///
+  /// ค่าตั้งต้น 15 เท่ากับฝั่ง Supabase นัดเดิมจึงเตือนเท่ากันทุกเครื่อง
+  /// ช่วงค่าตรวจที่ชั้น domain (`assertValidReminderMinutes`) ไม่ใส่ CHECK
+  /// ที่นี่เหมือน `travel_minutes`
+  IntColumn get reminderMinutes =>
+      integer().nullable().withDefault(const Constant(15))();
+
+  /// ปลุกแบบนาฬิกาแทนแจ้งเตือนธรรมดา (v9)
+  BoolColumn get alarm => boolean().withDefault(const Constant(false))();
+
   DateTimeColumn get createdAt => dateTime()();
 
   DateTimeColumn get updatedAt => dateTime()();
@@ -245,6 +256,19 @@ class Subscriptions extends Table {
   /// เครื่องที่แอปใหม่กว่าอาจซิงก์ key ที่รุ่นนี้ยังไม่มีมา ต้องเก็บไว้ได้
   TextColumn get icon => text().nullable()();
 
+  /// เตือนก่อนวันตัดเงินกี่วัน (0–30) `null` = ไม่เตือน (v9)
+  ///
+  /// ค่าตั้งต้น 1 เท่ากับฝั่ง Supabase ช่วงค่าตรวจที่ชั้น domain
+  /// (`assertValidReminderDays`)
+  IntColumn get reminderDays =>
+      integer().nullable().withDefault(const Constant(1))();
+
+  /// วันตัดเงินล่าสุดที่รู้ว่าตัดไปแล้ว `null` = ไม่รู้ (v9)
+  ///
+  /// แถวเดิมเป็น `null` เพราะย้อนรู้ไม่ได้ว่ารอบไหนตัดจริง
+  TextColumn get lastBilledDate =>
+      text().map(const DateOnlyConverter()).nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 
@@ -282,7 +306,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// เพิ่มขึ้นทีละหนึ่งเมื่อ schema เปลี่ยนและต้องมี upgrade path ชัดเจน
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -358,6 +382,23 @@ class AppDatabase extends _$AppDatabase {
         // null อยู่แล้ว ไม่มีอะไรต้องส่งขึ้นไป
         if (from >= 4) {
           await m.addColumn(subscriptions, subscriptions.icon);
+        }
+      }
+      if (from < 9) {
+        // v9 เพิ่มช่องเตือนของนัดและบริการ กับวันตัดเงินล่าสุดของบริการ
+        // แถวเดิมได้ค่าตั้งต้นของคอลัมน์ (เตือน 15 นาที, ไม่ปลุก, เตือน 1 วัน,
+        // ไม่รู้วันตัดเงินล่าสุด) เท่ากับ migration ฝั่ง Supabase จึงไม่ตั้ง
+        // sync_pending ใหม่ — ไม่มีอะไรต่างจาก cloud ให้ส่งขึ้นไป
+        //
+        // เพิ่มเฉพาะตารางที่มีอยู่แล้วตอนเริ่ม (events เกิดที่ v3,
+        // subscriptions ที่ v4) ตารางที่เพิ่งสร้างด้านบนมีคอลัมน์ครบแล้ว
+        if (from >= 3) {
+          await m.addColumn(events, events.reminderMinutes);
+          await m.addColumn(events, events.alarm);
+        }
+        if (from >= 4) {
+          await m.addColumn(subscriptions, subscriptions.reminderDays);
+          await m.addColumn(subscriptions, subscriptions.lastBilledDate);
         }
       }
     },

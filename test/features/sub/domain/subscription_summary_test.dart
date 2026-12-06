@@ -1,3 +1,4 @@
+import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ Subscription _subscription({
   required DateTime nextBillingDate,
   bool autoRenew = true,
   SubscriptionStatus status = SubscriptionStatus.active,
+  DateTime? lastBilled,
 }) => Subscription(
   id: id,
   name: 'บริการ $id',
@@ -22,6 +24,7 @@ Subscription _subscription({
   updatedAt: _createdAt,
   autoRenew: autoRenew,
   status: status,
+  lastBilledDate: lastBilled,
 );
 
 void main() {
@@ -411,6 +414,197 @@ void main() {
       expect(charged(DateTime(2026, 8, 20)), 300, reason: 'เริ่มก่อนเดือนนี้');
       expect(charged(DateTime(2026, 9, 5)), 260, reason: '5–30 ก.ย.');
       expect(charged(DateTime(2026, 9, 20)), 110, reason: '20–30 ก.ย.');
+    });
+  });
+
+  group('buildSubscriptionSummary กับวันตัดเงินล่าสุด', () {
+    // ลำดับเหตุการณ์จาก smoke ของ dod-followup 01 — บริการรายเดือน
+    // ต่ออัตโนมัติทั้งหมด ยอดธ.ค. ฿603
+    final netflix = _subscription(
+      id: 'netflix',
+      cycle: BillingCycle.monthly,
+      price: 419,
+      nextBillingDate: DateTime(2026, 12, 4),
+    );
+    final icloud = _subscription(
+      id: 'icloud',
+      cycle: BillingCycle.monthly,
+      price: 35,
+      nextBillingDate: DateTime(2026, 12, 7),
+    );
+    final spotify = _subscription(
+      id: 'spotify',
+      cycle: BillingCycle.monthly,
+      price: 149,
+      nextBillingDate: DateTime(2026, 12, 5),
+    );
+
+    /// บันทึกแบบที่ฟอร์ม Subscription ทำเมื่อชุดรอบบิลเปลี่ยน: วันที่บนจอ
+    /// (รอบถัดไป) กลายเป็นวันตั้งต้นใหม่ แล้วจำวันตัดเงินล่าสุดตามกติกา
+    Subscription saveFromForm(
+      Subscription before, {
+      required bool autoRenew,
+      required DateTime today,
+    }) {
+      final after = before.copyWith(
+        autoRenew: autoRenew,
+        nextBillingDate: nextBillingDateOf(before, today: today),
+      );
+      return after.copyWith(
+        lastBilledDate: lastBilledDateAfterEdit(
+          before: before,
+          after: after,
+          today: today,
+        ),
+      );
+    }
+
+    double chargedIn(List<Subscription> subscriptions, DateTime today) =>
+        buildSubscriptionSummary(subscriptions, today: today)!.chargedThisMonth;
+
+    test('ลำดับ Spotify: ปิด → ยัง ฿603, เปิดกลับ → ยัง ฿603, '
+        'ม.ค. ไม่นับรอบ 5 ธ.ค. ซ้ำ', () {
+      final dec9 = DateTime(2026, 12, 9);
+      expect(chargedIn([netflix, spotify, icloud], dec9), 603);
+
+      final off = saveFromForm(spotify, autoRenew: false, today: dec9);
+      expect(off.nextBillingDate, DateTime(2027, 1, 5));
+      expect(off.lastBilledDate, DateTime(2026, 12, 5));
+      expect(chargedIn([netflix, off, icloud], dec9), 603);
+
+      final backOn = saveFromForm(off, autoRenew: true, today: dec9);
+      expect(backOn.nextBillingDate, DateTime(2027, 1, 5));
+      expect(backOn.lastBilledDate, DateTime(2026, 12, 5));
+      expect(chargedIn([netflix, backOn, icloud], dec9), 603);
+
+      final jan1 = DateTime(2027);
+      final january = buildSubscriptionSummary([
+        netflix,
+        backOn,
+        icloud,
+      ], today: jan1)!;
+      expect(january.chargedThisMonth, 603);
+      expect(january.chargedItemCount, 3);
+    });
+
+    test('ปิดต่ออายุค้างไว้ ม.ค. นับรอบ 5 ม.ค. ที่ยังไม่ถึง ไม่นับ 5 ธ.ค.', () {
+      final off = saveFromForm(
+        spotify,
+        autoRenew: false,
+        today: DateTime(2026, 12, 9),
+      );
+
+      expect(chargedIn([off], DateTime(2027, 1, 2)), 149);
+    });
+
+    test('ยกเลิกหลังโดนตัดเงิน ยังนับรอบนั้นในเดือนนี้ แต่ไม่นับค่าเฉลี่ย', () {
+      final cancelled = spotify.copyWith(
+        status: SubscriptionStatus.cancelled,
+        lastBilledDate: DateTime(2026, 12, 5),
+      );
+
+      final summary = buildSubscriptionSummary([
+        netflix,
+        cancelled,
+      ], today: DateTime(2026, 12, 9))!;
+      expect(summary.chargedThisMonth, 568);
+      expect(summary.chargedItemCount, 2);
+      expect(summary.averageMonthly, 419);
+      expect(summary.yearlyTotal, 419 * 12);
+    });
+
+    test(
+      'มีแต่บริการที่ยกเลิกแล้วแต่เดือนนี้โดนตัดเงิน ยังมีสรุปให้เห็นยอด',
+      () {
+        final cancelled = spotify.copyWith(
+          status: SubscriptionStatus.cancelled,
+          lastBilledDate: DateTime(2026, 12, 5),
+        );
+
+        final december = buildSubscriptionSummary([
+          cancelled,
+        ], today: DateTime(2026, 12, 9))!;
+        expect(december.chargedThisMonth, 149);
+        expect(december.chargedItemCount, 1);
+        expect(december.averageMonthly, 0);
+        expect(
+          buildSubscriptionSummary([cancelled], today: DateTime(2027, 1, 2)),
+          isNull,
+          reason: 'เดือนถัดไปไม่มีเงินออกและไม่มีบริการที่ใช้งาน',
+        );
+      },
+    );
+
+    test('วันตัดเงินล่าสุดอยู่เดือนอื่น ไม่นับ', () {
+      final off = _subscription(
+        id: 'off',
+        cycle: BillingCycle.monthly,
+        price: 149,
+        nextBillingDate: DateTime(2027, 1, 5),
+        autoRenew: false,
+        lastBilled: DateTime(2026, 11, 5),
+      );
+
+      expect(chargedIn([off], DateTime(2026, 12, 9)), 0);
+    });
+
+    test('ตรงกับรอบที่ชุดปัจจุบันนับอยู่แล้ว ไม่นับซ้ำ', () {
+      // ปิดต่ออายุในวันตัดเงินพอดี: วันตั้งต้นใหม่กับวันตัดเงินล่าสุดคือ 5 ธ.ค.
+      final dec5 = DateTime(2026, 12, 5);
+      final off = saveFromForm(spotify, autoRenew: false, today: dec5);
+      expect(off.nextBillingDate, dec5);
+      expect(off.lastBilledDate, dec5);
+
+      expect(chargedIn([off], dec5), 149);
+      expect(
+        chargedIn([off], DateTime(2026, 12, 6)),
+        149,
+        reason: 'วันถัดมารอบของชุดเลยกำหนดแล้ว นับจากวันตัดเงินล่าสุดแทน',
+      );
+
+      final renewing = spotify.copyWith(lastBilledDate: dec5);
+      expect(chargedIn([renewing], DateTime(2026, 12, 9)), 149);
+    });
+
+    test('ต่ออัตโนมัติที่ย้ายวันตัดเงินมาในเดือนเดียวกัน นับทั้งสองรอบ', () {
+      final moved = spotify.copyWith(
+        nextBillingDate: DateTime(2026, 12, 20),
+        lastBilledDate: DateTime(2026, 12, 5),
+      );
+
+      expect(chargedIn([moved], DateTime(2026, 12, 9)), 298);
+    });
+
+    test('รายปีที่ปิดต่ออายุหลังตัดเงินเดือนนี้ ยังนับรอบนั้น', () {
+      final yearly = _subscription(
+        id: 'yearly',
+        cycle: BillingCycle.yearly,
+        price: 1290,
+        nextBillingDate: DateTime(2027, 12, 3),
+        autoRenew: false,
+        lastBilled: DateTime(2026, 12, 3),
+      );
+
+      expect(chargedIn([yearly], DateTime(2026, 12, 9)), 1290);
+    });
+
+    test('รายวันคงกติกาเดิม ไม่ใช้วันตัดเงินล่าสุด', () {
+      final daily = _subscription(
+        id: 'daily',
+        cycle: BillingCycle.daily,
+        price: 10,
+        nextBillingDate: DateTime(2026, 9, 20),
+        autoRenew: false,
+        lastBilled: DateTime(2026, 9, 5),
+      );
+
+      expect(chargedIn([daily], DateTime(2026, 9, 12)), 110);
+      expect(
+        buildSubscriptionSummary([
+          daily.copyWith(status: SubscriptionStatus.cancelled),
+        ], today: DateTime(2026, 9, 12)),
+        isNull,
+      );
     });
   });
 }

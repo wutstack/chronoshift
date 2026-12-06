@@ -220,4 +220,78 @@ void main() {
       expect(await repository.watchAll().first, hasLength(1));
     });
   });
+
+  group('ช่องเตือนและวันตัดเงินล่าสุด (v9)', () {
+    test('ไม่ระบุ ได้เตือนก่อน 1 วันและไม่รู้วันตัดเงินล่าสุด', () async {
+      final created = await create();
+
+      expect(created.reminderDays, 1);
+      expect(created.lastBilledDate, isNull);
+      final read = (await repository.watchAll().first).single;
+      expect(read.reminderDays, 1);
+      expect(read.lastBilledDate, isNull);
+    });
+
+    test('เก็บไม่เตือน (null) และวันที่ตัด (0) แล้วอ่านกลับได้', () async {
+      await repository.create(
+        name: 'ไม่เตือน',
+        category: SubCategory.other,
+        billingCycle: BillingCycle.monthly,
+        price: 10,
+        nextBillingDate: DateTime(2026, 9),
+        reminderDays: null,
+      );
+      await repository.create(
+        name: 'วันที่ตัด',
+        category: SubCategory.other,
+        billingCycle: BillingCycle.monthly,
+        price: 10,
+        nextBillingDate: DateTime(2026, 9),
+        reminderDays: 0,
+      );
+
+      final read = await repository.watchAll().first;
+      expect(read.map((s) => s.reminderDays), [null, 0]);
+    });
+
+    test('เก็บวันตัดเงินล่าสุดเป็นวันที่ ตัดเวลาที่ติดมาออก', () async {
+      final created = await create();
+
+      await repository.update(
+        created.copyWith(lastBilledDate: DateTime(2026, 12, 5, 23, 59)),
+      );
+
+      final read = (await repository.watchAll().first).single;
+      expect(read.lastBilledDate, DateTime(2026, 12, 5));
+      final raw = await db
+          .customSelect('SELECT last_billed_date FROM subscriptions')
+          .getSingle();
+      expect(raw.read<String>('last_billed_date'), '2026-12-05');
+    });
+
+    test('แก้ช่องอื่นแล้วค่าเตือนกับวันตัดเงินล่าสุดไม่หาย', () async {
+      final created = await create();
+      await repository.update(
+        created.copyWith(
+          reminderDays: 7,
+          lastBilledDate: DateTime(2026, 12, 5),
+        ),
+      );
+
+      final changed = (await repository.watchAll().first).single;
+      await repository.update(changed.copyWith(price: 499));
+
+      final read = (await repository.watchAll().first).single;
+      expect(read.price, 499);
+      expect(read.reminderDays, 7);
+      expect(read.lastBilledDate, DateTime(2026, 12, 5));
+
+      await repository.update(
+        read.copyWith(reminderDays: null, lastBilledDate: null),
+      );
+      final cleared = (await repository.watchAll().first).single;
+      expect(cleared.reminderDays, isNull);
+      expect(cleared.lastBilledDate, isNull);
+    });
+  });
 }

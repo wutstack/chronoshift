@@ -1,4 +1,5 @@
 import 'package:chronoshifts/features/time/domain/conflict.dart';
+import 'package:chronoshifts/features/time/domain/event_reminder_rules.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'event.freezed.dart';
@@ -49,6 +50,14 @@ abstract class Event with _$Event {
 
     /// เวลาเดินทางของนัดออนไซต์ (นาที) — ticket 09 เอาไปใช้จริง
     @Default(defaultTravelMinutes) int travelMinutes,
+
+    /// เตือนก่อนเริ่มกี่นาที (1–1440) `null` = ไม่เตือน ดู
+    /// `assertValidReminderMinutes` นัดออนไซต์ที่เผื่อเวลาเดินทางนับจากเวลา
+    /// ออกเดินทาง
+    @Default(defaultEventReminderMinutes) int? reminderMinutes,
+
+    /// ปลุกแบบนาฬิกา (เต็มจอ เสียงดังจนกว่าจะกดหยุด) แทนแจ้งเตือนธรรมดา
+    @Default(false) bool alarm,
   }) = _Event;
 }
 

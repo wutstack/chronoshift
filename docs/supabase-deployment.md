@@ -1,6 +1,6 @@
 # Supabase schema deployment
 
-The canonical remote application schema lives in `supabase/migrations/`. Drift (schema v8) remains the canonical application-data model; do not restore the retired `spec/supabase_schema.sql`.
+The canonical remote application schema lives in `supabase/migrations/`. Drift (schema v9) remains the canonical application-data model; do not restore the retired `spec/supabase_schema.sql`.
 
 ## Verify locally
 
@@ -39,3 +39,4 @@ The other direction is safe: an older build that does not know a new column simp
 | --- | --- | --- |
 | `20260929000100_phase2_foundation.sql` | Drift v7 (sync/RLS) | all application tables |
 | `20261206000100_subscription_icon.sql` | Drift v8 (pop-bento ticket 10) | `subscriptions.icon text null` |
+| `20261206000200_reminders_and_last_billed.sql` | Drift v9 (notification ticket 02) | `events.reminder_minutes integer default 15` (null or 1–1440), `events.alarm boolean not null default false`, `subscriptions.reminder_days integer default 1` (null or 0–30), `subscriptions.last_billed_date date null` |

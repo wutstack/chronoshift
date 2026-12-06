@@ -25,6 +25,10 @@ abstract interface class EventRepository {
     String? projectId,
     String meetingLink,
     int travelMinutes,
+
+    /// เตือนก่อนเริ่มกี่นาที `null` = ไม่เตือน
+    int? reminderMinutes,
+    bool alarm,
   });
 
   /// บันทึกการแก้ไข (อัปเดต `updatedAt` ให้เอง)

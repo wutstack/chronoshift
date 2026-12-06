@@ -110,6 +110,8 @@ class SupabaseSyncRemote implements SyncRemote {
           'kind': r.kind,
           'meeting_link': r.meetingLink,
           'travel_minutes': r.travelMinutes,
+          'reminder_minutes': r.reminderMinutes,
+          'alarm': r.alarm,
         });
       case SyncTable.subscriptions:
         json.addAll({
@@ -125,6 +127,8 @@ class SupabaseSyncRemote implements SyncRemote {
           'note': r.note,
           'status': r.status,
           'icon': r.icon,
+          'reminder_days': r.reminderDays,
+          'last_billed_date': _date(r.lastBilledDate),
         });
     }
     return json;
@@ -148,6 +152,8 @@ class SupabaseSyncRemote implements SyncRemote {
     kind: j['kind'] as String?,
     meetingLink: j['meeting_link'] as String?,
     travelMinutes: j['travel_minutes'] as int?,
+    reminderMinutes: j['reminder_minutes'] as int?,
+    alarm: j['alarm'] as bool?,
     category: j['category'] as String?,
     billingCycle: j['billing_cycle'] as String?,
     price: (j['price'] as num?)?.toDouble(),
@@ -158,6 +164,8 @@ class SupabaseSyncRemote implements SyncRemote {
     autoRenew: j['auto_renew'] as bool?,
     status: j['status'] as String?,
     icon: j['icon'] as String?,
+    reminderDays: j['reminder_days'] as int?,
+    lastBilledDate: _parseDate(j['last_billed_date']),
     createdAt: DateTime.parse(j['created_at']! as String).toUtc(),
     updatedAt: DateTime.parse(j['updated_at']! as String).toUtc(),
     deletedAt: _parseTimestamp(j['deleted_at']),

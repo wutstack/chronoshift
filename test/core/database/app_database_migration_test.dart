@@ -24,7 +24,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      8,
+      9,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -66,7 +66,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      8,
+      9,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -110,7 +110,7 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      8,
+      9,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -120,6 +120,9 @@ void main() {
     expect(event.userId, isNull);
     expect(event.startTime, const Duration(hours: 9));
     expect(event.endTime, const Duration(hours: 10));
+    // v9 เพิ่มคอลัมน์ให้ตารางที่มีอยู่ตั้งแต่ v3 แถวเดิมได้ค่าตั้งต้น
+    expect(event.reminderMinutes, 15);
+    expect(event.alarm, isFalse);
 
     expect(
       () => schema.rawDatabase.execute('''
@@ -172,7 +175,7 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         db,
-        8,
+        9,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -249,14 +252,18 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       db,
-      8,
+      9,
       options: const ValidationOptions(validateDropped: true),
     );
 
     expect((await db.select(db.projects).getSingle()).userId, isNull);
     expect((await db.select(db.tasks).getSingle()).userId, isNull);
     expect((await db.select(db.events).getSingle()).userId, isNull);
-    expect((await db.select(db.subscriptions).getSingle()).userId, isNull);
+    final subscription = await db.select(db.subscriptions).getSingle();
+    expect(subscription.userId, isNull);
+    // v9 เพิ่มคอลัมน์ให้ตารางที่มีอยู่ตั้งแต่ v4 แถวเดิมได้ค่าตั้งต้น
+    expect(subscription.reminderDays, 1);
+    expect(subscription.lastBilledDate, isNull);
 
     await db.close();
   });
@@ -314,7 +321,7 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         db,
-        8,
+        9,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -349,7 +356,8 @@ void main() {
   );
 
   test(
-    'migrates v7 subscriptions to v8 without a Service icon and keeps the rest',
+    'migrates v7 subscriptions to latest without a Service icon and keeps the '
+    'rest',
     () async {
       final schema = await verifier.schemaAt(7);
       addTearDown(schema.close);
@@ -375,7 +383,7 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         db,
-        8,
+        9,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -421,6 +429,166 @@ void main() {
           db.subscriptions,
         )..where((s) => s.id.equals('guest-sub'))).getSingle()).icon,
         'netflix',
+      );
+
+      await db.close();
+    },
+  );
+
+  test(
+    'migrates v8 events and subscriptions to v9 with reminder defaults and '
+    'keeps every field and sync_pending',
+    () async {
+      final schema = await verifier.schemaAt(8);
+      addTearDown(schema.close);
+
+      schema.rawDatabase.execute('''
+      INSERT INTO projects (
+        id, user_id, name, color, start_date, end_date, created_at, updated_at,
+        deleted_at, sync_pending
+      ) VALUES
+        ('guest-project', NULL, 'Guest', '#111111', NULL, NULL,
+         '2026-08-01T00:00:00.000Z', '2026-08-01T00:00:00.000Z', NULL, 0)
+    ''');
+      schema.rawDatabase.execute('''
+      INSERT INTO events (
+        id, user_id, project_id, title, event_date, start_time, end_time, kind,
+        meeting_link, travel_minutes, created_at, updated_at, deleted_at,
+        sync_pending
+      ) VALUES
+        ('guest-event', NULL, 'guest-project', 'Guest onsite', '2026-08-02',
+         '09:00', '10:30', 'onsite', '', 45,
+         '2026-08-01T00:00:00.000Z', '2026-08-01T01:00:00.000Z', NULL, 0),
+        ('synced-event', 'user-a', NULL, 'User online', '2026-08-03',
+         '13:00', '14:00', 'online', 'meet.google.com/abc-defg-hij', 30,
+         '2026-08-01T00:00:00.000Z', '2026-08-01T02:00:00.000Z', NULL, 0),
+        ('deleted-event', 'user-a', NULL, 'Gone', '2026-08-04',
+         '08:00', '08:30', 'online', '', 30,
+         '2026-08-01T00:00:00.000Z', '2026-08-01T03:00:00.000Z',
+         '2026-08-01T03:00:00.000Z', 1)
+    ''');
+      schema.rawDatabase.execute('''
+      INSERT INTO subscriptions (
+        id, user_id, name, category, billing_cycle, price, currency,
+        next_billing_date, payment, account, auto_renew, note, status,
+        created_at, updated_at, deleted_at, sync_pending, icon
+      ) VALUES
+        ('guest-sub', NULL, 'Netflix', 'entertain', 'monthly', 419, 'THB',
+         '2026-08-05', 'card', 'me@example.com', 1, 'shared', 'active',
+         '2026-08-01T00:00:00.000Z', '2026-08-01T01:00:00.000Z', NULL, 0,
+         'netflix'),
+        ('synced-sub', 'user-a', 'Spotify', 'music', 'yearly', 1290.5, 'THB',
+         '2027-01-15', '', '', 0, '', 'cancelled',
+         '2026-08-01T00:00:00.000Z', '2026-08-01T02:00:00.000Z', NULL, 0,
+         NULL),
+        ('deleted-sub', 'user-a', 'Old', 'other', 'daily', 0, 'THB',
+         '2026-08-03', '', '', 1, '', 'active',
+         '2026-08-01T00:00:00.000Z', '2026-08-01T03:00:00.000Z',
+         '2026-08-01T03:00:00.000Z', 1, NULL)
+    ''');
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(
+        db,
+        9,
+        options: const ValidationOptions(validateDropped: true),
+      );
+
+      final events = schema.rawDatabase.select(
+        'SELECT * FROM events ORDER BY id',
+      );
+      expect(events.map((row) => row['id']), [
+        'deleted-event',
+        'guest-event',
+        'synced-event',
+      ]);
+      for (final row in events) {
+        expect(row['reminder_minutes'], 15);
+        expect(row['alarm'], 0);
+      }
+      // ไม่ตั้ง sync_pending ใหม่ — migration ฝั่ง cloud ให้ค่าตั้งต้นเดียวกัน
+      expect(events.map((row) => row['sync_pending']), [1, 0, 0]);
+
+      final guestEvent = events[1];
+      expect(guestEvent['user_id'], isNull);
+      expect(guestEvent['project_id'], 'guest-project');
+      expect(guestEvent['title'], 'Guest onsite');
+      expect(guestEvent['event_date'], '2026-08-02');
+      expect(guestEvent['start_time'], '09:00');
+      expect(guestEvent['end_time'], '10:30');
+      expect(guestEvent['kind'], 'onsite');
+      expect(guestEvent['travel_minutes'], 45);
+      expect(guestEvent['updated_at'], '2026-08-01T01:00:00.000Z');
+      final syncedEvent = events[2];
+      expect(syncedEvent['user_id'], 'user-a');
+      expect(syncedEvent['meeting_link'], 'meet.google.com/abc-defg-hij');
+      expect(events[0]['deleted_at'], '2026-08-01T03:00:00.000Z');
+
+      final subscriptions = schema.rawDatabase.select(
+        'SELECT * FROM subscriptions ORDER BY id',
+      );
+      expect(subscriptions.map((row) => row['id']), [
+        'deleted-sub',
+        'guest-sub',
+        'synced-sub',
+      ]);
+      for (final row in subscriptions) {
+        expect(row['reminder_days'], 1);
+        expect(row['last_billed_date'], isNull);
+      }
+      expect(subscriptions.map((row) => row['sync_pending']), [1, 0, 0]);
+
+      final guestSub = subscriptions[1];
+      expect(guestSub['user_id'], isNull);
+      expect(guestSub['name'], 'Netflix');
+      expect(guestSub['price'], 419);
+      expect(guestSub['next_billing_date'], '2026-08-05');
+      expect(guestSub['payment'], 'card');
+      expect(guestSub['account'], 'me@example.com');
+      expect(guestSub['auto_renew'], 1);
+      expect(guestSub['note'], 'shared');
+      expect(guestSub['icon'], 'netflix');
+      expect(guestSub['updated_at'], '2026-08-01T01:00:00.000Z');
+      final syncedSub = subscriptions[2];
+      expect(syncedSub['user_id'], 'user-a');
+      expect(syncedSub['price'], 1290.5);
+      expect(syncedSub['status'], 'cancelled');
+      expect(subscriptions[0]['deleted_at'], '2026-08-01T03:00:00.000Z');
+
+      // คอลัมน์ใหม่เขียนค่าว่างและวันที่ได้ตามชนิด
+      await (db.update(db.events)..where((e) => e.id.equals('guest-event')))
+          .write(
+            const EventsCompanion(
+              reminderMinutes: Value(null),
+              alarm: Value(true),
+            ),
+          );
+      await (db.update(db.subscriptions)
+            ..where((s) => s.id.equals('guest-sub')))
+          .write(
+            SubscriptionsCompanion(
+              reminderDays: const Value(null),
+              lastBilledDate: Value(DateTime(2026, 8, 5)),
+            ),
+          );
+      final event = await (db.select(
+        db.events,
+      )..where((e) => e.id.equals('guest-event'))).getSingle();
+      expect(event.reminderMinutes, isNull);
+      expect(event.alarm, isTrue);
+      final subscription = await (db.select(
+        db.subscriptions,
+      )..where((s) => s.id.equals('guest-sub'))).getSingle();
+      expect(subscription.reminderDays, isNull);
+      expect(subscription.lastBilledDate, DateTime(2026, 8, 5));
+      expect(
+        schema.rawDatabase
+            .select(
+              'SELECT last_billed_date FROM subscriptions '
+              "WHERE id = 'guest-sub'",
+            )
+            .single['last_billed_date'],
+        '2026-08-05',
       );
 
       await db.close();

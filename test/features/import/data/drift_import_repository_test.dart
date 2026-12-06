@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/features/export/data/drift_export_repository.dart';
 import 'package:chronoshifts/features/export/domain/repositories/export_repository.dart';
 import 'package:chronoshifts/features/import/data/drift_import_repository.dart';
+import 'package:chronoshifts/features/import/domain/repositories/import_repository.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
@@ -59,6 +60,8 @@ void main() {
               startTime: const Duration(hours: 9),
               endTime: const Duration(hours: 10),
               kind: EventKind.online,
+              reminderMinutes: const Value(null),
+              alarm: const Value(true),
               createdAt: created,
               updatedAt: updated,
               syncPending: const Value(false),
@@ -77,6 +80,8 @@ void main() {
               nextBillingDate: DateTime(2026, 10),
               status: SubscriptionStatus.active,
               icon: const Value('notion'),
+              reminderDays: const Value(0),
+              lastBilledDate: Value(DateTime(2026, 9)),
               createdAt: created,
               updatedAt: updated,
               syncPending: const Value(false),
@@ -119,6 +124,10 @@ void main() {
       expect(events.single.userId, 'target-user');
       expect(subscriptions.single.userId, 'target-user');
       expect(subscriptions.single.icon, 'notion');
+      expect(subscriptions.single.reminderDays, 0);
+      expect(subscriptions.single.lastBilledDate, DateTime(2026, 9));
+      expect(events.single.reminderMinutes, isNull);
+      expect(events.single.alarm, isTrue);
       expect(tasks.single.projectId, _uuid('project-1'));
       expect(events.single.projectId, _uuid('project-1'));
       expect(
@@ -855,6 +864,151 @@ void main() {
       expect(await db.select(db.subscriptions).get(), isEmpty);
     });
   });
+
+  group('ช่องเตือนและวันตัดเงินล่าสุด (file versions)', () {
+    late AppDatabase db;
+    late ActiveOwner owner;
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      owner = ActiveOwner('user-a');
+    });
+
+    tearDown(() async {
+      await owner.close();
+      await db.close();
+    });
+
+    Future<ImportResult> import(Map<String, dynamic> document) =>
+        DriftImportRepository(db, owner).importJson(jsonEncode(document));
+
+    for (final version in [1, 2]) {
+      test('version $version file gets the v9 defaults, '
+          'even if the fields are present', () async {
+        final result = await import(
+          _document(
+            version: version,
+            events: [
+              _event(
+                  id: _uuid('v$version-event'),
+                  updatedAt: '2026-09-02T00:00:00.000Z',
+                )
+                ..['reminder_minutes'] = null
+                ..['alarm'] = true,
+            ],
+            subscriptions: [
+              _subscription(id: _uuid('v$version-sub'))
+                ..['reminder_days'] = null
+                ..['last_billed_date'] = '2026-09-01',
+            ],
+          ),
+        );
+
+        expect(result.added, 2);
+        final event = await db.select(db.events).getSingle();
+        expect(event.reminderMinutes, 15);
+        expect(event.alarm, isFalse);
+        final subscription = await db.select(db.subscriptions).getSingle();
+        expect(subscription.reminderDays, 1);
+        expect(subscription.lastBilledDate, isNull);
+      });
+    }
+
+    test('version 3 file keeps the values as written, incl. null', () async {
+      final result = await import(
+        _document(
+          version: 3,
+          events: [
+            _v3Event(id: _uuid('quiet'), reminderMinutes: null),
+            _v3Event(id: _uuid('alarm'), reminderMinutes: 1440, alarm: true),
+            _v3Event(id: _uuid('edge'), reminderMinutes: 1),
+          ],
+          subscriptions: [
+            _v3Subscription(id: _uuid('quiet-sub'), reminderDays: null),
+            _v3Subscription(
+              id: _uuid('billing-day'),
+              reminderDays: 0,
+              lastBilledDate: '2026-12-05',
+            ),
+            _v3Subscription(id: _uuid('month-ahead'), reminderDays: 30),
+          ],
+        ),
+      );
+
+      expect(result.added, 6);
+      final events = {
+        for (final row in await db.select(db.events).get()) row.id: row,
+      };
+      expect(events[_uuid('quiet')]!.reminderMinutes, isNull);
+      expect(events[_uuid('quiet')]!.alarm, isFalse);
+      expect(events[_uuid('alarm')]!.reminderMinutes, 1440);
+      expect(events[_uuid('alarm')]!.alarm, isTrue);
+      expect(events[_uuid('edge')]!.reminderMinutes, 1);
+      final subscriptions = {
+        for (final row in await db.select(db.subscriptions).get()) row.id: row,
+      };
+      expect(subscriptions[_uuid('quiet-sub')]!.reminderDays, isNull);
+      expect(subscriptions[_uuid('quiet-sub')]!.lastBilledDate, isNull);
+      expect(subscriptions[_uuid('billing-day')]!.reminderDays, 0);
+      expect(
+        subscriptions[_uuid('billing-day')]!.lastBilledDate,
+        DateTime(2026, 12, 5),
+      );
+      expect(subscriptions[_uuid('month-ahead')]!.reminderDays, 30);
+    });
+
+    final badEvents = <String, Map<String, dynamic> Function()>{
+      'reminder_minutes 0': () => _v3Event(id: _uuid('bad'))
+        ..['reminder_minutes'] = 0,
+      'reminder_minutes 1441': () => _v3Event(id: _uuid('bad'))
+        ..['reminder_minutes'] = 1441,
+      'reminder_minutes "15"': () => _v3Event(id: _uuid('bad'))
+        ..['reminder_minutes'] = '15',
+      'reminder_minutes 15.5': () => _v3Event(id: _uuid('bad'))
+        ..['reminder_minutes'] = 15.5,
+      'alarm null': () => _v3Event(id: _uuid('bad'))..['alarm'] = null,
+      'alarm missing': () => _v3Event(id: _uuid('bad'))..remove('alarm'),
+      'alarm "true"': () => _v3Event(id: _uuid('bad'))..['alarm'] = 'true',
+    };
+    final badSubscriptions = <String, Map<String, dynamic> Function()>{
+      'reminder_days -1': () => _v3Subscription(id: _uuid('bad'))
+        ..['reminder_days'] = -1,
+      'reminder_days 31': () => _v3Subscription(id: _uuid('bad'))
+        ..['reminder_days'] = 31,
+      'reminder_days true': () => _v3Subscription(id: _uuid('bad'))
+        ..['reminder_days'] = true,
+      'last_billed_date 2026-13-01': () => _v3Subscription(id: _uuid('bad'))
+        ..['last_billed_date'] = '2026-13-01',
+      'last_billed_date with time': () => _v3Subscription(id: _uuid('bad'))
+        ..['last_billed_date'] = '2026-12-05T00:00:00.000Z',
+      'last_billed_date 20261205': () => _v3Subscription(id: _uuid('bad'))
+        ..['last_billed_date'] = 20261205,
+    };
+
+    for (final MapEntry(key: label, value: row) in {
+      for (final entry in badEvents.entries)
+        entry.key: () => _document(version: 3, events: [entry.value()]),
+      for (final entry in badSubscriptions.entries)
+        entry.key: () =>
+            _document(version: 3, subscriptions: [entry.value()]),
+    }.entries) {
+      test('version 3 rejects the whole file with $label', () async {
+        final document = row()
+          ..['projects'] = [
+            _project(
+              id: _uuid('would-have-been-valid'),
+              name: 'Valid project',
+              updatedAt: '2026-09-02T00:00:00.000Z',
+            ),
+          ];
+
+        await expectLater(import(document), throwsA(isA<FormatException>()));
+        expect(await db.select(db.projects).get(), isEmpty);
+        expect(await db.select(db.events).get(), isEmpty);
+        expect(await db.select(db.subscriptions).get(), isEmpty);
+      });
+    }
+  });
 }
 
 String _uuid(String seed) {
@@ -957,3 +1111,22 @@ Map<String, dynamic> _subscription({
   'updated_at': updatedAt,
   'deleted_at': null,
 };
+
+/// แถวนัดของไฟล์รุ่น 3 — มีช่องเตือนครบทุกแถว
+Map<String, dynamic> _v3Event({
+  required String id,
+  int? reminderMinutes = 15,
+  bool alarm = false,
+}) => _event(id: id, updatedAt: '2026-09-02T00:00:00.000Z')
+  ..['reminder_minutes'] = reminderMinutes
+  ..['alarm'] = alarm;
+
+/// แถวบริการของไฟล์รุ่น 3 — มีไอคอน ช่องเตือน และวันตัดเงินล่าสุดครบทุกแถว
+Map<String, dynamic> _v3Subscription({
+  required String id,
+  int? reminderDays = 1,
+  String? lastBilledDate,
+}) => _subscription(id: id)
+  ..['icon'] = null
+  ..['reminder_days'] = reminderDays
+  ..['last_billed_date'] = lastBilledDate;

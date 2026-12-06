@@ -1,6 +1,7 @@
 import 'package:chronoshifts/features/reminders/domain/event_reminder.dart';
 import 'package:chronoshifts/features/reminders/domain/reminder.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/domain/event_reminder_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _utc = DateTime.utc(2026, 11, 30);

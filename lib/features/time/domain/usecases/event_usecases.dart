@@ -1,6 +1,7 @@
 import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/domain/event_reminder_rules.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 
 /// เฝ้าดูนัดของวันหนึ่ง — ปล่อยค่าใหม่ทุกครั้งที่ข้อมูลของวันนั้นเปลี่ยน
@@ -37,9 +38,12 @@ class CreateEvent {
     String? projectId,
     String meetingLink = '',
     int travelMinutes = defaultTravelMinutes,
+    int? reminderMinutes = defaultEventReminderMinutes,
+    bool alarm = false,
   }) {
     assertValidTimeRange(start, end);
     assertValidTravelMinutes(travelMinutes);
+    assertValidReminderMinutes(reminderMinutes);
     return _repository.create(
       title: title.trim(),
       date: date,
@@ -49,6 +53,8 @@ class CreateEvent {
       projectId: projectId,
       meetingLink: meetingLink.trim(),
       travelMinutes: travelMinutes,
+      reminderMinutes: reminderMinutes,
+      alarm: alarm,
     );
   }
 }
@@ -62,6 +68,7 @@ class UpdateEvent {
   Future<void> call(Event event) {
     assertValidTimeRange(event.start, event.end);
     assertValidTravelMinutes(event.travelMinutes);
+    assertValidReminderMinutes(event.reminderMinutes);
     return _repository.update(
       event.copyWith(
         title: event.title.trim(),

@@ -2,6 +2,7 @@ import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/database/owner_scope.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/features/sub/domain/billing_reminder_rules.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
@@ -46,6 +47,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     String note = '',
     SubscriptionStatus status = SubscriptionStatus.active,
     String? icon,
+    int? reminderDays = defaultBillingReminderDays,
   }) async {
     final now = DateTime.now().toUtc();
     final subscription = Subscription(
@@ -61,14 +63,18 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       note: note,
       status: status,
       icon: icon,
+      reminderDays: reminderDays,
       createdAt: now,
       updatedAt: now,
     );
 
     final userId = _activeOwner.userId;
+    // toCompanion(false) ส่ง null ไปตรง ๆ — แถวแบบ data class ถือ null เป็น
+    // "ไม่ระบุ" แล้วใช้ค่าตั้งต้นของคอลัมน์ บริการที่ตั้งไม่เตือนจะกลายเป็น
+    // เตือนก่อน 1 วัน
     await _db
         .into(_db.subscriptions)
-        .insert(_toRow(subscription, userId: userId));
+        .insert(_toRow(subscription, userId: userId).toCompanion(false));
     syncWrites?.notify(userId);
     return subscription;
   }
@@ -133,6 +139,8 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     note: row.note,
     status: row.status,
     icon: row.icon,
+    reminderDays: row.reminderDays,
+    lastBilledDate: row.lastBilledDate,
     createdAt: row.createdAt.toUtc(),
     updatedAt: row.updatedAt.toUtc(),
   );
@@ -155,6 +163,11 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     note: subscription.note,
     status: subscription.status,
     icon: subscription.icon,
+    reminderDays: subscription.reminderDays,
+    lastBilledDate: switch (subscription.lastBilledDate) {
+      final date? => dateOnly(date),
+      null => null,
+    },
     createdAt: subscription.createdAt,
     updatedAt: subscription.updatedAt,
     syncPending: true,

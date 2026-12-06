@@ -32,6 +32,63 @@ DateTime billingOnOrAfter(DateTime anchor, BillingCycle cycle, DateTime day) {
       : candidate;
 }
 
+/// รอบตัดเงินรอบล่าสุดที่ไม่หลัง [day] ในชุดรอบบิลที่เริ่มจาก [anchor]
+///
+/// คู่กลับของ [billingOnOrAfter] คืน `null` เมื่อ [day] ยังไม่ถึง [anchor]
+/// คือชุดนี้ยังไม่เคยตัดเงินเลย
+DateTime? billingOnOrBefore(DateTime anchor, BillingCycle cycle, DateTime day) {
+  final start = dateOnly(anchor);
+  final target = dateOnly(day);
+  if (target.isBefore(start)) return null;
+
+  final next = billingOnOrAfter(start, cycle, target);
+  if (next == target) return target;
+
+  // รอบถัดไปอยู่หลัง [day] รอบก่อนหน้ามันหนึ่งรอบจึงเป็นรอบล่าสุดที่ถึงแล้ว
+  // (รายวันไม่มาถึงตรงนี้ เพราะรายวันมีรอบทุกวัน next จึงเท่ากับ target เสมอ)
+  final stepMonths = cycle == BillingCycle.yearly ? 12 : 1;
+  final monthsApart = (next.year - start.year) * 12 + next.month - start.month;
+  return _monthsAfter(start, monthsApart - stepMonths);
+}
+
+/// วันตัดเงินล่าสุดที่ต้องเก็บเมื่อบันทึก [after] ทับ [before] ณ [today]
+///
+/// ถ้าการบันทึกนี้ทำให้ชุดรอบบิลที่ต่ออัตโนมัติอยู่เปลี่ยนไป (ปิดต่ออายุ,
+/// ยกเลิก, เปลี่ยนรอบบิล หรือแก้วันตั้งต้น) รอบที่ตัดไปแล้วของชุดเดิมจะหาจาก
+/// [Subscription.nextBillingDate] ใหม่ไม่ได้อีก จึงจำรอบล่าสุดของชุดเดิมที่
+/// ไม่หลัง [today] ไว้ ถ้ามีวันที่จำไว้แล้วเก็บวันที่ที่ใหม่กว่า ชุดเดิมยังไม่
+/// เคยตัดเงินหรือชุดไม่เปลี่ยน ได้ค่าเดิมของ [after]
+///
+/// รายวันไม่ใช้ช่องนี้ (ยอดของเดือนคงกติกาเดิม) ชุดเดิมที่เป็นรายวันจึงไม่จำ
+/// (`docs/notification-tickets/spec.md` หัวข้อ ข้อมูล วันตัดเงินล่าสุด)
+DateTime? lastBilledDateAfterEdit({
+  required Subscription before,
+  required Subscription after,
+  required DateTime today,
+}) {
+  final kept = after.lastBilledDate;
+  final wasRenewing = renewsAutomatically(
+    autoRenew: before.autoRenew,
+    status: before.status,
+  );
+  if (!wasRenewing || before.billingCycle == BillingCycle.daily) return kept;
+
+  final sameSchedule =
+      renewsAutomatically(autoRenew: after.autoRenew, status: after.status) &&
+      after.billingCycle == before.billingCycle &&
+      dateOnly(after.nextBillingDate) == dateOnly(before.nextBillingDate);
+  if (sameSchedule) return kept;
+
+  final last = billingOnOrBefore(
+    before.nextBillingDate,
+    before.billingCycle,
+    today,
+  );
+  if (last == null) return kept;
+  if (kept != null && !dateOnly(kept).isBefore(last)) return kept;
+  return last;
+}
+
 /// บริการนี้ถูกตัดเงินต่อเองทุกรอบหรือไม่ — ใช้กับค่าที่ยังไม่ได้บันทึกได้
 bool renewsAutomatically({
   required bool autoRenew,

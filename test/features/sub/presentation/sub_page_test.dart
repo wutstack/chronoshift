@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mocktail/mocktail.dart';
 
 class _MockSubscriptionsCubit extends MockCubit<SubscriptionsState>
     implements SubscriptionsCubit {}
@@ -145,6 +146,7 @@ List<double> _opacities(WidgetTester tester) => [
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('th');
+    registerFallbackValue(_services.first);
   });
 
   group('หมวดตัดเงินถัดไป', () {
@@ -329,6 +331,35 @@ void main() {
         'Spotify',
       );
     });
+
+    testWidgets(
+      'บันทึกจากฟอร์มแก้ไขส่งบริการก่อนแก้ไปด้วย ให้จำวันตัดเงินล่าสุดได้',
+      (tester) async {
+        final cubit = await _pumpPage(tester);
+        when(
+          () => cubit.update(any(), previous: any(named: 'previous')),
+        ).thenAnswer((_) async {});
+        final spotify = _services.singleWhere((s) => s.name == 'Spotify');
+
+        await tester.tap(find.text('Spotify'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('ต่ออายุอัตโนมัติ'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('บันทึกการแก้ไข'));
+        await tester.pumpAndSettle();
+
+        final captured = verify(
+          () => cubit.update(
+            captureAny(),
+            previous: captureAny(named: 'previous'),
+          ),
+        ).captured;
+        final saved = captured[0] as Subscription;
+        expect(saved.id, spotify.id);
+        expect(saved.autoRenew, isFalse);
+        expect(captured[1], spotify);
+      },
+    );
 
     testWidgets('แตะการ์ดที่ยกเลิกแล้วก็เปิดฟอร์มแก้ไขได้', (tester) async {
       await _pumpPage(tester);

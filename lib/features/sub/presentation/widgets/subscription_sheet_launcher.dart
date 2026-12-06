@@ -49,6 +49,7 @@ Future<void> openSubscriptionSheet(
           status: draft.status,
           icon: draft.icon,
         ),
+        previous: subscription,
       ),
     );
   }

@@ -21,6 +21,8 @@ class SyncProject {
     this.kind,
     this.meetingLink,
     this.travelMinutes,
+    this.reminderMinutes,
+    this.alarm,
     this.category,
     this.billingCycle,
     this.price,
@@ -31,6 +33,8 @@ class SyncProject {
     this.autoRenew,
     this.status,
     this.icon,
+    this.reminderDays,
+    this.lastBilledDate,
     this.deletedAt,
     this.serverUpdatedAt,
   });
@@ -52,6 +56,10 @@ class SyncProject {
   final String? kind;
   final String? meetingLink;
   final int? travelMinutes;
+
+  /// `null` ของนัดคือ "ไม่เตือน" ไม่ใช่ "ไม่รู้" — ส่งขึ้นเป็น null ตรง ๆ
+  final int? reminderMinutes;
+  final bool? alarm;
   final String? category;
   final String? billingCycle;
   final double? price;
@@ -62,6 +70,10 @@ class SyncProject {
   final bool? autoRenew;
   final String? status;
   final String? icon;
+
+  /// `null` ของบริการคือ "ไม่เตือน" ไม่ใช่ "ไม่รู้" — ส่งขึ้นเป็น null ตรง ๆ
+  final int? reminderDays;
+  final DateTime? lastBilledDate;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -85,6 +97,8 @@ class SyncProject {
     kind: kind,
     meetingLink: meetingLink,
     travelMinutes: travelMinutes,
+    reminderMinutes: reminderMinutes,
+    alarm: alarm,
     category: category,
     billingCycle: billingCycle,
     price: price,
@@ -95,6 +109,8 @@ class SyncProject {
     autoRenew: autoRenew,
     status: status,
     icon: icon,
+    reminderDays: reminderDays,
+    lastBilledDate: lastBilledDate,
     createdAt: createdAt,
     updatedAt: updatedAt,
     deletedAt: deletedAt,

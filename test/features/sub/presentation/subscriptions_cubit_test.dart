@@ -103,6 +103,7 @@ void main() {
           autoRenew: any(named: 'autoRenew'),
           note: any(named: 'note'),
           status: any(named: 'status'),
+          reminderDays: any(named: 'reminderDays'),
         ),
       ).thenAnswer((_) async => _subscription());
 
@@ -126,6 +127,7 @@ void main() {
           autoRenew: true,
           note: '',
           status: SubscriptionStatus.active,
+          reminderDays: 1,
         ),
       ).called(1);
     });
@@ -145,6 +147,7 @@ void main() {
           note: any(named: 'note'),
           status: any(named: 'status'),
           icon: any(named: 'icon'),
+          reminderDays: any(named: 'reminderDays'),
         ),
       ).thenAnswer((_) async => _subscription());
 
@@ -170,6 +173,7 @@ void main() {
           note: '',
           status: SubscriptionStatus.active,
           icon: 'netflix',
+          reminderDays: 1,
         ),
       ).called(1);
     });
@@ -180,11 +184,45 @@ void main() {
       when(() => repository.delete(any())).thenAnswer((_) async {});
 
       final cubit = buildCubit();
-      await cubit.update(_subscription(name: 'แก้แล้ว'));
+      await cubit.update(
+        _subscription(name: 'แก้แล้ว'),
+        previous: _subscription(),
+      );
       await cubit.delete('s1');
 
       verify(() => repository.update(any())).called(1);
       verify(() => repository.delete('s1')).called(1);
+    });
+
+    test('update ใช้วันนี้ของตอนบันทึก จำรอบที่ตัดแล้วเมื่อปิด', () async {
+      when(repository.watchAll).thenAnswer((_) => const Stream.empty());
+      when(() => repository.update(any())).thenAnswer((_) async {});
+      var today = DateTime(2026, 12, 4);
+      final cubit = SubscriptionsCubit(
+        watchSubscriptions: WatchSubscriptions(repository),
+        createSubscription: CreateSubscription(repository),
+        updateSubscription: UpdateSubscription(repository),
+        deleteSubscription: DeleteSubscription(repository),
+        today: () => today,
+      );
+      addTearDown(cubit.close);
+      final spotify = _subscription().copyWith(
+        nextBillingDate: DateTime(2026, 12, 5),
+      );
+
+      today = DateTime(2026, 12, 9);
+      await cubit.update(
+        spotify.copyWith(
+          autoRenew: false,
+          nextBillingDate: DateTime(2027, 1, 5),
+        ),
+        previous: spotify,
+      );
+
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single
+              as Subscription;
+      expect(saved.lastBilledDate, DateTime(2026, 12, 5));
     });
   });
 }

@@ -6,11 +6,13 @@ import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/features/export/domain/repositories/export_repository.dart';
 import 'package:chronoshifts/features/import/domain/repositories/import_repository.dart';
+import 'package:chronoshifts/features/sub/domain/billing_reminder_rules.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_price.dart';
 import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/domain/event_reminder_rules.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -155,6 +157,8 @@ class DriftImportRepository implements ImportRepository {
             kind: row.kind,
             meetingLink: Value(row.meetingLink),
             travelMinutes: Value(row.travelMinutes),
+            reminderMinutes: Value(row.reminderMinutes),
+            alarm: Value(row.alarm),
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
             deletedAt: Value(row.deletedAt),
@@ -195,6 +199,8 @@ class DriftImportRepository implements ImportRepository {
             note: Value(row.note),
             status: row.status,
             icon: Value(row.icon),
+            reminderDays: Value(row.reminderDays),
+            lastBilledDate: Value(row.lastBilledDate),
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
             deletedAt: Value(row.deletedAt),
@@ -248,7 +254,9 @@ class _ImportDocument {
         .map((row) => _ImportTask.parse(_asMap(row, 'tasks')))
         .toList(growable: false);
     final events = _list(root, 'events')
-        .map((row) => _ImportEvent.parse(_asMap(row, 'events')))
+        .map(
+          (row) => _ImportEvent.parse(_asMap(row, 'events'), version: version),
+        )
         .toList(growable: false);
     final subscriptions = _list(root, 'subscriptions')
         .map(
@@ -376,17 +384,29 @@ class _ImportEvent {
     required this.kind,
     required this.meetingLink,
     required this.travelMinutes,
+    required this.reminderMinutes,
+    required this.alarm,
     required this.createdAt,
     required this.updatedAt,
     required this.deletedAt,
   });
 
-  factory _ImportEvent.parse(Map<String, dynamic> row) {
+  factory _ImportEvent.parse(
+    Map<String, dynamic> row, {
+    required int version,
+  }) {
     final start = _dayTime(row, 'start_time');
     final end = _dayTime(row, 'end_time');
     final travelMinutes = _integer(row, 'travel_minutes');
     _requireValidTimeRange(start, end);
     _requireValidTravelMinutes(travelMinutes);
+
+    // รุ่น 1/2 ไม่มีช่องเตือน ได้ค่าตั้งต้นชุดเดียวกับ migration v9 และไม่อ่าน
+    // ช่องเหล่านี้เลยแม้มี เพราะรุ่นนั้นไม่เคยเขียนมันออกมา
+    final reminderMinutes = version < 3
+        ? defaultEventReminderMinutes
+        : _nullableInteger(row, 'reminder_minutes');
+    _requireValidReminderMinutes(reminderMinutes);
 
     return _ImportEvent(
       id: _uuidV4(row, 'id'),
@@ -398,6 +418,8 @@ class _ImportEvent {
       kind: _enumValue(EventKind.values, _string(row, 'kind'), 'kind'),
       meetingLink: _string(row, 'meeting_link'),
       travelMinutes: travelMinutes,
+      reminderMinutes: reminderMinutes,
+      alarm: version >= 3 && _boolean(row, 'alarm'),
       createdAt: _timestamp(row, 'created_at'),
       updatedAt: _timestamp(row, 'updated_at'),
       deletedAt: _nullableTimestamp(row, 'deleted_at'),
@@ -413,6 +435,8 @@ class _ImportEvent {
   final EventKind kind;
   final String meetingLink;
   final int travelMinutes;
+  final int? reminderMinutes;
+  final bool alarm;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -433,6 +457,8 @@ class _ImportSubscription {
     required this.note,
     required this.status,
     required this.icon,
+    required this.reminderDays,
+    required this.lastBilledDate,
     required this.createdAt,
     required this.updatedAt,
     required this.deletedAt,
@@ -447,6 +473,13 @@ class _ImportSubscription {
       throw const FormatException('ราคาบริการต้องเป็นตัวเลขที่ใช้ได้');
     }
     _requireValidPrice(price);
+
+    // รุ่น 1/2 ไม่มีช่องเตือนและวันตัดเงินล่าสุด ได้ค่าตั้งต้นชุดเดียวกับ
+    // migration v9 (เตือน 1 วัน, ไม่รู้วันตัดเงินล่าสุด)
+    final reminderDays = version < 3
+        ? defaultBillingReminderDays
+        : _nullableInteger(row, 'reminder_days');
+    _requireValidReminderDays(reminderDays);
 
     return _ImportSubscription(
       id: _uuidV4(row, 'id'),
@@ -479,6 +512,10 @@ class _ImportSubscription {
       // key ที่แอปไม่รู้จักรับไว้ตามเดิม ไม่ปฏิเสธทั้งไฟล์ — ไฟล์จากแอปรุ่น
       // ใหม่กว่าที่มีบริการเพิ่มยังนำเข้าได้ จอแสดงเป็นตัวอักษรแทน
       icon: version < 2 ? null : _nullableNonEmptyString(row, 'icon'),
+      reminderDays: reminderDays,
+      lastBilledDate: version < 3
+          ? null
+          : _nullableDate(row, 'last_billed_date'),
       createdAt: _timestamp(row, 'created_at'),
       updatedAt: _timestamp(row, 'updated_at'),
       deletedAt: _nullableTimestamp(row, 'deleted_at'),
@@ -498,6 +535,8 @@ class _ImportSubscription {
   final String note;
   final SubscriptionStatus status;
   final String? icon;
+  final int? reminderDays;
+  final DateTime? lastBilledDate;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -537,6 +576,27 @@ void _requireValidTravelMinutes(int minutes) {
     assertValidTravelMinutes(minutes);
   } on InvalidTravelMinutesException {
     throw const FormatException('เวลาเดินทางต้องไม่ติดลบ');
+  }
+}
+
+void _requireValidReminderMinutes(int? minutes) {
+  try {
+    assertValidReminderMinutes(minutes);
+  } on InvalidReminderMinutesException {
+    throw const FormatException(
+      'นาทีที่เตือนก่อนนัดต้องอยู่ระหว่าง $minEventReminderMinutes–'
+      '$maxEventReminderMinutes',
+    );
+  }
+}
+
+void _requireValidReminderDays(int? days) {
+  try {
+    assertValidReminderDays(days);
+  } on InvalidReminderDaysException {
+    throw const FormatException(
+      'จำนวนวันที่เตือนก่อนตัดเงินต้องอยู่ระหว่าง 0–$maxBillingReminderDays',
+    );
   }
 }
 
@@ -618,6 +678,11 @@ int _integer(Map<String, dynamic> row, String field) {
   final value = row[field];
   if (value is! int) throw FormatException('$field ต้องเป็นจำนวนเต็ม');
   return value;
+}
+
+int? _nullableInteger(Map<String, dynamic> row, String field) {
+  if (row[field] == null) return null;
+  return _integer(row, field);
 }
 
 double _number(Map<String, dynamic> row, String field) {

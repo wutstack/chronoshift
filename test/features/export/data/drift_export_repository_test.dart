@@ -78,6 +78,8 @@ void main() {
               kind: EventKind.online,
               meetingLink: const Value('https://meet.example.com/a'),
               travelMinutes: const Value(15),
+              reminderMinutes: const Value(45),
+              alarm: const Value(true),
               createdAt: created,
               updatedAt: updated,
               syncPending: const Value(false),
@@ -101,6 +103,8 @@ void main() {
               note: const Value('sub note'),
               status: SubscriptionStatus.active,
               icon: const Value('notion'),
+              reminderDays: const Value(7),
+              lastBilledDate: Value(DateTime(2026, 9, 3)),
               createdAt: created,
               updatedAt: updated,
               syncPending: const Value(true),
@@ -223,7 +227,7 @@ void main() {
       final afterExport = DateTime.now().toUtc();
 
       expect(document['format'], 'chronoshifts-export');
-      expect(document['version'], 2);
+      expect(document['version'], 3);
       final exportedAt = DateTime.parse(document['exportedAt']! as String);
       expect(exportedAt.isBefore(beforeExport), isFalse);
       expect(exportedAt.isAfter(afterExport), isFalse);
@@ -271,6 +275,8 @@ void main() {
         'kind': 'online',
         'meeting_link': 'https://meet.example.com/a',
         'travel_minutes': 15,
+        'reminder_minutes': 45,
+        'alarm': true,
         'created_at': created.toIso8601String(),
         'updated_at': updated.toIso8601String(),
         'deleted_at': null,
@@ -289,6 +295,8 @@ void main() {
         'note': 'sub note',
         'status': 'active',
         'icon': 'notion',
+        'reminder_days': 7,
+        'last_billed_date': '2026-09-03',
         'created_at': created.toIso8601String(),
         'updated_at': updated.toIso8601String(),
         'deleted_at': null,
@@ -463,5 +471,56 @@ void main() {
             as Map<String, dynamic>;
 
     expect(row, containsPair('icon', null));
+  });
+
+  test('ไม่เตือนและไม่รู้วันตัดเงินล่าสุด ส่งออกเป็น null', () async {
+    final stamp = DateTime.utc(2026, 12, 6);
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(
+            id: 'event-quiet',
+            userId: const Value('user-a'),
+            title: 'ไม่เตือน',
+            eventDate: DateTime(2026, 12, 7),
+            startTime: const Duration(hours: 9),
+            endTime: const Duration(hours: 10),
+            kind: EventKind.online,
+            reminderMinutes: const Value(null),
+            createdAt: stamp,
+            updatedAt: stamp,
+          ),
+        );
+    await db
+        .into(db.subscriptions)
+        .insert(
+          SubscriptionsCompanion.insert(
+            id: 'sub-quiet',
+            userId: const Value('user-a'),
+            name: 'ไม่เตือน',
+            category: SubCategory.other,
+            billingCycle: BillingCycle.monthly,
+            price: 10,
+            nextBillingDate: DateTime(2026, 12, 20),
+            status: SubscriptionStatus.active,
+            reminderDays: const Value(null),
+            createdAt: stamp,
+            updatedAt: stamp,
+          ),
+        );
+
+    final document =
+        jsonDecode(await DriftExportRepository(db, owner).exportJson())
+            as Map<String, dynamic>;
+    final event =
+        (document['events']! as List<dynamic>).single as Map<String, dynamic>;
+    final subscription =
+        (document['subscriptions']! as List<dynamic>).single
+            as Map<String, dynamic>;
+
+    expect(event, containsPair('reminder_minutes', null));
+    expect(event, containsPair('alarm', false));
+    expect(subscription, containsPair('reminder_days', null));
+    expect(subscription, containsPair('last_billed_date', null));
   });
 }

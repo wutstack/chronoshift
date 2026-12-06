@@ -26,6 +26,9 @@ abstract interface class SubscriptionRepository {
 
     /// key ของ Service icon หรือ `null` = ตัวอักษรตัวแรกของชื่อ
     String? icon,
+
+    /// เตือนก่อนวันตัดเงินกี่วัน `null` = ไม่เตือน
+    int? reminderDays,
   });
 
   /// บันทึกการแก้ไข (อัปเดต `updatedAt` ให้เอง)

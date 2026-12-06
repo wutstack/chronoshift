@@ -25,7 +25,7 @@ class SubscriptionSummary {
   });
 
   /// เงินที่ถูกตัดจริงในเดือนปฏิทินของ [today] ทั้งรอบที่ตัดไปแล้วและที่ยัง
-  /// ไม่ถึง ของบริการที่ต่ออัตโนมัติ (ดู `_chargedThisMonth`)
+  /// ไม่ถึง รวมรอบที่ตัดไปก่อนปิดต่ออายุหรือยกเลิก (ดู `_chargedThisMonth`)
   final double chargedThisMonth;
 
   /// จำนวนบริการที่มียอดถูกตัดในเดือนนี้ (ยอด > 0)
@@ -48,20 +48,21 @@ class SubscriptionSummary {
   final double yearlyTotal;
 }
 
-/// สร้าง summary จากบริการที่ยังใช้งานอยู่เท่านั้น
+/// สร้าง summary ของบริการทั้งหมด
 ///
-/// คืน `null` เมื่อไม่มี active subscription เพื่อให้ presentation ซ่อนการ์ดได้
-/// โดยไม่ต้องทำกติกาซ้ำใน widget
+/// ค่าเฉลี่ยและยอดทั้งปีนับเฉพาะบริการที่ยังใช้งานอยู่ ส่วนยอดที่ตัดจริงในเดือน
+/// นี้นับบริการที่ยกเลิกแล้วด้วย ถ้ารอบที่ตัดไปแล้วก่อนยกเลิกอยู่ในเดือนนี้
+/// (`Subscription.lastBilledDate`)
+///
+/// คืน `null` เมื่อไม่มีบริการที่ใช้งานอยู่และเดือนนี้ไม่มีเงินออกเลย เพื่อให้
+/// presentation ซ่อนการ์ดได้โดยไม่ต้องทำกติกาซ้ำใน widget
 SubscriptionSummary? buildSubscriptionSummary(
   List<Subscription> subscriptions, {
   required DateTime today,
 }) {
   final currentDay = dateOnly(today);
-  final active = subscriptions
-      .where((s) => s.status == SubscriptionStatus.active)
-      .toList();
-  if (active.isEmpty) return null;
 
+  var hasActive = false;
   var chargedThisMonth = 0.0;
   var chargedItemCount = 0;
   var averageDaily = 0.0;
@@ -69,11 +70,13 @@ SubscriptionSummary? buildSubscriptionSummary(
   var averageYearly = 0.0;
   var yearlyTotal = 0.0;
 
-  for (final subscription in active) {
+  for (final subscription in subscriptions) {
     final charged = _chargedThisMonth(subscription, today: currentDay);
     chargedThisMonth += charged;
     if (charged > 0) chargedItemCount++;
 
+    if (subscription.status != SubscriptionStatus.active) continue;
+    hasActive = true;
     switch (subscription.billingCycle) {
       case BillingCycle.daily:
         averageDaily += subscription.price;
@@ -84,6 +87,7 @@ SubscriptionSummary? buildSubscriptionSummary(
     }
     yearlyTotal += yearlyCostOf(subscription.billingCycle, subscription.price);
   }
+  if (!hasActive && chargedItemCount == 0) return null;
 
   return SubscriptionSummary(
     chargedThisMonth: chargedThisMonth,
@@ -114,12 +118,44 @@ double yearlyCostOf(BillingCycle cycle, double price) => switch (cycle) {
 
 /// เงินของบริการนี้ที่ตกในเดือนปฏิทินของ [today]
 ///
-/// ต่ออัตโนมัติ: นับทุกรอบในเดือนนี้ ทั้งที่ตัดไปแล้วและที่ยังไม่ถึง
-/// ยอดของเดือนจึงไม่ลดลงหลังวันตัดเงินผ่านไป
-/// (v1-dod-android-smoke.md ข้อสังเกต 1)
-/// ปิดต่ออายุ: กติกาเดิมของ v1 ไม่รู้ว่ารอบที่เลยมาแล้วถูกตัดจริงหรือไม่
-/// จึงนับเฉพาะรอบที่ยังไม่เลย
+/// รายเดือนและรายปี: รอบของชุดรอบบิลปัจจุบันที่ตกในเดือนนี้ (ดู
+/// [_scheduledChargeThisMonth]) บวก [Subscription.lastBilledDate] อีกหนึ่ง
+/// รอบเมื่ออยู่ในเดือนนี้และไม่ใช่วันเดียวกับรอบนั้น — ปิดต่ออายุหรือยกเลิกหลัง
+/// โดนตัดเงินเดือนนี้ไปแล้ว ยอดของเดือนจึงยังนับเงินที่ออกไปจริง
+///
+/// รายวันคงกติกาเดิม ไม่ใช้ [Subscription.lastBilledDate]
 double _chargedThisMonth(
+  Subscription subscription, {
+  required DateTime today,
+}) {
+  final active = subscription.status == SubscriptionStatus.active;
+  if (subscription.billingCycle == BillingCycle.daily) {
+    return active ? _dailyChargesThisMonth(subscription, today: today) : 0;
+  }
+
+  final scheduled = active
+      ? _scheduledChargeThisMonth(subscription, today: today)
+      : null;
+  final lastBilled = subscription.lastBilledDate;
+  final lastBilledCounts =
+      lastBilled != null &&
+      lastBilled.year == today.year &&
+      lastBilled.month == today.month &&
+      dateOnly(lastBilled) != scheduled;
+
+  return (scheduled == null ? 0 : subscription.price) +
+      (lastBilledCounts ? subscription.price : 0);
+}
+
+/// วันที่ชุดรอบบิลปัจจุบันของบริการรายเดือนหรือรายปีตัดเงินในเดือนนี้
+/// `null` = ไม่นับรอบไหนในเดือนนี้
+///
+/// ต่ออัตโนมัติ: รอบในเดือนนี้ทั้งที่ตัดไปแล้วและที่ยังไม่ถึง ยอดของเดือนจึง
+/// ไม่ลดลงหลังวันตัดเงินผ่านไป (v1-dod-android-smoke.md ข้อสังเกต 1)
+/// ปิดต่ออายุ: กติกาเดิมของ v1 นับเฉพาะวันที่บันทึกไว้ถ้ายังไม่เลย เพราะ
+/// ไม่รู้ว่ารอบที่เลยมาแล้วถูกตัดจริงหรือไม่ — รอบที่รู้ว่าตัดแล้วมาทาง
+/// [Subscription.lastBilledDate] แทน
+DateTime? _scheduledChargeThisMonth(
   Subscription subscription, {
   required DateTime today,
 }) {
@@ -127,42 +163,47 @@ double _chargedThisMonth(
     autoRenew: subscription.autoRenew,
     status: subscription.status,
   )) {
-    return _renewingChargesThisMonth(subscription, today: today);
+    final first = billingOnOrAfter(
+      subscription.nextBillingDate,
+      subscription.billingCycle,
+      DateTime(today.year, today.month),
+    );
+    // รายเดือนและรายปีมีได้รอบเดียวในหนึ่งเดือน
+    return first.isAfter(DateTime(today.year, today.month + 1, 0))
+        ? null
+        : first;
   }
 
   final nextBilling = dateOnly(subscription.nextBillingDate);
-
-  if (subscription.billingCycle == BillingCycle.daily) {
-    final start = nextBilling.isBefore(today) ? today : nextBilling;
-    if (start.year != today.year || start.month != today.month) return 0;
-
-    final monthEnd = DateTime(today.year, today.month + 1, 0);
-    final inclusiveDays = monthEnd.difference(start).inDays + 1;
-    return inclusiveDays > 0 ? subscription.price * inclusiveDays : 0;
-  }
-
   final inCurrentMonth =
       nextBilling.year == today.year && nextBilling.month == today.month;
-  final notOverdue = !nextBilling.isBefore(today);
-  return inCurrentMonth && notOverdue ? subscription.price : 0;
+  return inCurrentMonth && !nextBilling.isBefore(today) ? nextBilling : null;
 }
 
-double _renewingChargesThisMonth(
+/// เงินของบริการรายวันในเดือนนี้
+///
+/// ต่ออัตโนมัติ: ทุกวันของเดือนตั้งแต่วันแรกที่ชุดรอบบิลเริ่มตัด ทั้งที่ตัดไป
+/// แล้วและที่ยังไม่ถึง ปิดต่ออายุ: กติกาเดิมของ v1 นับตั้งแต่วันนี้หรือวันที่
+/// บันทึกไว้ (ที่หลังกว่า) จนจบเดือน
+double _dailyChargesThisMonth(
   Subscription subscription, {
   required DateTime today,
 }) {
-  final monthStart = DateTime(today.year, today.month);
   final monthEnd = DateTime(today.year, today.month + 1, 0);
-  final first = billingOnOrAfter(
-    subscription.nextBillingDate,
-    subscription.billingCycle,
-    monthStart,
-  );
-  if (first.isAfter(monthEnd)) return 0;
-
-  // รายเดือนและรายปีมีได้รอบเดียวในหนึ่งเดือน รายวันตัดทุกวันจนจบเดือน
-  if (subscription.billingCycle != BillingCycle.daily) {
-    return subscription.price;
+  final DateTime start;
+  if (renewsAutomatically(
+    autoRenew: subscription.autoRenew,
+    status: subscription.status,
+  )) {
+    start = billingOnOrAfter(
+      subscription.nextBillingDate,
+      subscription.billingCycle,
+      DateTime(today.year, today.month),
+    );
+  } else {
+    final nextBilling = dateOnly(subscription.nextBillingDate);
+    start = nextBilling.isBefore(today) ? today : nextBilling;
   }
-  return subscription.price * (monthEnd.difference(first).inDays + 1);
+  if (start.year != today.year || start.month != today.month) return 0;
+  return subscription.price * (monthEnd.difference(start).inDays + 1);
 }

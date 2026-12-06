@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/sync/domain/sync_write_notifier.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/domain/event_reminder_rules.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -81,6 +82,8 @@ class EventRepositoryImpl implements EventRepository {
     String? projectId,
     String meetingLink = '',
     int travelMinutes = defaultTravelMinutes,
+    int? reminderMinutes = defaultEventReminderMinutes,
+    bool alarm = false,
   }) async {
     final userId = _activeOwner.userId;
     await ensureProjectOwned(_db, projectId: projectId, userId: userId);
@@ -95,11 +98,18 @@ class EventRepositoryImpl implements EventRepository {
       projectId: projectId,
       meetingLink: meetingLink,
       travelMinutes: travelMinutes,
+      reminderMinutes: reminderMinutes,
+      alarm: alarm,
       createdAt: now,
       updatedAt: now,
     );
 
-    await _db.into(_db.events).insert(_toRow(event, userId: userId));
+    // toCompanion(false) ส่ง null ไปตรง ๆ — แถวแบบ data class ถือ null เป็น
+    // "ไม่ระบุ" แล้วใช้ค่าตั้งต้นของคอลัมน์ นัดที่ตั้งไม่เตือนจะกลายเป็น
+    // เตือนก่อน 15 นาที
+    await _db
+        .into(_db.events)
+        .insert(_toRow(event, userId: userId).toCompanion(false));
     syncWrites?.notify(userId);
     return event;
   }
@@ -158,6 +168,8 @@ class EventRepositoryImpl implements EventRepository {
     projectId: visibleProjectId,
     meetingLink: row.meetingLink,
     travelMinutes: row.travelMinutes,
+    reminderMinutes: row.reminderMinutes,
+    alarm: row.alarm,
     createdAt: row.createdAt.toUtc(),
     updatedAt: row.updatedAt.toUtc(),
   );
@@ -173,6 +185,8 @@ class EventRepositoryImpl implements EventRepository {
     projectId: event.projectId,
     meetingLink: event.meetingLink,
     travelMinutes: event.travelMinutes,
+    reminderMinutes: event.reminderMinutes,
+    alarm: event.alarm,
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
     syncPending: true,

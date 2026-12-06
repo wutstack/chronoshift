@@ -5,6 +5,7 @@
 import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/domain/event_reminder_rules.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:chronoshifts/features/time/domain/usecases/event_usecases.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +76,8 @@ void main() {
           projectId: any(named: 'projectId'),
           meetingLink: any(named: 'meetingLink'),
           travelMinutes: any(named: 'travelMinutes'),
+          reminderMinutes: any(named: 'reminderMinutes'),
+          alarm: any(named: 'alarm'),
         ),
       ).thenAnswer((_) async => _event());
 
@@ -97,6 +100,8 @@ void main() {
           projectId: null,
           meetingLink: 'https://meet.example.com/a',
           travelMinutes: 30,
+          reminderMinutes: 15,
+          alarm: false,
         ),
       ).called(1);
     });
@@ -197,6 +202,8 @@ void main() {
           projectId: any(named: 'projectId'),
           meetingLink: any(named: 'meetingLink'),
           travelMinutes: any(named: 'travelMinutes'),
+          reminderMinutes: any(named: 'reminderMinutes'),
+          alarm: any(named: 'alarm'),
         ),
       ).thenAnswer((_) async => _event());
 
@@ -219,6 +226,8 @@ void main() {
           projectId: null,
           meetingLink: '',
           travelMinutes: 0,
+          reminderMinutes: 15,
+          alarm: false,
         ),
       ).called(1);
     });
@@ -237,5 +246,107 @@ void main() {
     await DeleteEvent(repository)('e1');
 
     verify(() => repository.delete('e1')).called(1);
+  });
+
+  group('ช่องเตือนของนัด', () {
+    void stubCreate() {
+      when(
+        () => repository.create(
+          title: any(named: 'title'),
+          date: any(named: 'date'),
+          start: any(named: 'start'),
+          end: any(named: 'end'),
+          kind: any(named: 'kind'),
+          projectId: any(named: 'projectId'),
+          meetingLink: any(named: 'meetingLink'),
+          travelMinutes: any(named: 'travelMinutes'),
+          reminderMinutes: any(named: 'reminderMinutes'),
+          alarm: any(named: 'alarm'),
+        ),
+      ).thenAnswer((_) async => _event());
+    }
+
+    test('CreateEvent ส่งนาทีเตือนและการปลุกต่อ รวมไม่เตือน (null)', () async {
+      stubCreate();
+
+      await CreateEvent(repository)(
+        title: 'สอบ',
+        date: DateTime(2026, 6, 9),
+        start: _nine,
+        end: _ten,
+        kind: EventKind.online,
+        reminderMinutes: null,
+        alarm: true,
+      );
+
+      verify(
+        () => repository.create(
+          title: 'สอบ',
+          date: DateTime(2026, 6, 9),
+          start: _nine,
+          end: _ten,
+          kind: EventKind.online,
+          projectId: null,
+          meetingLink: '',
+          travelMinutes: defaultTravelMinutes,
+          reminderMinutes: null,
+          alarm: true,
+        ),
+      ).called(1);
+    });
+
+    test('CreateEvent นาทีเตือนนอกช่วง โยนและไม่แตะ repository', () {
+      stubCreate();
+
+      expect(
+        () => CreateEvent(repository)(
+          title: 'สอบ',
+          date: DateTime(2026, 6, 9),
+          start: _nine,
+          end: _ten,
+          kind: EventKind.online,
+          reminderMinutes: 0,
+        ),
+        throwsA(isA<InvalidReminderMinutesException>()),
+      );
+
+      verifyNever(
+        () => repository.create(
+          title: any(named: 'title'),
+          date: any(named: 'date'),
+          start: any(named: 'start'),
+          end: any(named: 'end'),
+          kind: any(named: 'kind'),
+          projectId: any(named: 'projectId'),
+          meetingLink: any(named: 'meetingLink'),
+          travelMinutes: any(named: 'travelMinutes'),
+          reminderMinutes: any(named: 'reminderMinutes'),
+          alarm: any(named: 'alarm'),
+        ),
+      );
+    });
+
+    test('UpdateEvent ส่งช่องเตือนที่แก้แล้วต่อ ไม่ทำค่าหาย', () async {
+      when(() => repository.update(any())).thenAnswer((_) async {});
+
+      await UpdateEvent(repository)(
+        _event().copyWith(reminderMinutes: 60, alarm: true),
+      );
+
+      final saved =
+          verify(() => repository.update(captureAny())).captured.single
+              as Event;
+      expect(saved.reminderMinutes, 60);
+      expect(saved.alarm, isTrue);
+    });
+
+    test('UpdateEvent นาทีเตือนเกินหนึ่งวัน โยนและไม่แตะ repository', () {
+      expect(
+        () => UpdateEvent(repository)(_event().copyWith(reminderMinutes: 1441)),
+        throwsA(isA<InvalidReminderMinutesException>()),
+      );
+
+      verifyNever(() => repository.update(any()));
+    });
   });
 }

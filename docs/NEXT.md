@@ -6,7 +6,7 @@
 
 ## สรุปสั้น
 
-ชุดที่เปิดอยู่คือ **แจ้งเตือน ปลุกแบบนาฬิกา และหน้าตั้งค่าใหม่** ที่ `docs/notification-tickets/` (9 ใบ, ADR-0010 แทน ADR-0003) ดีไซน์อนุมัติแล้ว 2026-12-06 อยู่บน canvas เดิมสองแถวล่างสุด ทำบน branch `notifications` ticket 01 (tracer แจ้งเตือนนัด) done 2026-12-06 ยังไม่ได้ push · ไม่มีสิทธิ์เตือนตรงเวลาแล้ว Android 16 เตือนช้าได้ถึง 1 ชม. เจ้าของงานเลือกให้แผงขออนุญาตของ 04 แก้ ลำดับอยู่ท้าย `spec.md` ของชุด เจ้าของงานอนุมัติ dependency สามตัว (`flutter_local_notifications`, `timezone`, `flutter_timezone`) แล้ว 2026-12-06 และให้รวมคอลัมน์วันตัดเงินล่าสุดของ Subscription ไว้ใน ticket 02 · Widget หน้าโฮมดีไซน์อนุมัติแล้วแต่เป็นชุดถัดไป
+ชุดที่เปิดอยู่คือ **แจ้งเตือน ปลุกแบบนาฬิกา และหน้าตั้งค่าใหม่** ที่ `docs/notification-tickets/` (9 ใบ, ADR-0010 แทน ADR-0003) ดีไซน์อนุมัติแล้ว 2026-12-06 อยู่บน canvas เดิมสองแถวล่างสุด ทำบน branch `notifications` ticket 01 (tracer แจ้งเตือนนัด) done 2026-12-06 ยังไม่ได้ push · ticket 02 (ช่องเตือนรายนัด/รายบริการ + วันตัดเงินล่าสุด, Drift v9, Supabase migration `20261206000200_reminders_and_last_billed.sql`, export รุ่น 3) done 2026-12-06 migration ขึ้นโปรเจกต์จริงแล้ว (`supabase db push --remote` 2026-12-06) smoke ผ่านครบรวมซิงก์สองเครื่อง ยังไม่ได้ commit/push · ไม่มีสิทธิ์เตือนตรงเวลาแล้ว Android 16 เตือนช้าได้ถึง 1 ชม. เจ้าของงานเลือกให้แผงขออนุญาตของ 04 แก้ ลำดับอยู่ท้าย `spec.md` ของชุด เจ้าของงานอนุมัติ dependency สามตัว (`flutter_local_notifications`, `timezone`, `flutter_timezone`) แล้ว 2026-12-06 และให้รวมคอลัมน์วันตัดเงินล่าสุดของ Subscription ไว้ใน ticket 02 · Widget หน้าโฮมดีไซน์อนุมัติแล้วแต่เป็นชุดถัดไป
 
 ชุดอื่นปิดครบและอยู่ใน `docs/done-tickets/` ชุดที่ปิดล่าสุดคือ **Pop Bento — ดีไซน์ใหม่ทั้งแอป** ที่ `docs/done-tickets/pop-bento-tickets/` (ย้ายมาจาก `docs/pop-bento-tickets/` 2026-12-06) merge เข้า `main` แล้ว 2026-12-06 (13 ใบ — 01 theme, 02 Today/shell, 03 Space และ 04 ฟอร์มงาน/โปรเจกต์ + ตัวเลือกวันที่ เสร็จแล้ว 2026-12-05 · 05 ฟอร์มนัด + ตัวเลือกเวลา + คำเตือนนัดชนในฟอร์ม 06 แถบสัปดาห์ + ตารางนัดรายชั่วโมง + แถบเตือนนัดชน 07 ไทม์ไลน์ และ 08 ปฏิทินรายเดือนของ Time เสร็จแล้ว 2026-12-06 · 09 Sub ตัดเงินถัดไป, 10 ข้อมูลไอคอนบริการ (Drift v8, Supabase, sync, export รุ่น 2, catalog) และ 11 ไอคอนบริการบนจอ + ตัวเลือกไอคอน + ฟอร์ม Subscription เสร็จแล้ว 2026-12-06 · 12 ฉลองเคลียร์งานวันนี้ครบ + ตรวจการเคลื่อนไหวทั้งแอป เสร็จแล้ว 2026-12-06 ครบทั้งชุด · 13 เพิ่มหลังปิดชุดจากข้อสังเกตของเจ้าของงาน 2026-12-06: ทุก Lens ไล่ขึ้นและนับตัวเลขทุกครั้งที่เข้า, เข้า Time เปิดนัดหมายของวันนี้, หัววันที่สองบรรทัด, แถบสัปดาห์เลื่อนตามนิ้ว, กล่อง bento แบบ B — done 2026-12-06 เจ้าของงานดูบนเครื่องสี่รอบแล้วสั่ง commit)
 ดีไซน์อนุมัติแล้ว (ADR-0009) ภาพอยู่บน canvas https://claude.ai/artifact/SEEhNFbNPNK7S4WFMfPpuh ลำดับ ticket อยู่ท้าย `spec.md` ของชุด
@@ -26,7 +26,7 @@ merge branch `dod-followups` เข้า `main` แล้ว (fast-forward) แ
 | Today (หน้าแรก) + ปรับหน้าตา | `docs/done-tickets/today-tickets/` 01–04 | done ทุกใบ (02–04 ผ่าน Android smoke) · หน้าตาชั่วคราว ถูกแทนที่ด้วย Pop Bento |
 | ข้อสังเกตจาก DoD ของ v1 | `docs/done-tickets/dod-followup-tickets/` 01–02 | done ทุกใบ ผ่าน Android smoke 2026-12-05 · merge เข้า `main` แล้ว |
 | Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/done-tickets/pop-bento-tickets/` 01–13 | done ทุกใบ · merge เข้า `main` แล้ว 2026-12-06 (`0c16bc9`) · 13 done 2026-12-06 (การเคลื่อนไหวทุกครั้งที่เข้า Lens + กล่อง bento แบบ B, ผ่าน Android smoke) · 01–04 done (ผ่าน Android smoke 2026-12-05) · 05–09 done (ผ่าน Android smoke 2026-12-06) · 10 done 2026-12-06 (ข้อมูลล้วน ไม่มี UI จึงไม่มี smoke) · 11 done 2026-12-06 (ผ่าน Android smoke รวมซิงก์ข้ามสองเครื่อง) · 12 done 2026-12-06 (ผ่าน Android smoke) · ADR-0009 |
-| แจ้งเตือน ปลุกแบบนาฬิกา และหน้าตั้งค่าใหม่ | `docs/notification-tickets/` 01–09 | 01 done 2026-12-06 บน branch `notifications` (smoke PASS · ยังไม่ push) · 02–09 ready (ADR-0010) |
+| แจ้งเตือน ปลุกแบบนาฬิกา และหน้าตั้งค่าใหม่ | `docs/notification-tickets/` 01–09 | 01 done 2026-12-06 บน branch `notifications` (smoke PASS · ยังไม่ push) · 02 done 2026-12-06 (smoke PASS รวมซิงก์สองเครื่อง · migration ขึ้นโปรเจกต์จริงแล้ว) · 03–09 ready (ADR-0010) |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),
@@ -119,14 +119,14 @@ gh run view <run-id> --log-failed
 - `docs/spec-auth.md` — Google Auth บน iOS/Web/macOS/Windows
 - Widget บนหน้าโฮม — ดีไซน์อนุมัติแล้ว 2026-12-06 เป็นชุดถัดไปหลังแจ้งเตือน (ADR-0010) · แจ้งเตือนเองไม่ได้เลื่อนแล้ว (`docs/notification-tickets/`)
 - `docs/PRD.md` ข้อ 8 — ข้อเสนอลำดับเฟส (Phase 0–3) สำหรับรายการเหล่านี้
-- **คอลัมน์ "วันที่ตัดเงินล่าสุด" ของ Subscription** — ย้ายเข้า `docs/notification-tickets/` ticket 02 แล้ว 2026-12-06 (schema v9 ครั้งเดียวกับช่องเตือน) · เดิม: ปิดต่ออายุหลังรอบที่ตัดไปแล้วในเดือนนั้น ยอด "ตัดเงินจริงในเดือน…"
+- **คอลัมน์ "วันที่ตัดเงินล่าสุด" ของ Subscription** — ทำแล้วใน `docs/notification-tickets/` ticket 02 2026-12-06 (schema v9 ครั้งเดียวกับช่องเตือน) · เดิม: ปิดต่ออายุหลังรอบที่ตัดไปแล้วในเดือนนั้น ยอด "ตัดเงินจริงในเดือน…"
   จะไม่นับรอบนั้น เพราะวันที่ช่องเดียวถูกทับด้วยรอบถัดไป เลือกปล่อยไว้เมื่อ 2026-12-05 ให้ทำพร้อมงานที่ต้องแก้ตาราง
   subscriptions อยู่แล้ว (แจ้งเตือน, หลายสกุลเงิน) ถ้าใช้จริงแล้วเจอบ่อยให้ยกขึ้นมาก่อน รายละเอียดท้าย
   `docs/done-tickets/dod-followup-tickets/01-auto-renew-rolls-billing-date-android-smoke.md`
 
 ## กติกาที่ต้องจำถ้าแก้ฐานข้อมูล
 
-**Drift (ในเครื่อง)** — ตอนนี้ `schemaVersion` = 8 ตั้งแต่ pop-bento ticket 10 (v8 เพิ่ม `subscriptions.icon`, v7 มาจาก `7d6d6d8`) ทุกครั้งที่ bump `schemaVersion` **ต้องมาพร้อม**:
+**Drift (ในเครื่อง)** — ตอนนี้ `schemaVersion` = 9 ตั้งแต่ notification ticket 02 (v9 เพิ่มช่องเตือนของ events/subscriptions กับ `subscriptions.last_billed_date`, v8 เพิ่ม `subscriptions.icon` ใน pop-bento ticket 10, v7 มาจาก `7d6d6d8`) ทุกครั้งที่ bump `schemaVersion` **ต้องมาพร้อม**:
 
 1. snapshot ใหม่ใน `drift_schemas/` (ดูวิธีใน `drift_schemas/README.md`)
 2. regenerate `test/core/database/generated_migrations/`
@@ -137,5 +137,5 @@ gh run view <run-id> --log-failed
 จึงรองรับ `addColumn` / `createIndex` ได้ ไม่ใช่แค่เพิ่มตารางใหม่
 
 **Supabase (cloud)** — schema อยู่ใน `supabase/migrations/` เทสต์ pgTAP อยู่ใน `supabase/tests/database/`
-Drift (v8) ยังเป็น canonical model วิธีตรวจในเครื่อง deploy และลำดับ deploy (migration ก่อนแอป) อยู่ที่ `docs/supabase-deployment.md`
+Drift (v9) ยังเป็น canonical model วิธีตรวจในเครื่อง deploy และลำดับ deploy (migration ก่อนแอป) อยู่ที่ `docs/supabase-deployment.md`
 เหตุผลของกลไก sync (soft delete, LWW, server cursor) อยู่ที่ `docs/adr/0005-sync-soft-delete-lww-server-cursor.md`

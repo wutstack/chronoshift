@@ -1,3 +1,4 @@
+import 'package:chronoshifts/features/sub/domain/billing_reminder_rules.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'subscription.freezed.dart';
@@ -80,5 +81,17 @@ abstract class Subscription with _$Subscription {
     /// เก็บเป็นข้อความ ไม่ใช่ enum เพราะ key ที่แอปรุ่นนี้ไม่รู้จักต้องอ่านได้
     /// โดยไม่ล้ม (ซิงก์มาจากเครื่องที่แอปใหม่กว่า) — ไปแสดงเป็นตัวอักษรแทน
     String? icon,
+
+    /// เตือนก่อนวันตัดเงินกี่วัน (0 = วันที่ตัด ถึง 30) `null` = ไม่เตือน
+    /// ดู `assertValidReminderDays`
+    @Default(defaultBillingReminderDays) int? reminderDays,
+
+    /// วันตัดเงินล่าสุดที่รู้ว่าตัดไปแล้ว (วันที่ไม่มีเวลา) `null` = ไม่รู้
+    ///
+    /// [nextBillingDate] ช่องเดียวบอกได้แค่ชุดรอบบิลที่ใช้อยู่ พอผู้ใช้ปิดต่อ
+    /// อายุหรือแก้วันที่ รอบที่ตัดไปแล้วของชุดเดิมจะหายไปจากยอดของเดือน ช่องนี้
+    /// จำรอบนั้นไว้ ตั้งโดย `lastBilledDateAfterEdit` ตอนบันทึกเท่านั้น ไม่มี
+    /// ช่องในฟอร์ม
+    DateTime? lastBilledDate,
   }) = _Subscription;
 }

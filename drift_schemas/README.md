@@ -12,6 +12,7 @@
 | v6 | auth ticket 01 | nullable `user_id` บนข้อมูลหลักทั้ง 4 ตาราง + owner-scoped indexes |
 | v7 | sync/RLS ticket 01 | `deleted_at` + `sync_pending` บนข้อมูลหลักทั้ง 4 ตาราง + `sync_pull_cursors` |
 | v8 | pop-bento ticket 10 | nullable `icon` บน `subscriptions` (Service icon) |
+| v9 | notification ticket 02 | `reminder_minutes` (null ได้ ค่าตั้งต้น 15) + `alarm` บน `events` · `reminder_days` (null ได้ ค่าตั้งต้น 1) + nullable `last_billed_date` บน `subscriptions` |
 
 ## การ regenerate snapshot
 
