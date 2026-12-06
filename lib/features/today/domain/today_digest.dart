@@ -69,6 +69,18 @@ typedef TodayNextEvent = ({TodayEvent item, Duration startsIn});
 extension TodayNextEventX on TodayNextEvent {
   /// นัดนี้กำลังเกิดอยู่
   bool get ongoing => startsIn <= Duration.zero;
+
+  /// ความยาวทั้งนัด
+  Duration get length => item.event.end - item.event.start;
+
+  /// ส่วนของนัดที่ผ่านไปแล้ว 0–1 นัดที่ยังไม่เริ่มเป็น 0
+  double get elapsed {
+    if (!ongoing || length <= Duration.zero) return 0;
+    return (-startsIn.inSeconds / length.inSeconds).clamp(0.0, 1.0);
+  }
+
+  /// เวลาที่เหลือก่อนนัดจบ นัดที่ยังไม่เริ่มคือความยาวทั้งนัด
+  Duration get remaining => ongoing ? length + startsIn : length;
 }
 
 /// รายการที่ถูกตัดไว้ที่ [todayListLimit] แถว พร้อมจำนวนทั้งหมดก่อนตัด
@@ -136,6 +148,12 @@ class TodayDigest {
 
   /// ไม่มีอะไรให้แสดงเลย ใช้ตัดสินใจแสดงหน้าว่างทั้งหน้า
   bool get isEmpty => tasks.isEmpty && events.isEmpty && charges.isEmpty;
+
+  /// นัดที่ยังไม่จบ เรียงตามเวลาเริ่ม — นัดที่กำลังเกิดอยู่นับด้วย
+  List<TodayEvent> get upcomingEvents => [
+    for (final item in events)
+      if (!item.past) item,
+  ];
 }
 
 /// สร้างข้อมูลทั้งหน้าของ Today

@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/collapsing_row.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/motion_size.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
@@ -298,7 +299,8 @@ class ProjectCardHeader extends StatelessWidget {
           final countBeside =
               count != null && nameRoom >= scaledLength(context, _minNameWidth);
           final meta = [
-            if (count != null && !countBeside) Text(count, style: metaStyle),
+            if (count != null && !countBeside)
+              CountUpText(count, style: metaStyle),
             if (summary.overdue > 0) _OverdueCount(count: summary.overdue),
             if (range != null) Text(range, style: metaStyle),
           ];
@@ -337,7 +339,7 @@ class ProjectCardHeader extends StatelessWidget {
               ),
               if (countBeside) ...[
                 const SizedBox(width: 10),
-                ExcludeSemantics(child: Text(count, style: countStyle)),
+                ExcludeSemantics(child: CountUpText(count, style: countStyle)),
               ],
               if (current != null && editable)
                 _EditProjectButton(project: current),
@@ -441,7 +443,7 @@ class _OverdueCount extends StatelessWidget {
       children: [
         Icon(Icons.error_outline_rounded, size: 13, color: t.statusOverdueFg),
         const SizedBox(width: 3),
-        Text(
+        CountUpText(
           '$count',
           style: Theme.of(
             context,

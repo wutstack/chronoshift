@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
 import 'package:chronoshifts/core/widgets/dashed_border.dart';
 import 'package:chronoshifts/core/widgets/dot_separated_text.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_tile.dart';
@@ -59,7 +60,11 @@ class SubscriptionCard extends StatelessWidget {
                   _gap * 2 -
                   singleLineWidth(context, priceText, priceStyle) <
               scaledLength(context, _minNameWidth);
-          final price = Text(priceText, maxLines: 1, style: priceStyle);
+          final price = CountUpText(
+            priceText,
+            maxLines: 1,
+            style: priceStyle,
+          );
 
           return Row(
             children: [

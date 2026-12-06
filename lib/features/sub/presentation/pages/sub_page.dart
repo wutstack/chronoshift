@@ -6,7 +6,7 @@ import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/dot_separated_text.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
-import 'package:chronoshifts/core/widgets/rise_in.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_grouping.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
@@ -24,65 +24,26 @@ class SubPage extends StatefulWidget {
 
   final DateTime Function()? todayProvider;
 
-  /// ชิ้นในรายการที่ไล่ขึ้นทีละชิ้นตอนเปิด Sub ชิ้นที่เกินนี้ขึ้นพร้อมชิ้น
-  /// สุดท้าย รวมแล้ว 500ms ตามกติกา "สั้นไม่เกินครึ่งวินาที" ของ artboard
-  /// "Motion · กดเล่นได้" รายการยาวหรือเลื่อนลงไปไกลจะได้ไม่รอนาน
-  static const enterSlots = 5;
+  /// ชิ้นในรายการที่ไล่ขึ้นทีละชิ้นตอนเปิด Sub — ค่าเดียวกับทุก Lens
+  static const int enterSlots = entranceSlots;
 
   @override
   State<SubPage> createState() => _SubPageState();
 }
 
-class _SubPageState extends State<SubPage>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+class _SubPageState extends State<SubPage> with WidgetsBindingObserver {
   /// บริการที่ยกเลิกแล้วไม่ใช่สิ่งที่ต้องดูทุกวัน ซ่อนได้เมื่อมันเริ่มยาว
   bool _cancelledCollapsed = false;
-
-  /// เส้นเวลาของรายการที่ค่อย ๆ ขึ้นตอนเปิด Sub — สร้างใน initState ไม่ใช่
-  /// late ที่สร้างตอนใช้ครั้งแรก
-  /// (docs/troubleshooting/late-animation-controller-created-in-dispose.md)
-  late final AnimationController _enter;
-
-  /// Sub เป็น Lens ที่เห็นอยู่หรือไม่ — `null` ก่อนรู้ครั้งแรก
-  bool? _shown;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _enter = AnimationController(
-      vsync: this,
-      duration: staggerTotal(SubPage.enterSlots),
-      value: 1,
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // shell เก็บทุก Lens ไว้ใน IndexedStack และปิด ticker ของ Lens ที่ไม่ได้
-    // เห็น การเปิด Sub อีกครั้งจึงเห็นเป็น ticker กลับมาเปิด
-    final shown = TickerMode.valuesOf(context).enabled;
-    // ยังโหลดไม่เสร็จ รอเล่นตอนรายการมาถึง (ดู build) ไม่งั้นเล่นจบไปตอนจอว่าง
-    final loaded =
-        context.read<SubscriptionsCubit>().state is SubscriptionsLoaded;
-    if (shown && _shown != true && loaded) _playEnter();
-    _shown = shown;
-  }
-
-  void _playEnter() {
-    // ลดการเคลื่อนไหวแล้วขึ้นครบทันที
-    if (context.motion(motionPage) == Duration.zero) {
-      _enter.value = 1;
-      return;
-    }
-    unawaited(_enter.forward(from: 0));
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _enter.dispose();
     super.dispose();
   }
 
@@ -98,32 +59,31 @@ class _SubPageState extends State<SubPage>
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<SubscriptionsCubit, SubscriptionsState>(
-      // เปิด Sub ก่อนอ่านฐานข้อมูลเสร็จ เล่นตอนรายการมาถึงครั้งแรก — listener
-      // ทำงานก่อนวาดเฟรมนั้น รายการจึงเริ่มจากจางเลย ไม่กะพริบ
-      listenWhen: (previous, current) =>
-          previous is! SubscriptionsLoaded && current is SubscriptionsLoaded,
-      listener: (context, _) {
-        if (_shown ?? false) _playEnter();
+    final state = context.watch<SubscriptionsCubit>().state;
+    // ทุกครั้งที่เข้า Sub รายการไล่ขึ้นจากบนลงล่างและตัวเลขนับขึ้น เปิด Sub
+    // ก่อนอ่านฐานข้อมูลเสร็จ เล่นตอนรายการมาถึงครั้งแรก
+    return LensEntrance(
+      ready: state is SubscriptionsLoaded,
+      child: switch (state) {
+        SubscriptionsLoaded() => _content(context, state),
+        SubscriptionsLoading() => const SizedBox.shrink(),
       },
-      child: _content(context),
     );
   }
 
-  Widget _content(BuildContext context) {
-    final state = context.watch<SubscriptionsCubit>().state;
-
-    if (state is! SubscriptionsLoaded) return const SizedBox.shrink();
-
+  Widget _content(BuildContext context, SubscriptionsLoaded state) {
     if (state.subscriptions.isEmpty) {
-      return EmptyState(
-        icon: Icons.credit_card_outlined,
-        title: 'ยังไม่มี Subscription',
-        message: 'แตะปุ่ม + ด้านล่างเพื่อเพิ่มบริการที่คุณสมัครไว้',
-        accent: subAccent,
-        action: EmptyStateAction(
-          label: 'เพิ่มบริการแรก',
-          onPressed: () => unawaited(openSubscriptionSheet(context)),
+      return EntranceItem(
+        index: 0,
+        child: EmptyState(
+          icon: Icons.credit_card_outlined,
+          title: 'ยังไม่มี Subscription',
+          message: 'แตะปุ่ม + ด้านล่างเพื่อเพิ่มบริการที่คุณสมัครไว้',
+          accent: subAccent,
+          action: EmptyStateAction(
+            label: 'เพิ่มบริการแรก',
+            onPressed: () => unawaited(openSubscriptionSheet(context)),
+          ),
         ),
       );
     }
@@ -189,11 +149,7 @@ class _SubPageState extends State<SubPage>
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 132),
       children: [
         for (final (index, row) in rows.indexed)
-          RiseIn(
-            key: row.key,
-            progress: staggerSlot(_enter, index, slots: SubPage.enterSlots),
-            child: row,
-          ),
+          EntranceItem(key: row.key, index: index, child: row),
       ],
     );
   }
@@ -258,7 +214,7 @@ class _SectionHeader extends StatelessWidget {
                     color: muted ? t.sunk : subAccent.hex,
                     borderRadius: BorderRadius.circular(radiusChip),
                   ),
-                  child: Text(
+                  child: CountUpText(
                     '$count',
                     textAlign: TextAlign.center,
                     style: text.labelLarge!.copyWith(

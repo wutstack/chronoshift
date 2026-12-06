@@ -2,6 +2,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:flutter/material.dart';
@@ -53,13 +54,13 @@ class SubscriptionSummaryCard extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(
+                  child: CountUpText(
                     amount,
                     style: text.displayMedium!.copyWith(color: ink),
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                CountUpText(
                   count,
                   style: text.bodyMedium!.copyWith(
                     color: ink,
@@ -177,7 +178,7 @@ class _AverageBoxes extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(row.value, style: valueStyle),
+                  child: CountUpText(row.value, style: valueStyle),
                 ),
                 Text(row.unit, style: unitStyle),
               ],

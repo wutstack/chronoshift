@@ -7,6 +7,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/dashed_border.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
@@ -118,7 +119,7 @@ class TimelineHeading extends StatelessWidget {
                 runSpacing: 2,
                 children: [
                   for (var i = 0; i < pieces.length; i++)
-                    Text(
+                    CountUpText(
                       i < pieces.length - 1 ? '${pieces[i]} ·' : pieces[i],
                       maxLines: 1,
                       softWrap: false,
@@ -361,18 +362,25 @@ class _GanttViewState extends State<GanttView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TimelineHeading(
-          pieces: [
-            if (projectCount > 0) '$projectCount โปรเจกต์',
-            if (taskCount > 0) '$taskCount งานที่มีวันที่',
-          ],
-          onGoToday: _goToToday,
-          showGoToday: _todayOffscreen,
+        EntranceItem(
+          index: 0,
+          child: TimelineHeading(
+            pieces: [
+              if (projectCount > 0) '$projectCount โปรเจกต์',
+              if (taskCount > 0) '$taskCount งานที่มีวันที่',
+            ],
+            onGoToday: _goToToday,
+            showGoToday: _todayOffscreen,
+          ),
         ),
+        // ตารางขึ้นทั้งก้อนต่อจากหัวข้อ แล้วแถวในตารางไล่ขึ้นทีละแถว
         Expanded(
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: _maxGridTextScale,
-            child: _grid(context, window, rows),
+          child: EntranceItem(
+            index: 1,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: _maxGridTextScale,
+              child: _grid(context, window, rows),
+            ),
           ),
         ),
       ],
@@ -618,6 +626,9 @@ class _DayCell extends StatelessWidget {
   }
 }
 
+/// ชิ้นของแถวแรกในการไล่ขึ้นตอนเข้าไทม์ไลน์ ต่อจากหัวข้อและตาราง
+const _firstRowSlot = 2;
+
 class _LabelColumn extends StatelessWidget {
   const _LabelColumn({
     required this.rows,
@@ -657,15 +668,21 @@ class _LabelColumn extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final row in rows)
-            if (row.task case final task?)
-              _TaskLabel(task: task, onTap: () => onOpenTask(task))
-            else
-              _GroupLabel(
-                project: row.project,
-                color: row.color,
-                onOpenProject: onOpenProject,
-              ),
+          for (final (index, row) in rows.indexed)
+            EntranceItem(
+              index: _firstRowSlot + index,
+              child: switch (row.task) {
+                final task? => _TaskLabel(
+                  task: task,
+                  onTap: () => onOpenTask(task),
+                ),
+                null => _GroupLabel(
+                  project: row.project,
+                  color: row.color,
+                  onOpenProject: onOpenProject,
+                ),
+              },
+            ),
         ],
       ),
     );
@@ -839,24 +856,28 @@ class _Tracks extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (:project, :task, :color, :span) in rows)
-              SizedBox(
-                height: _rowHeight,
-                child: span == null
-                    ? null
-                    : task != null
-                    ? _TaskBar(
-                        task: task,
-                        span: span,
-                        color: color,
-                        today: today,
-                      )
-                    : _ProjectBand(
-                        project: project!,
-                        span: span,
-                        color: color,
-                        today: today,
-                      ),
+            for (final (index, (:project, :task, :color, :span))
+                in rows.indexed)
+              EntranceItem(
+                index: _firstRowSlot + index,
+                child: SizedBox(
+                  height: _rowHeight,
+                  child: span == null
+                      ? null
+                      : task != null
+                      ? _TaskBar(
+                          task: task,
+                          span: span,
+                          color: color,
+                          today: today,
+                        )
+                      : _ProjectBand(
+                          project: project!,
+                          span: span,
+                          color: color,
+                          today: today,
+                        ),
+                ),
               ),
           ],
         ),

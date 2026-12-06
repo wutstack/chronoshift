@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/rise_in.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
@@ -84,6 +85,15 @@ class _AppShellState extends State<AppShell>
   void _select(Lens lens) {
     if (lens == _current) return;
     hapticSelect(context);
+    // เข้า Time จากแถบล่างเปิดนัดหมายของวันนี้เสมอ ไม่ค้างมุมมองหรือวันที่
+    // ที่ดูไว้ครั้งก่อน (เจ้าของงานขอ 2026-12-06) แบบเดียวกับกล่องนัดหมาย
+    // และหัวหมวดนัดหมายของ Today
+    if (lens == Lens.time) {
+      context.read<DayCubit>().selectDate(
+        dateOnly(context.read<TodayCubit>().state.now),
+      );
+      context.read<TimeViewCubit>().select(TimeView.agenda);
+    }
     widget.navigationShell.goBranch(lens.index);
   }
 
@@ -125,7 +135,14 @@ class _AppShellState extends State<AppShell>
               progress: _enterCurve,
               child: Column(
                 children: [
-                  SafeArea(bottom: false, child: _Header(lens: _current)),
+                  SafeArea(
+                    bottom: false,
+                    // ตัวเลขบนป้ายบริบทนับขึ้นทุกครั้งที่เปลี่ยน Lens
+                    child: LensEntrance(
+                      replay: _current,
+                      child: _Header(lens: _current),
+                    ),
+                  ),
                   // Navigator ซ้อนของแต่ละสาขามี barrier ที่ซ่อน semantics
                   // ของทุกอย่างที่วาดก่อนหน้าในกล่องเดียวกัน ถ้าไม่กั้นไว้
                   // หัวจอทั้งแถบ รวมปุ่มตั้งค่า จะหายไปจาก screen reader
@@ -270,6 +287,8 @@ class _ContextPill extends StatelessWidget {
       context,
     ).textTheme.labelLarge!.copyWith(color: t.ink, fontWeight: FontWeight.w600);
     final dotted = lens == Lens.space;
+    // วันที่ของ Today และคำบรรยายของ Time ไม่ใช่ตัวเลขที่นับ
+    final counted = lens == Lens.space || lens == Lens.sub;
     final border = t.raisedBorder;
 
     return Semantics(
@@ -302,12 +321,10 @@ class _ContextPill extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     for (final (index, piece) in pieces.indexed)
-                      Text(
-                        dotted && index < pieces.length - 1
-                            ? '$piece ·'
-                            : piece,
-                        style: style,
-                      ),
+                      if (dotted && index < pieces.length - 1)
+                        _PillPiece('$piece ·', counted: counted, style: style)
+                      else
+                        _PillPiece(piece, counted: counted, style: style),
                   ],
                 ),
               ),
@@ -317,6 +334,19 @@ class _ContextPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// ก้อนข้อความหนึ่งก้อนบนป้ายบริบท ตัวเลขนับขึ้นเมื่อ [counted]
+class _PillPiece extends StatelessWidget {
+  const _PillPiece(this.text, {required this.counted, required this.style});
+
+  final String text;
+  final bool counted;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) =>
+      counted ? CountUpText(text, style: style) : Text(text, style: style);
 }
 
 /// ปุ่มสร้างโปรเจกต์ โผล่เฉพาะตอนอยู่ Lens Space

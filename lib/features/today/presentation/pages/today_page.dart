@@ -4,6 +4,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
@@ -35,14 +36,8 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage>
-    with WidgetsBindingObserver, TickerProviderStateMixin {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final TodayCubit _today;
-
-  /// ตัวเลขใน bento นับขึ้นครั้งเดียวต่อการเปิดแอป — หน้านี้เป็นสาขาแรกของ
-  /// `IndexedStack` ใน shell จึงอยู่ตลอดอายุแอป สลับ Lens ไปมาไม่นับซ้ำ
-  late final AnimationController _count;
-  late final CurvedAnimation _countCurve;
-  var _counted = false;
 
   /// พลุและสติกเกอร์ตอนเคลียร์งานวันนี้ครบ — อยู่ที่หน้า ไม่ใช่ที่หมวดงาน
   /// เพราะงานสุดท้ายหายแล้ววันนี้อาจว่างทั้งหน้า และหมวดงานอยู่ใน ListView
@@ -68,8 +63,6 @@ class _TodayPageState extends State<TodayPage>
     _today = context.read<TodayCubit>()..startTicking();
     // สร้างตรงนี้ ไม่ใช่ตอนใช้ครั้งแรก หน้าที่ไม่เคยมีข้อมูลจะได้ไม่ไปสร้าง
     // ตัวจับเวลาใหม่ตอน dispose ซึ่งต้นไม้ถูกถอดไปแล้ว
-    _count = AnimationController(vsync: this, duration: motionCount);
-    _countCurve = CurvedAnimation(parent: _count, curve: curveCount);
     _burst = AnimationController(vsync: this, duration: motionCelebrate);
   }
 
@@ -85,8 +78,6 @@ class _TodayPageState extends State<TodayPage>
   void dispose() {
     _today.stopTicking();
     WidgetsBinding.instance.removeObserver(this);
-    _countCurve.dispose();
-    _count.dispose();
     _burst.dispose();
     super.dispose();
   }
@@ -98,26 +89,10 @@ class _TodayPageState extends State<TodayPage>
     if (state == AppLifecycleState.resumed && mounted) _today.refresh();
   }
 
-  /// เริ่มนับตอนกล่องตัวเลขขึ้นครั้งแรก ไม่ใช่ตอนหน้าถูกสร้าง ข้อมูลยังไม่มา
-  ///
-  /// เรียกก่อนสร้างกล่อง ยังไม่มีใครฟังอยู่ ตั้งค่าตรงนี้จึงไม่ไปสั่งวาดใหม่
-  /// กลางการ build
-  void _startCountOnce() {
-    if (_counted) return;
-    _counted = true;
-    final duration = context.motion(motionCount);
-    if (duration == Duration.zero) {
-      _count.value = 1;
-      return;
-    }
-    _count.duration = duration;
-    unawaited(_count.forward());
-  }
-
   /// เทียบรายการงานวันนี้กับครั้งก่อน แล้วเริ่มหรือจบการฉลอง
   ///
-  /// เรียกระหว่าง build ก่อนสร้างหมวดงาน เหมือน [_startCountOnce] — ตอนเริ่ม
-  /// ยังไม่มีสติกเกอร์ฟัง [_burst] อยู่
+  /// เรียกระหว่าง build ก่อนสร้างหมวดงาน — ตอนเริ่มยังไม่มีสติกเกอร์ฟัง
+  /// [_burst] อยู่ ตั้งค่าตรงนี้จึงไม่ไปสั่งวาดใหม่กลางการ build
   void _noteTasks(TodayList<TodayTask> tasks) {
     final before = _tasks;
     _tasks = tasks;
@@ -182,15 +157,34 @@ class _TodayPageState extends State<TodayPage>
   @override
   Widget build(BuildContext context) {
     final hideSub = context.watch<SubVisibilityCubit>().state;
-    final digest = context.watch<TodayCubit>().state.digest(hideSub: hideSub);
-    final projects = context.watch<ProjectsCubit>().projectsOrEmpty;
+    final state = context.watch<TodayCubit>().state;
+    final digest = state.digest(hideSub: hideSub);
 
-    if (digest == null) return const SizedBox.shrink();
+    // ทุกครั้งที่เข้า Today เนื้อหาไล่ขึ้นจากบนลงล่างและตัวเลขนับขึ้น
+    // เปิดแอปก่อนอ่านฐานข้อมูลเสร็จ เล่นตอนข้อมูลมาถึง
+    return LensEntrance(
+      ready: digest != null,
+      child: digest == null
+          ? const SizedBox.shrink()
+          : _content(context, digest, hideSub: hideSub),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    TodayDigest digest, {
+    required bool hideSub,
+  }) {
+    final projects = context.watch<ProjectsCubit>().projectsOrEmpty;
     _noteTasks(digest.tasks);
 
-    Widget pad(Widget child) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _inset),
-      child: child,
+    // ชิ้นที่ [slot] ของการไล่ขึ้น ห่อระยะขอบด้วย
+    Widget pad(Widget child, {required int slot}) => EntranceItem(
+      index: slot,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: _inset),
+        child: child,
+      ),
     );
 
     // งานสุดท้ายหายแล้ววันนี้อาจว่างทั้งหน้า ระหว่างฉลองยังคงโครงเดิมไว้
@@ -199,39 +193,41 @@ class _TodayPageState extends State<TodayPage>
       return ListView(
         padding: const EdgeInsets.fromLTRB(0, 4, 0, 132),
         children: [
-          pad(TodayHeading(digest: digest)),
+          pad(TodayHeading(digest: digest), slot: 0),
           const SizedBox(height: 18),
           pad(
             _EmptyToday(
               onAdd: () =>
                   unawaited(openTaskSheet(context, defaultDate: digest.today)),
             ),
+            slot: 1,
           ),
         ],
       );
     }
 
-    _startCountOnce();
     final next = digest.nextEvent;
+    // ชิ้นหลังการ์ดนัดถัดไปขยับขึ้นหนึ่งช่องเมื่อไม่มีการ์ดนั้น
+    final afterNext = next == null ? 2 : 3;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 132),
       children: [
-        pad(TodayHeading(digest: digest)),
+        pad(TodayHeading(digest: digest), slot: 0),
         const SizedBox(height: 18),
         pad(
           TodayBento(
             digest: digest,
             showCharges: !hideSub,
-            count: _countCurve,
             onOpenTasks: _openSpace,
             onOpenEvents: () => _openTime(digest.today),
             onOpenCharges: _openSub,
           ),
+          slot: 1,
         ),
         if (next != null) ...[
           const SizedBox(height: 14),
-          pad(NextEventCard(next: next, projects: projects)),
+          pad(NextEventCard(next: next, projects: projects), slot: 2),
         ],
         pad(
           TodaySectionHeader(
@@ -240,6 +236,7 @@ class _TodayPageState extends State<TodayPage>
             lens: Lens.space,
             onOpen: _openSpace,
           ),
+          slot: afterNext,
         ),
         pad(
           TodayTaskList(
@@ -249,6 +246,7 @@ class _TodayPageState extends State<TodayPage>
             onTicked: _tickedHere.add,
             celebration: _celebration(),
           ),
+          slot: afterNext,
         ),
         pad(
           TodaySectionHeader(
@@ -257,9 +255,11 @@ class _TodayPageState extends State<TodayPage>
             lens: Lens.time,
             onOpen: () => _openTime(digest.today),
           ),
+          slot: afterNext + 1,
         ),
         pad(
           TodayEventList(events: digest.events, next: next, projects: projects),
+          slot: afterNext + 1,
         ),
         if (!digest.charges.isEmpty) ...[
           pad(
@@ -269,12 +269,16 @@ class _TodayPageState extends State<TodayPage>
               lens: Lens.sub,
               onOpen: _openSub,
             ),
+            slot: afterNext + 2,
           ),
-          TodayChargeList(
-            charges: digest.charges,
-            chargedThisMonth: digest.chargedThisMonth,
-            onMore: _openSub,
-            inset: _inset,
+          EntranceItem(
+            index: afterNext + 2,
+            child: TodayChargeList(
+              charges: digest.charges,
+              chargedThisMonth: digest.chargedThisMonth,
+              onMore: _openSub,
+              inset: _inset,
+            ),
           ),
         ],
       ],

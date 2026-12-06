@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/features/space/domain/task_grouping.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
@@ -68,11 +69,24 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final projectsState = context.watch<ProjectsCubit>().state;
     final tasksState = context.watch<TasksCubit>().state;
-    final selectedFilterId = context.watch<ProjectFilterCubit>().state;
+    final loaded =
+        projectsState is ProjectsLoaded && tasksState is TasksLoaded;
 
-    if (projectsState is! ProjectsLoaded || tasksState is! TasksLoaded) {
-      return const SizedBox.shrink();
-    }
+    // ทุกครั้งที่เข้า Space เนื้อหาไล่ขึ้นจากบนลงล่างและตัวเลขนับขึ้น
+    return LensEntrance(
+      ready: loaded,
+      child: loaded
+          ? _content(context, projectsState, tasksState)
+          : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    ProjectsLoaded projectsState,
+    TasksLoaded tasksState,
+  ) {
+    final selectedFilterId = context.watch<ProjectFilterCubit>().state;
 
     // Project filters are local UI state and may outlive an auth owner switch.
     // A project id from User A must not hide Guest/User B's whole dataset.
@@ -106,24 +120,31 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
 
     return Column(
       children: [
-        ProjectTabs(
-          projects: projectsState.projects,
-          selectedId: filterId,
-          counts: {
-            for (final group in allGroups)
-              group.key: summarizeTasks(
-                group.tasks,
-                today: currentDate,
-              ).remaining,
-          },
-          onSelect: (id) => id == null
-              ? context.read<ProjectFilterCubit>().selectAll()
-              : context.read<ProjectFilterCubit>().select(id),
+        EntranceItem(
+          index: 0,
+          child: ProjectTabs(
+            projects: projectsState.projects,
+            selectedId: filterId,
+            counts: {
+              for (final group in allGroups)
+                group.key: summarizeTasks(
+                  group.tasks,
+                  today: currentDate,
+                ).remaining,
+            },
+            onSelect: (id) => id == null
+                ? context.read<ProjectFilterCubit>().selectAll()
+                : context.read<ProjectFilterCubit>().select(id),
+          ),
         ),
         Expanded(
           child: _EmptySwap(
             child: groups.isEmpty
-                ? const _SpaceEmpty(key: ValueKey('space-empty'))
+                ? const EntranceItem(
+                    key: ValueKey('space-empty'),
+                    index: 1,
+                    child: _SpaceEmpty(),
+                  )
                 : ListView.builder(
                     // แต่ละตัวกรองจำตำแหน่งเลื่อนของตัวเอง
                     // ไม่ลากตำแหน่งจากกลุ่มยาวไปใช้กับกลุ่มสั้น
@@ -132,29 +153,37 @@ class _SpacePageState extends State<SpacePage> with WidgetsBindingObserver {
                     itemCount: groups.length + overviewCount,
                     itemBuilder: (context, index) {
                       if (showOverview && index == 0) {
-                        return SpaceOverviewCard(
-                          summary: summarizeTasks(
-                            allGroups.expand((group) => group.tasks),
+                        return EntranceItem(
+                          index: 1,
+                          child: SpaceOverviewCard(
+                            summary: summarizeTasks(
+                              allGroups.expand((group) => group.tasks),
+                              today: currentDate,
+                            ),
                             today: currentDate,
                           ),
-                          today: currentDate,
                         );
                       }
                       final group = groups[index - overviewCount];
                       final canCollapse = filterId == null;
-                      return TaskGroupCard(
-                        key: ValueKey(group.key),
-                        group: group,
-                        today: currentDate,
-                        doneExpanded: _expandedGroups.contains(group.key),
-                        onToggleDoneSection: () =>
-                            _toggleDoneSection(group.key),
-                        // ตอนกรองมีกลุ่มเดียว ถ้ายุบอยู่จอจะว่างเปล่า
-                        collapsed:
-                            canCollapse && _collapsedGroups.contains(group.key),
-                        onToggleCollapsed: canCollapse
-                            ? () => _toggleCollapsed(group.key)
-                            : null,
+                      return EntranceItem(
+                        // ชิ้นต่อจากแท็บ (และการ์ดสรุปถ้ามี)
+                        index: index + 1,
+                        child: TaskGroupCard(
+                          key: ValueKey(group.key),
+                          group: group,
+                          today: currentDate,
+                          doneExpanded: _expandedGroups.contains(group.key),
+                          onToggleDoneSection: () =>
+                              _toggleDoneSection(group.key),
+                          // ตอนกรองมีกลุ่มเดียว ถ้ายุบอยู่จอจะว่างเปล่า
+                          collapsed:
+                              canCollapse &&
+                              _collapsedGroups.contains(group.key),
+                          onToggleCollapsed: canCollapse
+                              ? () => _toggleCollapsed(group.key)
+                              : null,
+                        ),
                       );
                     },
                   ),
@@ -189,7 +218,7 @@ class _EmptySwap extends StatelessWidget {
 
 /// จอว่างตอนยังไม่มีงานเลย พร้อมปุ่มเริ่มต้นสองทาง
 class _SpaceEmpty extends StatelessWidget {
-  const _SpaceEmpty({super.key});
+  const _SpaceEmpty();
 
   @override
   Widget build(BuildContext context) {

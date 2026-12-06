@@ -4,7 +4,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
-import 'package:chronoshifts/core/widgets/page_enter.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
@@ -84,10 +84,27 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
     final now =
         widget.todayProvider?.call() ?? context.watch<TodayCubit>().state.now;
 
-    if (projectsState is! ProjectsLoaded || tasksState is! TasksLoaded) {
-      return const SizedBox.shrink();
-    }
+    final loaded =
+        projectsState is ProjectsLoaded && tasksState is TasksLoaded;
 
+    // ทุกครั้งที่เข้า Time หรือสลับมุมมอง เนื้อหาของมุมมองไล่ขึ้นจากบนลงล่าง
+    // และตัวเลขนับขึ้น ตัวสลับมุมมองอยู่นิ่ง เพราะเป็นสิ่งที่ผู้ใช้เพิ่งแตะ
+    return LensEntrance(
+      ready: loaded,
+      replay: view,
+      child: loaded
+          ? _content(context, projectsState, tasksState, view, now)
+          : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    ProjectsLoaded projectsState,
+    TasksLoaded tasksState,
+    TimeView view,
+    DateTime now,
+  ) {
     return Column(
       children: [
         TimeViewToggle(
@@ -104,8 +121,8 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
           },
         ),
         Expanded(
-          child: PageEnter(
-            trigger: view,
+          child: KeyedSubtree(
+            key: ValueKey(view),
             child: switch (view) {
               TimeView.gantt => _gantt(
                 projectsState.projects,
@@ -142,16 +159,20 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const TimelineHeading(),
+          const EntranceItem(index: 0, child: TimelineHeading()),
           Expanded(
-            child: EmptyState(
-              icon: Icons.view_timeline_outlined,
-              title: 'ยังไม่มีอะไรในตาราง',
-              message: 'สร้างโปรเจกต์ หรือใส่วันที่ให้งานสักใบ แล้วมาดูที่นี่',
-              accent: timeAccent,
-              action: EmptyStateAction(
-                label: 'สร้างโปรเจกต์',
-                onPressed: () => unawaited(openProjectSheet(context)),
+            child: EntranceItem(
+              index: 1,
+              child: EmptyState(
+                icon: Icons.view_timeline_outlined,
+                title: 'ยังไม่มีอะไรในตาราง',
+                message:
+                    'สร้างโปรเจกต์ หรือใส่วันที่ให้งานสักใบ แล้วมาดูที่นี่',
+                accent: timeAccent,
+                action: EmptyStateAction(
+                  label: 'สร้างโปรเจกต์',
+                  onPressed: () => unawaited(openProjectSheet(context)),
+                ),
               ),
             ),
           ),

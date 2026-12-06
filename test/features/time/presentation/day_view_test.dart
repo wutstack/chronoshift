@@ -423,6 +423,29 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('สองบรรทัดเสมอ วันนี้กับวันอื่นสูงเท่ากัน หัวข้อไม่ขึ้นลง', (
+      tester,
+    ) async {
+      Rect heading() => tester.getRect(find.byType(DayHeading));
+
+      await pump(tester);
+      final today = heading();
+      expect(
+        tester.getRect(find.text('สิงหาคม 2569')).top,
+        greaterThanOrEqualTo(tester.getRect(find.text('จันทร์ 24')).bottom),
+        reason: 'เดือนอยู่บรรทัดของตัวเอง แม้วันนี้ไม่มีปุ่มข้างหัวข้อ',
+      );
+
+      await pump(tester, date: DateTime(2026, 8, 26));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('สิงหาคม 2569')).top,
+        greaterThanOrEqualTo(tester.getRect(find.text('พุธ 26')).bottom),
+      );
+      expect(heading().height, today.height);
+      expect(heading().top, today.top);
+    });
+
     testWidgets('ไม่ได้ดูวันนี้ ปุ่มกลับมาวันนี้อยู่แถวเดียวกับหัวข้อ', (
       tester,
     ) async {
@@ -538,16 +561,37 @@ void main() {
       final handle = tester.ensureSemantics();
       await pump(tester, date: DateTime(2026, 8, 26));
 
-      final selectedCell = tester.widget<AnimatedContainer>(
-        find.ancestor(
-          of: find.descendant(
-            of: find.byType(WeekStrip),
-            matching: find.text('26'),
-          ),
-          matching: find.byType(AnimatedContainer),
+      // ก้อนสีของวันที่เลือกเป็นชั้นเดียวที่อยู่ใต้ตัวเลขของช่องนั้น
+      final pill = find.descendant(
+        of: find.byType(WeekStrip),
+        matching: find.byType(AnimatedPositioned),
+      );
+      expect(
+        (tester
+                    .widget<DecoratedBox>(
+                      find.descendant(
+                        of: pill,
+                        matching: find.byType(DecoratedBox),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color,
+        timeAccent.hex,
+      );
+      expect(
+        tester.getRect(pill).center.dx,
+        moreOrLessEquals(
+          tester
+              .getCenter(
+                find.descendant(
+                  of: find.byType(WeekStrip),
+                  matching: find.text('26'),
+                ),
+              )
+              .dx,
         ),
       );
-      expect((selectedCell.decoration! as BoxDecoration).color, timeAccent.hex);
       expect(
         tester.getSemantics(dayCell('วันพุธที่ 26 สิงหาคม 2569')),
         isSemantics(isSelected: true, isButton: true),
@@ -1511,45 +1555,40 @@ void main() {
 
       expect(opacityOfContent(tester), 1);
       expect(tester.binding.transientCallbackCount, 0);
-      final cell = tester.widget<AnimatedContainer>(
-        find
-            .ancestor(
-              of: find.descendant(
+      expect(
+        tester
+            .widget<AnimatedPositioned>(
+              find.descendant(
                 of: find.byType(WeekStrip),
-                matching: find.text('25'),
+                matching: find.byType(AnimatedPositioned),
               ),
-              matching: find.byType(AnimatedContainer),
             )
-            .first,
+            .duration,
+        Duration.zero,
       );
-      expect(cell.duration, Duration.zero);
     });
 
-    /// ช่องวัน [day] ในแถบสัปดาห์ (AnimatedContainer ที่เป็นพื้นของช่อง)
+    /// ตัวอักษรของช่องวัน [day] ในแถบสัปดาห์ (ชื่อวัน เลขวัน และจุดวันนี้)
     Finder weekCell(String day) => find
         .ancestor(
           of: find.descendant(
             of: find.byType(WeekStrip),
             matching: find.text(day),
           ),
-          matching: find.byType(AnimatedContainer),
+          matching: find.byType(Column),
         )
         .first;
 
-    /// สีพื้นที่ช่องวัน [day] วาดอยู่ตอนนี้
-    Color? fillOf(WidgetTester tester, String day) =>
-        (tester
-                    .widget<Container>(
-                      find
-                          .descendant(
-                            of: weekCell(day),
-                            matching: find.byType(Container),
-                          )
-                          .first,
-                    )
-                    .decoration
-                as BoxDecoration?)
-            ?.color;
+    /// ก้อนสีของวันที่เลือกอยู่ใต้ช่องวัน [day] ตอนนี้หรือไม่
+    bool pillUnder(WidgetTester tester, String day) {
+      final pill = tester.getRect(
+        find.descendant(
+          of: find.byType(WeekStrip),
+          matching: find.byType(AnimatedPositioned),
+        ),
+      );
+      return (pill.center.dx - tester.getCenter(weekCell(day)).dx).abs() < 1;
+    }
 
     /// สไตล์ที่ชื่อวัน (ตัวแรก) กับเลขวัน (ตัวที่สอง) ของช่องวาดอยู่ตอนนี้
     List<TextStyle> textOf(WidgetTester tester, String day) => [
@@ -1572,8 +1611,8 @@ void main() {
       final t = Theme.of(
         tester.element(find.byType(WeekStrip)),
       ).extension<AppTokens>()!;
-      expect(fillOf(tester, '25'), timeAccent.hex);
-      expect(fillOf(tester, '24'), t.surface);
+      expect(pillUnder(tester, '25'), isTrue);
+      expect(pillUnder(tester, '24'), isFalse);
       final [weekday, number] = textOf(tester, '25');
       expect(weekday.color, t.inkOnAccent);
       expect(weekday.fontWeight, FontWeight.w700);
@@ -1589,9 +1628,10 @@ void main() {
     ) async {
       await pump(tester, events: [_event()]);
       await pump(tester, date: DateTime(2026, 8, 25));
-      await tester.pump(motionPage * 0.4);
+      // easeOutBack ของก้อนสีถึงช่องใหม่ตั้งแต่ราวหนึ่งในสามของเวลา
+      await tester.pump(motionNav * 0.1);
       expect(opacityOfContent(tester), inExclusiveRange(0, 1));
-      expect(fillOf(tester, '25'), isNot(timeAccent.hex));
+      expect(pillUnder(tester, '25'), isFalse, reason: 'ก้อนสียังเลื่อนอยู่');
 
       await tester.pumpWidget(const SizedBox.shrink());
 

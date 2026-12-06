@@ -90,8 +90,22 @@ Future<void> _tapSave(WidgetTester tester) async {
 }
 
 /// แถวงานใน Today ที่มีชื่อ [title]
-Finder _taskRow(String title) =>
-    find.ancestor(of: find.text(title), matching: find.byType(InkWell)).first;
+Finder _taskRow(String title) => find
+    .ancestor(
+      // ชื่องานขึ้นในกล่องงานวันนี้ด้วย หาเฉพาะในหมวดงาน
+      of: find.descendant(
+        of: find.byType(TodayTaskList),
+        matching: find.text(title),
+      ),
+      matching: find.byType(InkWell),
+    )
+    .first;
+
+/// ข้อความ [text] ในหมวดงานวันนี้ — ชื่องานแรกขึ้นในกล่องงานวันนี้ด้วย
+Finder _inTasks(String text) => find.descendant(
+  of: find.byType(TodayTaskList),
+  matching: find.text(text),
+);
 
 /// ช่องติ๊กของงาน [title] ใน Today
 Finder _doneBox(String title) =>
@@ -388,7 +402,13 @@ void main() {
       await _tapSave(tester);
 
       expect(find.byType(TodayPage), findsOneWidget);
-      expect(find.text('ซื้อของเข้าบ้าน'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TodayTaskList),
+          matching: find.text('ซื้อของเข้าบ้าน'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('วันนี้ยังว่าง'), findsNothing);
     });
 
@@ -540,7 +560,7 @@ void main() {
         'ส่งแบบร่าง',
         'เตรียมสไลด์',
         'อ่านเอกสาร',
-      ].map((t) => tester.getTopLeft(find.text(t)).dy).toList();
+      ].map((t) => tester.getTopLeft(_inTasks(t)).dy).toList();
       expect(order, orderedEquals([...order]..sort()));
 
       // นัดถัดไปพร้อมเวลาออกเดินทาง
@@ -567,7 +587,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.ancestor(
-            of: find.text('เตรียมสไลด์'),
+            of: _inTasks('เตรียมสไลด์'),
             matching: find.byType(InkWell),
           ),
           matching: find.byType(TaskDoneBox),
@@ -576,8 +596,8 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
 
-      expect(find.text('เตรียมสไลด์'), findsNothing);
-      expect(find.text('ส่งแบบร่าง'), findsOneWidget);
+      expect(_inTasks('เตรียมสไลด์'), findsNothing);
+      expect(_inTasks('ส่งแบบร่าง'), findsOneWidget);
     });
 
     appTestWidgets('งานที่ติ๊กเห็นเครื่องหมายถูกก่อน แล้วยุบหายไป', (
@@ -600,11 +620,11 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('เตรียมสไลด์'), findsOneWidget);
+      expect(_inTasks('เตรียมสไลด์'), findsOneWidget);
       expect(tester.widget<TaskDoneBox>(_doneBox('เตรียมสไลด์')).done, isTrue);
       final slot = find
           .ancestor(
-            of: find.text('เตรียมสไลด์'),
+            of: _inTasks('เตรียมสไลด์'),
             // กรอบที่ยุบของแถว — ตัวใกล้สุด การ์ดเองตัดขอบด้วยมุมมน
             matching: find.byType(ClipRect),
           )
@@ -618,9 +638,9 @@ void main() {
       expect(tester.getSize(slot).height, lessThan(rowHeight));
 
       await tester.pumpAndSettle();
-      expect(find.text('เตรียมสไลด์'), findsNothing);
-      expect(find.text('ส่งแบบร่าง'), findsOneWidget);
-      expect(find.text('อ่านเอกสาร'), findsOneWidget);
+      expect(_inTasks('เตรียมสไลด์'), findsNothing);
+      expect(_inTasks('ส่งแบบร่าง'), findsOneWidget);
+      expect(_inTasks('อ่านเอกสาร'), findsOneWidget);
     });
 
     appTestWidgets('ลดการเคลื่อนไหว งานที่ติ๊กหายทันที', (tester) async {
@@ -636,8 +656,8 @@ void main() {
       await tester.tap(_doneBox('เตรียมสไลด์'));
       await _writeTick(tester);
 
-      expect(find.text('เตรียมสไลด์'), findsNothing);
-      expect(find.text('ส่งแบบร่าง'), findsOneWidget);
+      expect(_inTasks('เตรียมสไลด์'), findsNothing);
+      expect(_inTasks('ส่งแบบร่าง'), findsOneWidget);
     });
 
     appTestWidgets('งานที่หลุดจากรายการเพราะแก้จากที่อื่น หายทันทีไม่ยุบ', (
@@ -656,7 +676,7 @@ void main() {
       );
       await _writeTick(tester);
 
-      expect(find.text('เตรียมสไลด์'), findsNothing);
+      expect(_inTasks('เตรียมสไลด์'), findsNothing);
     });
 
     appTestWidgets('แตะงานและนัดแล้วเปิดฟอร์มแก้ไขของมัน', (tester) async {
@@ -664,7 +684,7 @@ void main() {
       await _seedDay();
       await _pumpApp(tester);
 
-      await tester.tap(find.text('ส่งแบบร่าง'));
+      await tester.tap(_inTasks('ส่งแบบร่าง'));
       await tester.pumpAndSettle();
       expect(find.text('แก้ไขงาน'), findsOneWidget);
       Navigator.of(tester.element(find.text('แก้ไขงาน'))).pop();
@@ -1002,6 +1022,52 @@ void main() {
       expect(getIt<DayCubit>().state.date, _today);
     });
 
+    appTestWidgets('แตะ Time บนแถบล่าง เปิดนัดหมายของวันนี้ทุกครั้ง', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      getIt<TimeViewCubit>().select(TimeView.gantt);
+      getIt<DayCubit>().selectDate(_day(5));
+      await _pumpApp(tester);
+
+      for (var round = 0; round < 2; round++) {
+        await tapLens(tester, Lens.time);
+        expect(find.byType(TimePage), findsOneWidget);
+        expect(getIt<TimeViewCubit>().state, TimeView.agenda);
+        expect(getIt<DayCubit>().state.date, _today, reason: 'รอบ $round');
+
+        // ดูวันอื่นในมุมมองอื่นแล้วออกไป กลับมาต้องเป็นวันนี้อีก
+        getIt<DayCubit>().selectDate(_day(5));
+        getIt<TimeViewCubit>().select(TimeView.gantt);
+        await tester.pump();
+        await tapLens(tester, Lens.space);
+      }
+    });
+
+    appTestWidgets('เข้า Space และ Sub ทุกครั้ง ตัวเลขนับขึ้นจากศูนย์', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      await _pumpApp(tester);
+
+      for (var round = 0; round < 2; round++) {
+        await tester.tap(_nav(Lens.space.label));
+        await tester.pump();
+        // ป้ายบริบทบนหัวจอนับขึ้นพร้อมเนื้อ
+        expect(find.text('ค้าง 0 งาน ·'), findsOneWidget, reason: 'รอบ $round');
+        await tester.pumpAndSettle();
+        expect(find.text('ค้าง 0 งาน ·'), findsNothing);
+
+        await tester.tap(_nav(Lens.sub.label));
+        await tester.pump();
+        expect(find.text('0 รายการ'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('0 รายการ'), findsNothing);
+      }
+    });
+
     appTestWidgets('แตะกล่องใกล้ตัดเงิน ไป Sub', (tester) async {
       _tallView(tester);
       await _seedDay();
@@ -1013,25 +1079,29 @@ void main() {
       expect(find.byType(SubPage), findsOneWidget);
     });
 
-    appTestWidgets('ตัวเลขนับขึ้นครั้งเดียวต่อการเปิดแอป', (tester) async {
+    appTestWidgets('ตัวเลขนับขึ้นทุกครั้งที่เข้า Today', (tester) async {
       _tallView(tester);
       await _seedDay();
       await pumpUntilBento(tester);
 
-      // เฟรมแรกของกล่องยังไม่ถึงค่าจริง
-      expect(inBento('3'), findsNothing);
+      // เฟรมแรกของกล่องเริ่มที่ศูนย์ (งาน 3 และนัด 2)
+      expect(inBento('0'), findsNWidgets(2));
       // easeOutCubic ที่ 10% ของเวลา ได้ราว 27% ของค่า
       await tester.pump(motionCount * 0.1);
-      expect(inBento('3'), findsNothing);
+      expect(inBento('1'), findsWidgets);
       await tester.pumpAndSettle();
+      expect(inBento('0'), findsNothing);
       expect(inBento('3'), findsOneWidget);
 
-      // สลับ Lens ไปกลับ เฟรมแรกที่กลับมาเป็นค่าจริงเลย ไม่นับใหม่
-      await tapLens(tester, Lens.space);
-      await tester.tap(_nav(Lens.today.label));
-      await tester.pump();
-      expect(inBento('3'), findsOneWidget);
-      expect(inBento('0'), findsNothing);
+      // สลับ Lens ไปกลับ นับใหม่ทุกครั้ง (เจ้าของงานขอ 2026-12-06)
+      for (var round = 0; round < 2; round++) {
+        await tapLens(tester, Lens.space);
+        await tester.tap(_nav(Lens.today.label));
+        await tester.pump();
+        expect(inBento('0'), findsNWidgets(2), reason: 'รอบ ${round + 1}');
+        await tester.pumpAndSettle();
+        expect(inBento('3'), findsOneWidget);
+      }
 
       // ข้อมูลเปลี่ยนแล้วหน้าวาดใหม่ ตัวเลขเปลี่ยนเป็นค่าใหม่ทันที ไม่นับใหม่
       await tester.pumpAndSettle();
@@ -1398,7 +1468,7 @@ void main() {
       await _pumpApp(tester);
       Finder slot() => find
           .ancestor(
-            of: find.text('เตรียมสไลด์'),
+            of: _inTasks('เตรียมสไลด์'),
             matching: find.byType(ClipRect),
           )
           .first;
@@ -1421,7 +1491,7 @@ void main() {
       expect(tester.widget<TaskDoneBox>(_doneBox('เตรียมสไลด์')).done, isTrue);
 
       await tester.pumpAndSettle();
-      expect(find.text('เตรียมสไลด์'), findsNothing);
+      expect(_inTasks('เตรียมสไลด์'), findsNothing);
       expect(find.text('วันนี้ไม่มีงานค้าง'), findsNothing);
       // พลุจบแล้วไม่วาดอะไร สติกเกอร์ค้างอยู่ที่ขนาดจริง
       expect(confetti, paintsNothing);
@@ -1458,7 +1528,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(sticker, findsNothing);
-      expect(find.text('ส่งแบบร่าง'), findsOneWidget);
+      expect(_inTasks('ส่งแบบร่าง'), findsOneWidget);
     });
 
     appTestWidgets('ลดการเคลื่อนไหว ไม่มีพลุ สติกเกอร์ขึ้นทันที', (
@@ -1472,7 +1542,7 @@ void main() {
       await tester.tap(_doneBox('เตรียมสไลด์'));
       await _writeTick(tester);
 
-      expect(find.text('เตรียมสไลด์'), findsNothing);
+      expect(_inTasks('เตรียมสไลด์'), findsNothing);
       expect(confetti, paintsNothing);
       final pop = tester.widget<Opacity>(
         find.ancestor(of: sticker, matching: find.byType(Opacity)).first,
@@ -1559,7 +1629,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(sticker, findsNothing);
-      expect(find.text('ส่งอีเมล'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(TodayTaskList),
+          matching: find.text('ส่งอีเมล'),
+        ),
+        findsOneWidget,
+      );
 
       // การฉลองจบไปแล้ว งานใหม่หายด้วยเหตุอื่นก็ไม่เอาสติกเกอร์กลับมา
       await tester.runAsync(() => tasks.delete(added!.id));

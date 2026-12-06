@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/task_grouping.dart';
@@ -156,7 +157,7 @@ class _TabState extends State<_Tab> {
                   ),
                   if (widget.count > 0) ...[
                     const SizedBox(width: 6),
-                    Text('${widget.count}', style: style),
+                    CountUpText('${widget.count}', style: style),
                   ],
                 ],
               ),

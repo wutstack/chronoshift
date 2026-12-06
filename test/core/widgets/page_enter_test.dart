@@ -8,6 +8,7 @@ void main() {
     WidgetTester tester, {
     required Object trigger,
     bool reduceMotion = false,
+    bool slide = false,
   }) => tester.pumpWidget(
     MediaQuery(
       data: MediaQueryData(disableAnimations: reduceMotion),
@@ -17,6 +18,7 @@ void main() {
           alignment: Alignment.topLeft,
           child: PageEnter(
             trigger: trigger,
+            slide: slide,
             child: const SizedBox(width: 100, height: 40, child: Text('เนื้อ')),
           ),
         ),
@@ -95,5 +97,32 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('slide: ค่าถัดไปเลื่อนเข้าจากขวา ค่าก่อนหน้าเลื่อนเข้าจากซ้าย', (
+    tester,
+  ) async {
+    await pump(tester, trigger: DateTime(2026, 8, 24), slide: true);
+    final rest = content(tester);
+
+    await pump(tester, trigger: DateTime(2026, 8, 25), slide: true);
+    expect(content(tester), rest.translate(PageEnter.slideOffset, 0));
+    await tester.pumpAndSettle();
+    expect(content(tester), rest);
+
+    await pump(tester, trigger: DateTime(2026, 8, 20), slide: true);
+    expect(content(tester), rest.translate(-PageEnter.slideOffset, 0));
+    expect(opacity(tester), 0);
+    await tester.pumpAndSettle();
+    expect(content(tester), rest);
+  });
+
+  testWidgets('slide กับค่าที่เทียบกันไม่ได้ ขยับขึ้นแบบปกติ', (tester) async {
+    await pump(tester, trigger: Object(), slide: true);
+    final rest = content(tester);
+
+    await pump(tester, trigger: Object(), slide: true);
+    expect(content(tester), rest.translate(0, PageEnter.offset));
+    await tester.pumpAndSettle();
   });
 }

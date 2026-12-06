@@ -117,10 +117,12 @@ void main() {
     await _seedOwner('USER B', 'user-b');
 
     getIt<ActiveOwner>().setUserId('user-a');
-    getIt<DayCubit>().selectDate(_day);
     await _pumpApp(tester);
 
+    // เข้า Time จากแถบล่างเปิดวันนี้เสมอ เลือกวันของนัดหลังเข้ามาแล้ว
     await tester.tap(find.text(Lens.time.label));
+    await tester.pumpAndSettle();
+    getIt<DayCubit>().selectDate(_day);
     await tester.pumpAndSettle();
 
     expect(find.text('USER A EVENT'), findsOneWidget);

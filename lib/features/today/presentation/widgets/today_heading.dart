@@ -1,5 +1,6 @@
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/features/today/domain/today_digest.dart';
 import 'package:flutter/material.dart';
 
@@ -58,7 +59,7 @@ class TodayHeading extends StatelessWidget {
                           color: chip.lens.accent.hex,
                           borderRadius: BorderRadius.circular(radiusChip),
                         ),
-                        child: Text(
+                        child: CountUpText(
                           chip.label,
                           style: style.copyWith(color: t.inkOnAccent),
                         ),

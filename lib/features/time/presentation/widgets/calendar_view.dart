@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/page_enter.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/core/widgets/round_icon_button.dart';
@@ -97,42 +98,53 @@ class CalendarView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _MonthHeading(month: month, onShiftMonth: onShiftMonth),
+          EntranceItem(
+            index: 0,
+            child: _MonthHeading(month: month, onShiftMonth: onShiftMonth),
+          ),
           const SizedBox(height: 12),
-          PageEnter(
-            trigger: month,
-            child: _MonthGrid(
-              // ช่องของเดือนใหม่เป็นช่องใหม่ทั้งหมด ไม่งั้นช่องที่ตำแหน่งเดียว
-              // กับวันที่เลือกของเดือนเดิมจะค่อย ๆ จางสีที่เลือกออกบนวันของ
-              // เดือนใหม่ (เจอใน smoke)
-              key: ValueKey(month),
-              month: month,
-              today: today,
-              selected: date,
-              marks: marks,
-              onSelectDate: onSelectDate,
+          EntranceItem(
+            index: 1,
+            child: PageEnter(
+              trigger: month,
+              slide: true,
+              child: _MonthGrid(
+                // ช่องของเดือนใหม่เป็นช่องใหม่ทั้งหมด ไม่งั้นช่องที่ตำแหน่ง
+                // เดียวกับวันที่เลือกของเดือนเดิมจะค่อย ๆ จางสีที่เลือกออก
+                // บนวันของเดือนใหม่ (เจอใน smoke)
+                key: ValueKey(month),
+                month: month,
+                today: today,
+                selected: date,
+                marks: marks,
+                onSelectDate: onSelectDate,
+              ),
             ),
           ),
           const SizedBox(height: 14),
-          _Legend(showCharges: showCharges),
+          EntranceItem(index: 2, child: _Legend(showCharges: showCharges)),
           const SizedBox(height: 22),
           if (events != null)
-            PageEnter(
-              trigger: date,
-              child: _DayList(
-                date: date,
-                today: today,
-                items: calendarDayItems(
+            EntranceItem(
+              index: 3,
+              child: PageEnter(
+                trigger: date,
+                slide: true,
+                child: _DayList(
                   date: date,
-                  tasks: tasks,
-                  events: events,
-                  subscriptions: charged,
+                  today: today,
+                  items: calendarDayItems(
+                    date: date,
+                    tasks: tasks,
+                    events: events,
+                    subscriptions: charged,
+                  ),
+                  projects: projects,
+                  showCharges: showCharges,
+                  onOpenEvent: onOpenEvent,
+                  onOpenTask: onOpenTask,
+                  onOpenSubscription: onOpenSubscription,
                 ),
-                projects: projects,
-                showCharges: showCharges,
-                onOpenEvent: onOpenEvent,
-                onOpenTask: onOpenTask,
-                onOpenSubscription: onOpenSubscription,
               ),
             ),
         ],

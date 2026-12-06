@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/date_status_chip.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/page_enter.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart';
@@ -24,8 +25,9 @@ enum DayViewSection { all, tasks, events }
 
 /// มุมมองรายวันของงานหรือนัดหมาย: หัวข้อวันที่ แถบสัปดาห์ แล้วเนื้อของวันนั้น
 ///
-/// เปลี่ยนวันแล้วเนื้อจางเข้าตาม `motionPage` หัวข้อกับแถบสัปดาห์ไม่ขยับ
-/// ช่องที่เลือกเลื่อนสีเองตาม `AnimatedContainer`
+/// เข้ามุมมองแล้วหัวข้อ แถบสัปดาห์ และเนื้อของวันไล่ขึ้นทีละชิ้น
+/// ([EntranceItem]) เปลี่ยนวันแล้วเนื้อเลื่อนเข้าทางข้างตามทิศของวันที่
+/// (`PageEnter.slide`) หัวข้อกับแถบสัปดาห์ไม่จางใหม่ แถบเลื่อนเองตามสัปดาห์
 class DayView extends StatelessWidget {
   const DayView({
     required this.projects,
@@ -85,18 +87,29 @@ class DayView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 132),
       children: [
-        DayHeading(date: date, today: today, onSelectDate: onSelectDate),
+        EntranceItem(
+          index: 0,
+          child: DayHeading(
+            date: date,
+            today: today,
+            onSelectDate: onSelectDate,
+          ),
+        ),
         const SizedBox(height: 10),
-        WeekStrip(
-          date: date,
-          today: today,
-          conflictDays: conflictDays(weekEvents ?? events ?? const []),
-          onSelectDate: onSelectDate,
-          onShiftWeek: (weeks) => onShiftDate(weeks * DateTime.daysPerWeek),
+        EntranceItem(
+          index: 1,
+          child: WeekStrip(
+            date: date,
+            today: today,
+            conflictDays: conflictDays(weekEvents ?? events ?? const []),
+            onSelectDate: onSelectDate,
+            onShiftWeek: (weeks) => onShiftDate(weeks * DateTime.daysPerWeek),
+          ),
         ),
         const SizedBox(height: 18),
         PageEnter(
           trigger: date,
+          slide: true,
           child: _DayContent(
             projects: projects,
             tasks: tasks,
@@ -156,6 +169,9 @@ class _DayContent extends StatelessWidget {
     final pairs = conflictPairs(dayEvents ?? const []);
     // ผู้ใช้เลื่อนไปดูวันอื่นได้ คำว่า "วันนี้" ใช้ได้เฉพาะตอนเป็นวันนี้จริง
     final dayWord = date == today ? 'วันนี้' : 'วันที่เลือก';
+    // ต่อจากหัวข้อและแถบสัปดาห์ของ DayView
+    var slot = 2;
+    Widget rise(Widget child) => EntranceItem(index: slot++, child: child);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,13 +179,15 @@ class _DayContent extends StatelessWidget {
         // มุมมองรวมไม่มีงานก็ไม่ต้องมีหัวข้องาน มุมมองงานต้องบอกว่าว่าง
         if (section == DayViewSection.tasks ||
             (section == DayViewSection.all && dayTasks.isNotEmpty)) ...[
-          _SectionTitle('กำลังทำใน$dayWord', count: dayTasks.length),
+          rise(_SectionTitle('กำลังทำใน$dayWord', count: dayTasks.length)),
           if (dayTasks.isEmpty)
             // มุมมองนี้มีแค่งาน ถ้าไม่บอกอะไรเลยจอจะโล่งเหมือนโหลดไม่ขึ้น
-            _EmptyDay(
-              message: 'ไม่มีงานที่ต้องทำใน$dayWord',
-              actionLabel: 'เพิ่มงาน',
-              onAction: onAddTask,
+            rise(
+              _EmptyDay(
+                message: 'ไม่มีงานที่ต้องทำใน$dayWord',
+                actionLabel: 'เพิ่มงาน',
+                onAction: onAddTask,
+              ),
             )
           else
             for (final group in groupTasks(
@@ -177,36 +195,42 @@ class _DayContent extends StatelessWidget {
               tasks: [for (final entry in dayTasks) entry.task],
               filterId: null,
             ))
-              _DayTaskGroup(
-                group: group,
-                entries: dayTasks,
-                today: today,
-                onOpenTask: onOpenTask,
+              rise(
+                _DayTaskGroup(
+                  group: group,
+                  entries: dayTasks,
+                  today: today,
+                  onOpenTask: onOpenTask,
+                ),
               ),
           if (section == DayViewSection.all) const SizedBox(height: 14),
         ],
         if (section != DayViewSection.tasks) ...[
           if (pairs.isNotEmpty) ...[
-            ConflictBanner(pairs: pairs),
+            rise(ConflictBanner(pairs: pairs)),
             const SizedBox(height: 16),
           ],
-          _SectionTitle('นัดหมาย', count: dayEvents?.length ?? 0),
+          rise(_SectionTitle('นัดหมาย', count: dayEvents?.length ?? 0)),
           if (dayEvents != null && dayEvents.isEmpty)
-            _EmptyDay(
-              message: 'ไม่มีนัดหมายใน$dayWord',
-              actionLabel: 'เพิ่มนัดหมาย',
-              onAction: onAddEvent,
+            rise(
+              _EmptyDay(
+                message: 'ไม่มีนัดหมายใน$dayWord',
+                actionLabel: 'เพิ่มนัดหมาย',
+                onAction: onAddEvent,
+              ),
             )
           else if (dayEvents != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: HourGrid(
-                events: dayEvents,
-                pairs: pairs,
-                projects: projects,
-                now: now,
-                onOpenEvent: onOpenEvent,
-                onJoinMeeting: onJoinMeeting,
+            rise(
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: HourGrid(
+                  events: dayEvents,
+                  pairs: pairs,
+                  projects: projects,
+                  now: now,
+                  onOpenEvent: onOpenEvent,
+                  onJoinMeeting: onJoinMeeting,
+                ),
               ),
             ),
         ],
@@ -254,7 +278,7 @@ class _SectionTitle extends StatelessWidget {
                   color: timeAccent.hex,
                   borderRadius: BorderRadius.circular(radiusChip),
                 ),
-                child: Text(
+                child: CountUpText(
                   '$count',
                   textAlign: TextAlign.center,
                   style: text.labelMedium!.copyWith(color: t.inkOnAccent),

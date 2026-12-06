@@ -26,6 +26,19 @@ double singleLineWidth(
   return width;
 }
 
+/// ความสูงของข้อความหนึ่งบรรทัด ณ ขนาดตัวอักษรปัจจุบัน
+double singleLineHeight(BuildContext context, TextStyle style) {
+  final painter = TextPainter(
+    text: TextSpan(text: 'ก', style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}
+
 /// ขนาดตัวอักษรของเนื้อหาที่ใช้เป็นตัวแทนอัตราขยายของทั้งจอ
 const _bodyFontSize = 14.0;
 

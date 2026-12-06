@@ -1,9 +1,15 @@
+import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
+import 'package:chronoshifts/features/time/domain/entities/event.dart';
+import 'package:chronoshifts/features/time/presentation/event_kind_style.dart';
 import 'package:chronoshifts/features/today/domain/today_digest.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_bento.dart';
 import 'package:chronoshifts/features/today/presentation/widgets/today_heading.dart';
+import 'package:chronoshifts/features/today/presentation/widgets/today_sections.dart';
+import 'package:chronoshifts/features/today/presentation/widgets/today_watermark.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,14 +73,12 @@ Future<void> _pump(
 TodayBento _bento(
   TodayDigest digest, {
   bool showCharges = true,
-  Animation<double> count = kAlwaysCompleteAnimation,
   VoidCallback? onOpenTasks,
   VoidCallback? onOpenEvents,
   VoidCallback? onOpenCharges,
 }) => TodayBento(
   digest: digest,
   showCharges: showCharges,
-  count: count,
   onOpenTasks: onOpenTasks ?? () {},
   onOpenEvents: onOpenEvents ?? () {},
   onOpenCharges: onOpenCharges ?? () {},
@@ -304,26 +308,282 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('ตัวเลขนับขึ้นจากศูนย์ตามความคืบหน้า', (tester) async {
-      final count = AnimationController(vsync: const TestVSync());
-      addTearDown(count.dispose);
-      await _pump(tester, _bento(_busyDay(), count: count));
+    testWidgets('ตัวเลขนับขึ้นจากศูนย์ทุกครั้งที่เข้า Today', (tester) async {
+      await _pump(tester, LensEntrance(child: _bento(_busyDay())));
 
       expect(find.text('0'), findsNWidgets(2));
       expect(find.text('฿0'), findsOneWidget);
       final before = tester.getRect(_tile('งานวันนี้'));
 
-      count.value = 0.5;
-      await tester.pump();
-      expect(find.text('฿302'), findsOneWidget);
-
-      count.value = 1;
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('3'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('฿603'), findsOneWidget);
-      // วัดความกว้างจากค่าจริง การจัดวางไม่สลับกลางการนับ
+      // จองที่เท่าค่าจริงไว้ตลอด การจัดวางไม่สลับกลางการนับ
       expect(tester.getRect(_tile('งานวันนี้')), before);
+    });
+
+    group('ไม่ปล่อยที่ว่าง (แบบ B)', () {
+      /// วันที่ไม่มีงานเลยกำหนด กล่องงานจึงเหลือที่ให้ชื่องาน
+      TodayDigest calmDay({DateTime? now}) => digest(
+        now: now,
+        tasks: [
+          task('เตรียมสไลด์', end: day(4)),
+          task('อ่านเอกสาร', start: day(3), end: day(9)),
+        ],
+        events: [
+          event('พบลูกค้า', start: hm(10, 30), end: hm(12)),
+          event('สรุปสปรินต์', start: hm(14), end: hm(15)),
+        ],
+        subscriptions: [sub('Netflix', next: day(4), price: 419)],
+      );
+
+      Finder inTile(String label, String text) => find.descendant(
+        of: _tile(label),
+        matching: find.text(text),
+      );
+
+      /// ไอคอนพื้นหลังของกล่อง — กล่องใหญ่มีไอคอนเดียวกันขนาดเล็กมุมบนด้วย
+      Finder mark(String label, IconData icon) => find.descendant(
+        of: _tile(label),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Icon &&
+              widget.icon == icon &&
+              widget.size == TodayWatermark.size,
+        ),
+      );
+
+      testWidgets('ทุกกล่องมีลูกศรมุมขวาบนบอกว่าแตะได้', (tester) async {
+        await _pump(tester, _bento(calmDay()));
+        expect(find.byIcon(Icons.arrow_outward_rounded), findsNWidgets(3));
+
+        await _pump(tester, _bento(calmDay(), showCharges: false));
+        expect(find.byIcon(Icons.arrow_outward_rounded), findsNWidgets(2));
+      });
+
+      testWidgets('กล่องงานบอกชื่องานแรกในที่ว่าง กล่องไม่สูงขึ้น', (
+        tester,
+      ) async {
+        await _pump(tester, _bento(calmDay()));
+
+        expect(inTile('งานวันนี้', 'เตรียมสไลด์'), findsOneWidget);
+        final tasks = tester.getRect(_tile('งานวันนี้'));
+        final charges = tester.getRect(_tile('ใกล้ตัดเงิน'));
+        expect(tasks.bottom, charges.bottom);
+        // ชื่องานอยู่ระหว่างไอคอนกับตัวเลข ไม่ทับกัน
+        final title = tester.getRect(inTile('งานวันนี้', 'เตรียมสไลด์'));
+        final number = tester.getRect(inTile('งานวันนี้', '2'));
+        expect(title.bottom, lessThanOrEqualTo(number.top));
+      });
+
+      testWidgets('มีป้ายเลยกำหนดกินที่ ชื่องานแรกยังขึ้น', (tester) async {
+        await _pump(tester, _bento(_busyDay()));
+
+        expect(find.text('เลยกำหนด 1'), findsOneWidget);
+        // งานที่เลยกำหนดเรียงก่อน
+        expect(inTile('งานวันนี้', 'ส่งแบบร่าง'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        final tasks = tester.getRect(_tile('งานวันนี้'));
+        expect(tasks.bottom, tester.getRect(_tile('ใกล้ตัดเงิน')).bottom);
+      });
+
+      testWidgets('รายการชื่อยาวไม่ล้น ตัดด้วย …', (tester) async {
+        await _pump(
+          tester,
+          _bento(digest(tasks: [task('ชื่องานที่ยาวมาก' * 6, end: day(4))])),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(
+          _lines(tester, 'ชื่องานที่ยาวมาก' * 6),
+          1,
+        );
+      });
+
+      testWidgets('กล่องนัดไม่มีแถบเวลาของวัน (อ่านไม่รู้เรื่อง)', (
+        tester,
+      ) async {
+        await _pump(tester, _bento(calmDay()));
+        expect(
+          find.descendant(
+            of: _tile('นัดหมาย'),
+            matching: find.byType(CustomPaint),
+          ),
+          findsNothing,
+        );
+        // ครึ่งความสูงไม่พอวางรายการนัด
+        expect(inTile('นัดหมาย', 'พบลูกค้า'), findsNothing);
+      });
+
+      testWidgets('ซ่อน Sub กล่องนัดหน้าตาเดียวกับกล่องงาน ไม่ว่างกลาง', (
+        tester,
+      ) async {
+        await _pump(tester, _bento(calmDay(), showCharges: false));
+        expect(tester.takeException(), isNull);
+
+        final tasks = tester.getRect(_tile('งานวันนี้'));
+        final events = tester.getRect(_tile('นัดหมาย'));
+        expect(events.height, tasks.height);
+        // ไอคอนในสี่เหลี่ยมมุมบนซ้ายแบบกล่องงาน
+        Rect glyph(String label, IconData icon) => tester.getRect(
+          find.descendant(
+            of: _tile(label),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Icon && widget.icon == icon && widget.size == 22,
+            ),
+          ),
+        );
+        expect(
+          glyph('นัดหมาย', Lens.time.icon).top,
+          glyph('งานวันนี้', Icons.check_rounded).top,
+        );
+        // ตัวเลขใหญ่ขนาดเดียวกันแนวเดียวกับกล่องงาน รายการนัดอยู่เหนือตัวเลข
+        final eventNumber = tester.getRect(inTile('นัดหมาย', '2'));
+        final taskNumber = tester.getRect(inTile('งานวันนี้', '2'));
+        expect(eventNumber, taskNumber.translate(events.left - tasks.left, 0));
+        final row = tester.getRect(inTile('นัดหมาย', 'พบลูกค้า'));
+        expect(row.bottom, lessThan(eventNumber.top));
+        // รายการบอกนัดถัดไปแล้ว ไม่มีป้ายซ้ำใต้ชื่อ
+        expect(inTile('นัดหมาย', 'ถัดไป 10:30'), findsNothing);
+
+        // ไม่มีนัดเหลือ บอกในที่ของรายการ
+        await _pump(
+          tester,
+          _bento(calmDay(now: at(18)), showCharges: false),
+        );
+        expect(inTile('นัดหมาย', 'ไม่มีนัดเหลือ'), findsOneWidget);
+      });
+
+      for (final showCharges in [true, false]) {
+        testWidgets(
+          'ไอคอนพื้นหลังขนาดเดียวกันทุกกล่อง มุมขวาล่าง ไม่ทับลูกศร'
+          '${showCharges ? '' : ' (ซ่อน Sub)'}',
+          (tester) async {
+            await _pump(tester, _bento(calmDay(), showCharges: showCharges));
+
+            final tiles = [
+              ('งานวันนี้', Lens.space.icon),
+              ('นัดหมาย', Lens.time.icon),
+              if (showCharges) ('ใกล้ตัดเงิน', Lens.sub.icon),
+            ];
+            for (final (label, icon) in tiles) {
+              final watermark = mark(label, icon);
+              expect(watermark, findsOneWidget, reason: label);
+              final tile = tester.getRect(_tile(label));
+              final rect = tester.getRect(watermark);
+              // ล้นมุมขวาล่างเท่ากันทุกกล่อง
+              expect(rect.size, const Size.square(TodayWatermark.size));
+              expect(rect.right - tile.right, TodayWatermark.bleed);
+              expect(rect.bottom - tile.bottom, TodayWatermark.bleed);
+              // ส่วนที่เห็นอยู่ใต้วงของลูกศรมุมขวาบน
+              final arrow = tester.getRect(
+                find
+                    .ancestor(
+                      of: find.descendant(
+                        of: _tile(label),
+                        matching: find.byIcon(Icons.arrow_outward_rounded),
+                      ),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              );
+              expect(
+                rect.top,
+                greaterThanOrEqualTo(arrow.bottom),
+                reason: label,
+              );
+              expect(tester.widget<Icon>(watermark).color!.a, lessThan(0.1));
+            }
+          },
+        );
+      }
+
+      testWidgets('ซ่อน Sub กล่องนัดสูงเท่ากล่องงาน บอกนัดที่ยังไม่จบ', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          _bento(calmDay(now: at(12, 30)), showCharges: false),
+        );
+
+        // พบลูกค้าจบไปแล้ว สรุปสปรินต์ยังไม่เริ่ม
+        expect(inTile('นัดหมาย', 'พบลูกค้า'), findsNothing);
+        expect(inTile('นัดหมาย', 'สรุปสปรินต์'), findsOneWidget);
+        expect(inTile('นัดหมาย', '14:00'), findsOneWidget);
+        expect(
+          tester.getRect(_tile('นัดหมาย')).height,
+          tester.getRect(_tile('งานวันนี้')).height,
+        );
+      });
+    });
+
+    group('การ์ดนัดถัดไป', () {
+      testWidgets('นัดที่กำลังเกิด มีแถบเวลาที่ผ่านไปและเวลาที่เหลือ', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final next = digest(
+          events: [event('ประชุม', start: hm(9), end: hm(23))],
+          now: at(18, 10),
+        ).nextEvent!;
+        await _pump(tester, NextEventCard(next: next, projects: const []));
+
+        expect(find.text('ถึง 23:00'), findsOneWidget);
+        expect(find.text('09:00'), findsOneWidget);
+        expect(find.text('23:00'), findsOneWidget);
+        expect(find.text('เหลือ 4 ชม. 50 นาที'), findsOneWidget);
+        // บรรทัดใต้ชื่อนัดเหลือแค่โปรเจกต์ เวลาอยู่ที่แถบแล้ว
+        expect(find.textContaining('–'), findsNothing);
+        expect(
+          find.bySemanticsLabel(RegExp('09:00 ถึง 23:00 เหลือ 4 ชม. 50 นาที')),
+          findsOneWidget,
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('ไอคอนชนิดของนัดเป็นพื้นหลังทางขวา เหนือแถบความคืบหน้า', (
+        tester,
+      ) async {
+        final next = digest(
+          events: [event('ประชุม', start: hm(9), end: hm(23))],
+          now: at(18, 10),
+        ).nextEvent!;
+        await _pump(tester, NextEventCard(next: next, projects: const []));
+
+        final card = tester.getRect(find.byType(NextEventCard));
+        // ชนิดเดียวกับไอคอนเล็กบนแถวป้าย (ออนไลน์ = กล้อง) ขนาดเท่า bento
+        final rect = tester.getRect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Icon &&
+                widget.icon == EventKind.online.icon &&
+                widget.size == TodayWatermark.size,
+          ),
+        );
+        // ทั้งตัวอยู่ในการ์ด ชิดขวาแนวเดียวกับป้ายชนิดนัดและเวลาจบ
+        final kind = tester.getRect(find.text(EventKind.online.label));
+        expect(rect.right, moreOrLessEquals(kind.right));
+        expect(rect.right, lessThan(card.right));
+        // กลางก้อน "ถึง 23:00 / ชื่อนัด / โปรเจกต์" และเหนือแถบความคืบหน้า
+        final block = tester
+            .getRect(find.text('ถึง 23:00'))
+            .expandToInclude(tester.getRect(find.text('กล่องเข้า')));
+        expect(rect.center.dy, moreOrLessEquals(block.center.dy, epsilon: 1));
+        expect(rect.bottom, lessThan(tester.getRect(find.text('09:00')).top));
+      });
+
+      testWidgets('นัดที่ยังไม่เริ่ม แถบบอกความยาวของนัด', (tester) async {
+        final next = digest(
+          events: [event('ลูกค้า', start: hm(10, 30), end: hm(12))],
+          now: at(8, 12),
+        ).nextEvent!;
+        await _pump(tester, NextEventCard(next: next, projects: const []));
+
+        expect(find.text('ยาว 1 ชม. 30 นาที'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
     });
 
     for (final dark in [false, true]) {

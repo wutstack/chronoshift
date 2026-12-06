@@ -2,6 +2,7 @@ import 'package:chronoshifts/core/domain/date_status.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/features/space/domain/task_grouping.dart';
 import 'package:flutter/material.dart';
 
@@ -35,6 +36,8 @@ class SpaceOverviewCard extends StatelessWidget {
     final ink = t.inkOnAccent;
     final percent = (summary.progress * 100).round();
     final date = '${thaiWeekday(today)} ${thaiDay(today)}';
+    // ทุกครั้งที่เข้า Space วงเติมจากศูนย์พร้อมตัวเลขที่นับขึ้น
+    final count = LensEntrance.countOf(context) ?? kAlwaysCompleteAnimation;
 
     return Semantics(
       container: true,
@@ -69,18 +72,21 @@ class SpaceOverviewCard extends StatelessWidget {
                             tween: Tween(end: summary.progress),
                             duration: context.motion(motionCount),
                             curve: curveCount,
-                            builder: (context, value, _) =>
-                                CircularProgressIndicator(
-                                  value: value,
-                                  strokeWidth: 6,
-                                  strokeCap: StrokeCap.round,
-                                  color: ink,
-                                  // รางจางของสีเดียวกัน วงที่ 0% ยังเห็น
-                                  // ว่าเป็นวง
-                                  backgroundColor: ink.withValues(
-                                    alpha: 0.16,
+                            builder: (context, value, _) => AnimatedBuilder(
+                              animation: count,
+                              builder: (context, _) =>
+                                  CircularProgressIndicator(
+                                    value: value * count.value,
+                                    strokeWidth: 6,
+                                    strokeCap: StrokeCap.round,
+                                    color: ink,
+                                    // รางจางของสีเดียวกัน วงที่ 0% ยังเห็น
+                                    // ว่าเป็นวง
+                                    backgroundColor: ink.withValues(
+                                      alpha: 0.16,
+                                    ),
                                   ),
-                                ),
+                            ),
                           ),
                         ),
                         // ช่องในวงกว้างคงที่ "100%" จะแยกเป็นสองบรรทัด
@@ -88,7 +94,7 @@ class SpaceOverviewCard extends StatelessWidget {
                           width: 42,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(
+                            child: CountUpText(
                               '$percent%',
                               style: text.labelMedium!.copyWith(color: ink),
                             ),
@@ -110,11 +116,11 @@ class SpaceOverviewCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 1),
-                        Text(
+                        CountUpText(
                           _headline,
                           style: text.titleMedium!.copyWith(color: ink),
                         ),
-                        Text(
+                        CountUpText(
                           _subline,
                           style: text.bodySmall!.copyWith(
                             color: t.inkOnAccent2,
@@ -170,7 +176,7 @@ class _Stat extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            CountUpText(
               '$count',
               style: text.titleMedium!.copyWith(
                 // เลขศูนย์ไม่ใช่เรื่องที่ต้องรีบ ไม่ต้องใส่สีแย่งความสนใจ

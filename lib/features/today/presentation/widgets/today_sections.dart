@@ -8,6 +8,7 @@ import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
 import 'package:chronoshifts/core/widgets/collapsing_row.dart';
 import 'package:chronoshifts/core/widgets/dashed_border.dart';
+import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/project_dot.dart' show paletteColorOf;
 import 'package:chronoshifts/core/widgets/text_width.dart';
@@ -24,6 +25,7 @@ import 'package:chronoshifts/features/time/presentation/event_kind_style.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/join_meeting.dart';
 import 'package:chronoshifts/features/today/domain/today_digest.dart';
+import 'package:chronoshifts/features/today/presentation/widgets/today_watermark.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -103,35 +105,73 @@ class NextEventCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: _displayMaxTextScale,
-                    child: Text(
-                      next.ongoing
-                          ? 'ถึง ${formatDayTime(event.end)}'
-                          : 'อีก ${formatDayLength(next.startsIn)}',
-                      style: text.displaySmall!.copyWith(color: t.heroInk),
+                  // ไอคอนชนิดของนัด (กล้อง = ออนไลน์) จาง ๆ ทั้งตัว ชิดขวา
+                  // แนวเดียวกับป้ายชนิดนัดและเวลาจบ กลางก้อนข้อความนี้
+                  // ไม่ล้นขอบ ไม่ทับแถบความคืบหน้า และไม่บีบข้อความ
+                  // กว้างเต็มการ์ด ไม่งั้นไอคอนไปชิดขวาของข้อความแทนของการ์ด
+                  SizedBox(
+                    width: double.infinity,
+                    child: Stack(
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: _displayMaxTextScale,
+                              child: CountUpText(
+                                next.ongoing
+                                    ? 'ถึง ${formatDayTime(event.end)}'
+                                    : 'อีก ${formatDayLength(next.startsIn)}',
+                                style: text.displaySmall!.copyWith(
+                                  color: t.heroInk,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              event.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleMedium!.copyWith(
+                                color: t.heroInk,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            // เวลาเริ่มและจบอยู่ใต้แถบความคืบหน้า
+                            // บรรทัดนี้เหลือโปรเจกต์
+                            Text(
+                              project.name,
+                              style: text.bodyMedium!.copyWith(
+                                color: t.heroInk2,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          child: Center(
+                            child: TodayWatermark(
+                              icon: event.kind.icon,
+                              ink: t.heroInk,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    event.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium!.copyWith(color: t.heroInk),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${formatDayTime(event.start)}–'
-                    '${formatDayTime(event.end)} · ${project.name}',
-                    style: text.bodyMedium!.copyWith(color: t.heroInk2),
-                  ),
+                  const SizedBox(height: 12),
+                  _EventProgress(next: next),
                   if (item.conflictWith case final other?) ...[
                     const SizedBox(height: 10),
                     // สีเตือนของธีมอ่านไม่ออกบนพื้นสี Time ใช้พื้นทึบแทน
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: t.statusOverdueFill,
-                        borderRadius: BorderRadius.circular(radiusStatusChip),
+                        borderRadius: BorderRadius.circular(
+                          radiusStatusChip,
+                        ),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
@@ -158,7 +198,8 @@ class NextEventCard extends StatelessWidget {
                     _HeroStrip(
                       icon: Icons.videocam_rounded,
                       title: 'เข้าประชุม',
-                      onTap: () => unawaited(joinMeeting(context, meetingUri)),
+                      onTap: () =>
+                          unawaited(joinMeeting(context, meetingUri)),
                     ),
                   ],
                 ],
@@ -169,6 +210,129 @@ class NextEventCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// แถบความคืบหน้าของนัดถัดไป: เวลาที่ผ่านไปตั้งแต่เริ่มถึงจบ พร้อมเวลาเริ่ม
+/// เวลาจบ และเวลาที่เหลือ นัดที่ยังไม่เริ่มเป็นแถบว่างบอกความยาวของนัด
+///
+/// แถบเติมพร้อมตัวเลขที่นับขึ้นตอนเข้า Today
+class _EventProgress extends StatelessWidget {
+  const _EventProgress({required this.next});
+
+  final TodayNextEvent next;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+    final event = next.item.event;
+    final start = formatDayTime(event.start);
+    final end = formatDayTime(event.end);
+    final middle = next.ongoing
+        ? 'เหลือ ${formatDayLength(next.remaining)}'
+        : 'ยาว ${formatDayLength(next.length)}';
+    final count = LensEntrance.countOf(context) ?? kAlwaysCompleteAnimation;
+    final edge = text.labelSmall!.copyWith(color: t.heroInk2);
+
+    return Semantics(
+      label: '$start ถึง $end $middle',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: _ProgressPainter.knob,
+              child: CustomPaint(
+                painter: _ProgressPainter(
+                  fraction: next.elapsed,
+                  progress: count,
+                  rail: t.heroInk.withValues(alpha: 0.2),
+                  fill: t.heroInk,
+                  ring: t.heroFill,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(start, style: edge),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    middle,
+                    textAlign: TextAlign.center,
+                    style: text.labelMedium!.copyWith(color: t.heroInk),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(end, style: edge),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgressPainter extends CustomPainter {
+  _ProgressPainter({
+    required this.fraction,
+    required this.progress,
+    required this.rail,
+    required this.fill,
+    required this.ring,
+  }) : super(repaint: progress);
+
+  /// ส่วนของนัดที่ผ่านไปแล้ว 0–1
+  final double fraction;
+
+  /// 0 → 1 ตอนเข้า Today แถบเติมจากซ้ายไปถึง [fraction]
+  final Animation<double> progress;
+  final Color rail;
+  final Color fill;
+  final Color ring;
+
+  static const _bar = 8.0;
+
+  /// เส้นผ่านศูนย์กลางของปุ่มที่ปลายแถบ — ความสูงของทั้งชิ้น
+  static const knob = 16.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final top = (size.height - _bar) / 2;
+    const radius = Radius.circular(_bar / 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, top, size.width, _bar),
+        radius,
+      ),
+      Paint()..color = rail,
+    );
+    // ปุ่มอยู่ในแถบทั้งดวงเสมอ แม้ที่ 0% และ 100%
+    final x = knob / 2 + (size.width - knob) * fraction * progress.value;
+    canvas
+      ..drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(0, top, x, _bar), radius),
+        Paint()..color = fill,
+      )
+      // ขอบสีพื้นการ์ดแยกปุ่มออกจากแถบที่เติมแล้ว
+      ..drawCircle(Offset(x, size.height / 2), knob / 2, Paint()..color = ring)
+      ..drawCircle(
+        Offset(x, size.height / 2),
+        knob / 2 - 3,
+        Paint()..color = fill,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ProgressPainter oldDelegate) =>
+      oldDelegate.fraction != fraction ||
+      oldDelegate.progress != progress ||
+      oldDelegate.rail != rail ||
+      oldDelegate.fill != fill ||
+      oldDelegate.ring != ring;
 }
 
 /// แถบพื้นเกือบดำท้ายการ์ดนัดถัดไป — บอกเวลาออกเดินทาง หรือเป็นปุ่ม
@@ -296,7 +460,7 @@ class TodaySectionHeader extends StatelessWidget {
                         color: lens.accent.hex,
                         borderRadius: BorderRadius.circular(radiusChip),
                       ),
-                      child: Text(
+                      child: CountUpText(
                         '$count',
                         textAlign: TextAlign.center,
                         style: text.labelLarge!.copyWith(color: t.inkOnAccent),
@@ -854,7 +1018,7 @@ class TodayChargeList extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
+                      CountUpText(
                         formatBaht(chargedThisMonth),
                         style: text.headlineSmall,
                       ),
@@ -900,7 +1064,10 @@ class _ChargeCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: text.bodyLarge!.copyWith(fontWeight: FontWeight.w600),
                 ),
-                Text(formatBaht(subscription.price), style: text.headlineSmall),
+                CountUpText(
+                  formatBaht(subscription.price),
+                  style: text.headlineSmall,
+                ),
                 const Spacer(),
                 const SizedBox(height: 10),
                 BillingCountdownChip(days: charge.days),

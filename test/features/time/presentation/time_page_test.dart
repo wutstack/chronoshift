@@ -2,7 +2,7 @@ import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
-import 'package:chronoshifts/core/widgets/page_enter.dart';
+import 'package:chronoshifts/core/widgets/rise_in.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
@@ -111,15 +111,15 @@ void main() {
   group('สลับมุมมอง', () {
     final now = DateTime(2026, 8, 24);
 
-    /// ความทึบกับระยะที่เนื้อของมุมมองถูกขยับลงอยู่ตอนนี้ — PageEnter ตัวนอก
-    /// สุดคือของการสลับมุมมอง ตัวในเป็นของการเปลี่ยนวันใน DayView
+    /// ความทึบกับระยะที่ชิ้นแรกของมุมมอง (หัวข้อ) ถูกขยับลงอยู่ตอนนี้ —
+    /// สลับมุมมองแล้วเนื้อของมุมมองไล่ขึ้นทีละชิ้นแบบเข้า Lens
     (double, double) content(WidgetTester tester) {
-      final page = find.byType(PageEnter).first;
+      final rise = find.byType(RiseIn).first;
       final fade = tester.widget<FadeTransition>(
-        find.descendant(of: page, matching: find.byType(FadeTransition)).first,
+        find.descendant(of: rise, matching: find.byType(FadeTransition)).first,
       );
       final shift = tester.widget<Transform>(
-        find.descendant(of: page, matching: find.byType(Transform)).first,
+        find.descendant(of: rise, matching: find.byType(Transform)).first,
       );
       return (fade.opacity.value, shift.transform.getTranslation().y);
     }
