@@ -198,7 +198,7 @@ v1 ทำงานบนเครื่องล้วน (ADR-0001) เปิ�
 
 - **Google auth และหน้า Login** — ADR-0002
 - **Supabase, sync, RLS, user_id, keep-alive cron, `config/*.json`, --dart-define** — ADR-0001; ทั้งหมดกลับมาพร้อมกันใน phase 2
-- **การแจ้งเตือนทุกชนิด** รวมถึง flutter_local_notifications, timezone, flutter_timezone — ADR-0003
+- **การแจ้งเตือนทุกชนิด** รวมถึง flutter_local_notifications, timezone, flutter_timezone — ADR-0003 (ตั้งแต่ 2026-12-06 แทนที่โดย ADR-0010 และ `docs/notification-tickets/`)
 - **voice input / ปุ่มไมค์ในฟอร์ม** — phase 2 ตามบันเดิล
 - **แพลตฟอร์ม iOS, Web, macOS, Windows** และเลย์เอาต์แท็บเล็ต/เดสก์ท็อป (NavigationRail, master–detail, ขนาดหน้าต่างขั้นต่ำ)
 - **ลากแถบ Gantt เพื่อเลื่อนวัน, task dependencies, แถบความคืบหน้า %, export/backup ข้อมูล** — phase 2 ตาม transcript

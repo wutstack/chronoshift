@@ -1,12 +1,14 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `0c16bc9` บน `main` · Pop Bento ticket 01–13 merge เข้า `main` แล้ว (fast-forward จาก branch `pop-bento` ซึ่งต่อจาก `e011ee9`) และ push แล้ว 2026-12-06
+อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `9c25586` บน `main` · เขียน spec และ ticket ชุดแจ้งเตือนแล้ว 2026-12-06 · Pop Bento ticket 01–13 merge เข้า `main` แล้ว (fast-forward จาก branch `pop-bento` ซึ่งต่อจาก `e011ee9`) และ push แล้ว 2026-12-06
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
 ## สรุปสั้น
 
-ไม่มีชุดที่เปิดอยู่ ทุกชุดปิดครบและอยู่ใน `docs/done-tickets/` ชุดที่ปิดล่าสุดคือ **Pop Bento — ดีไซน์ใหม่ทั้งแอป** ที่ `docs/done-tickets/pop-bento-tickets/` (ย้ายมาจาก `docs/pop-bento-tickets/` 2026-12-06) merge เข้า `main` แล้ว 2026-12-06 (13 ใบ — 01 theme, 02 Today/shell, 03 Space และ 04 ฟอร์มงาน/โปรเจกต์ + ตัวเลือกวันที่ เสร็จแล้ว 2026-12-05 · 05 ฟอร์มนัด + ตัวเลือกเวลา + คำเตือนนัดชนในฟอร์ม 06 แถบสัปดาห์ + ตารางนัดรายชั่วโมง + แถบเตือนนัดชน 07 ไทม์ไลน์ และ 08 ปฏิทินรายเดือนของ Time เสร็จแล้ว 2026-12-06 · 09 Sub ตัดเงินถัดไป, 10 ข้อมูลไอคอนบริการ (Drift v8, Supabase, sync, export รุ่น 2, catalog) และ 11 ไอคอนบริการบนจอ + ตัวเลือกไอคอน + ฟอร์ม Subscription เสร็จแล้ว 2026-12-06 · 12 ฉลองเคลียร์งานวันนี้ครบ + ตรวจการเคลื่อนไหวทั้งแอป เสร็จแล้ว 2026-12-06 ครบทั้งชุด · 13 เพิ่มหลังปิดชุดจากข้อสังเกตของเจ้าของงาน 2026-12-06: ทุก Lens ไล่ขึ้นและนับตัวเลขทุกครั้งที่เข้า, เข้า Time เปิดนัดหมายของวันนี้, หัววันที่สองบรรทัด, แถบสัปดาห์เลื่อนตามนิ้ว, กล่อง bento แบบ B — done 2026-12-06 เจ้าของงานดูบนเครื่องสี่รอบแล้วสั่ง commit)
+ชุดที่เปิดอยู่คือ **แจ้งเตือน ปลุกแบบนาฬิกา และหน้าตั้งค่าใหม่** ที่ `docs/notification-tickets/` (9 ใบ, ADR-0010 แทน ADR-0003) ดีไซน์อนุมัติแล้ว 2026-12-06 อยู่บน canvas เดิมสองแถวล่างสุด ยังไม่เริ่ม ticket ไหน ลำดับอยู่ท้าย `spec.md` ของชุด เจ้าของงานอนุมัติ dependency สามตัว (`flutter_local_notifications`, `timezone`, `flutter_timezone`) แล้ว 2026-12-06 และให้รวมคอลัมน์วันตัดเงินล่าสุดของ Subscription ไว้ใน ticket 02 · Widget หน้าโฮมดีไซน์อนุมัติแล้วแต่เป็นชุดถัดไป
+
+ชุดอื่นปิดครบและอยู่ใน `docs/done-tickets/` ชุดที่ปิดล่าสุดคือ **Pop Bento — ดีไซน์ใหม่ทั้งแอป** ที่ `docs/done-tickets/pop-bento-tickets/` (ย้ายมาจาก `docs/pop-bento-tickets/` 2026-12-06) merge เข้า `main` แล้ว 2026-12-06 (13 ใบ — 01 theme, 02 Today/shell, 03 Space และ 04 ฟอร์มงาน/โปรเจกต์ + ตัวเลือกวันที่ เสร็จแล้ว 2026-12-05 · 05 ฟอร์มนัด + ตัวเลือกเวลา + คำเตือนนัดชนในฟอร์ม 06 แถบสัปดาห์ + ตารางนัดรายชั่วโมง + แถบเตือนนัดชน 07 ไทม์ไลน์ และ 08 ปฏิทินรายเดือนของ Time เสร็จแล้ว 2026-12-06 · 09 Sub ตัดเงินถัดไป, 10 ข้อมูลไอคอนบริการ (Drift v8, Supabase, sync, export รุ่น 2, catalog) และ 11 ไอคอนบริการบนจอ + ตัวเลือกไอคอน + ฟอร์ม Subscription เสร็จแล้ว 2026-12-06 · 12 ฉลองเคลียร์งานวันนี้ครบ + ตรวจการเคลื่อนไหวทั้งแอป เสร็จแล้ว 2026-12-06 ครบทั้งชุด · 13 เพิ่มหลังปิดชุดจากข้อสังเกตของเจ้าของงาน 2026-12-06: ทุก Lens ไล่ขึ้นและนับตัวเลขทุกครั้งที่เข้า, เข้า Time เปิดนัดหมายของวันนี้, หัววันที่สองบรรทัด, แถบสัปดาห์เลื่อนตามนิ้ว, กล่อง bento แบบ B — done 2026-12-06 เจ้าของงานดูบนเครื่องสี่รอบแล้วสั่ง commit)
 ดีไซน์อนุมัติแล้ว (ADR-0009) ภาพอยู่บน canvas https://claude.ai/artifact/SEEhNFbNPNK7S4WFMfPpuh ลำดับ ticket อยู่ท้าย `spec.md` ของชุด
 
 ชุดก่อนหน้าคือ `docs/done-tickets/dod-followup-tickets/` (2 ใบ) ที่แก้ข้อสังเกต 3 ข้อจาก DoD ของ v1 ผ่าน Android smoke 2026-12-05
@@ -24,6 +26,7 @@ merge branch `dod-followups` เข้า `main` แล้ว (fast-forward) แ
 | Today (หน้าแรก) + ปรับหน้าตา | `docs/done-tickets/today-tickets/` 01–04 | done ทุกใบ (02–04 ผ่าน Android smoke) · หน้าตาชั่วคราว ถูกแทนที่ด้วย Pop Bento |
 | ข้อสังเกตจาก DoD ของ v1 | `docs/done-tickets/dod-followup-tickets/` 01–02 | done ทุกใบ ผ่าน Android smoke 2026-12-05 · merge เข้า `main` แล้ว |
 | Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/done-tickets/pop-bento-tickets/` 01–13 | done ทุกใบ · merge เข้า `main` แล้ว 2026-12-06 (`0c16bc9`) · 13 done 2026-12-06 (การเคลื่อนไหวทุกครั้งที่เข้า Lens + กล่อง bento แบบ B, ผ่าน Android smoke) · 01–04 done (ผ่าน Android smoke 2026-12-05) · 05–09 done (ผ่าน Android smoke 2026-12-06) · 10 done 2026-12-06 (ข้อมูลล้วน ไม่มี UI จึงไม่มี smoke) · 11 done 2026-12-06 (ผ่าน Android smoke รวมซิงก์ข้ามสองเครื่อง) · 12 done 2026-12-06 (ผ่าน Android smoke) · ADR-0009 |
+| แจ้งเตือน ปลุกแบบนาฬิกา และหน้าตั้งค่าใหม่ | `docs/notification-tickets/` 01–09 | ready ทุกใบ · ยังไม่เริ่ม (ADR-0010) |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),
@@ -81,11 +84,14 @@ gh run view <run-id> --log-failed
    `92089c2` เปิดแอปออฟไลน์แล้วซิงก์ล้ม) เจอจากการใช้จริงหรือจาก smoke ทั้งหมด เทสต์ทั้งชุดจับไม่ได้
    **เจอบั๊ก → แก้และอัปเดต ticket ที่เกี่ยวกับบั๊กนั้น · ไม่เจอ → v1 จบ**
 5. **ตัดสินใจ 4 ข้อใน `docs/PRD.md` ข้อ 11** — เป้าหมายรอบหน้า (คุณภาพ MVP บน Android หรือซิงก์ข้ามเครื่อง),
-   แจ้งเตือนทำเลยหรือรอ, ชื่อบนสโตร์, onboarding หรือแค่ empty state
+   แจ้งเตือนทำเลยหรือรอ, ชื่อบนสโตร์, onboarding หรือแค่ empty state — ข้อแจ้งเตือนตอบแล้ว 2026-12-06: ทำเลย
 6. **เขียน spec และ ticket ของเฟสถัดไป** (Today เสร็จแล้วที่ `docs/done-tickets/today-tickets/`, Pop Bento เสร็จแล้วที่ `docs/done-tickets/pop-bento-tickets/`) ใช้รูปแบบเดียวกับ `docs/spec-v1.md` / `docs/done-tickets/syncrls-tickets/spec.md`
    (Problem Statement, User Stories, Implementation Decisions, Testing Decisions, Out of Scope)
    แล้วแตกเป็น ticket ที่มี `Blocked by` กระบวนการนี้ใช้ได้ผลมาแล้ว 29 ใบ
    ทำข้อ 4 ก่อน — ถ้าใช้จริงแล้วเจอว่าดีไซน์บางอย่างไม่เวิร์ค สิ่งที่ควรอยู่ในเฟสถัดไปก็จะเปลี่ยนตาม
+7. **ทำชุดแจ้งเตือน** — `docs/notification-tickets/` 9 ใบ (spec และ ADR-0010 เขียนแล้ว 2026-12-06)
+   dependency สามตัวอนุมัติแล้ว 2026-12-06 · 02 (schema v9 รวมวันตัดเงินล่าสุด) กับ 03 (หน้าตั้งค่า) ทำขนานกับ 01 ได้
+   ถัดไปคือ Widget หน้าโฮม: ดีไซน์อนุมัติแล้ว (artboard "Widget หน้าโฮม") ต้องเขียน spec แยกและขออนุมัติ `home_widget`
 
 ## ทำก่อนปล่อยให้คนอื่นใช้ / ขึ้น Play Store
 
@@ -99,6 +105,9 @@ gh run view <run-id> --log-failed
   โค้ดที่คอมไพล์เป็นแอปไม่ได้จึงยังผ่าน CI ได้ ควรเพิ่ม `flutter build apk --debug`
 - **`kotlin.incremental=false`** — `android/gradle.properties:12` ใส่ไว้แก้ `compileDebugKotlin`
   ที่ล้มทุกครั้ง ลองเอาออกเป็นระยะว่า Kotlin แก้ปัญหาแล้วหรือยัง (กระทบแค่ความเร็วบิลด์)
+- **สิทธิ์แจ้งเตือนกับนโยบาย Play** (หลังชุดแจ้งเตือน) — Google ให้ `USE_FULL_SCREEN_INTENT` อัตโนมัติเฉพาะแอปนาฬิกาปลุก
+  และแอปโทร และคุม `SCHEDULE_EXACT_ALARM` ต้องตรวจนโยบายรุ่นล่าสุดและกรอก declaration ใน Play Console ก่อนอัปโหลด
+  (ADR-0010, `docs/notification-tickets/spec.md` Further Notes)
 
 ## เลื่อนออกไปโดยตั้งใจ
 
@@ -108,9 +117,9 @@ gh run view <run-id> --log-failed
 - `docs/done-tickets/syncrls-tickets/spec.md` หัวข้อ **Out of Scope** — Supabase Realtime, sync สำหรับ Guest,
   ล้าง tombstone, keep-alive กัน Supabase free tier pause, export แบบ CSV และ backup อัตโนมัติ, iOS/Web/desktop
 - `docs/spec-auth.md` — Google Auth บน iOS/Web/macOS/Windows
-- `docs/adr/0003` แจ้งเตือน
+- Widget บนหน้าโฮม — ดีไซน์อนุมัติแล้ว 2026-12-06 เป็นชุดถัดไปหลังแจ้งเตือน (ADR-0010) · แจ้งเตือนเองไม่ได้เลื่อนแล้ว (`docs/notification-tickets/`)
 - `docs/PRD.md` ข้อ 8 — ข้อเสนอลำดับเฟส (Phase 0–3) สำหรับรายการเหล่านี้
-- **คอลัมน์ "วันที่ตัดเงินล่าสุด" ของ Subscription** — ปิดต่ออายุหลังรอบที่ตัดไปแล้วในเดือนนั้น ยอด "ตัดเงินจริงในเดือน…"
+- **คอลัมน์ "วันที่ตัดเงินล่าสุด" ของ Subscription** — ย้ายเข้า `docs/notification-tickets/` ticket 02 แล้ว 2026-12-06 (schema v9 ครั้งเดียวกับช่องเตือน) · เดิม: ปิดต่ออายุหลังรอบที่ตัดไปแล้วในเดือนนั้น ยอด "ตัดเงินจริงในเดือน…"
   จะไม่นับรอบนั้น เพราะวันที่ช่องเดียวถูกทับด้วยรอบถัดไป เลือกปล่อยไว้เมื่อ 2026-12-05 ให้ทำพร้อมงานที่ต้องแก้ตาราง
   subscriptions อยู่แล้ว (แจ้งเตือน, หลายสกุลเงิน) ถ้าใช้จริงแล้วเจอบ่อยให้ยกขึ้นมาก่อน รายละเอียดท้าย
   `docs/done-tickets/dod-followup-tickets/01-auto-renew-rolls-billing-date-android-smoke.md`
