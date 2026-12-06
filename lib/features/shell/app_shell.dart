@@ -8,6 +8,8 @@ import 'package:chronoshifts/core/widgets/lens_entrance.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/rise_in.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
+import 'package:chronoshifts/features/reminders/domain/reminder.dart';
+import 'package:chronoshifts/features/reminders/presentation/reminder_tap_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/widgets/settings_sheet.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
@@ -57,6 +59,28 @@ class _AppShellState extends State<AppShell>
   var _choosing = false;
 
   Lens get _current => Lens.values[widget.navigationShell.currentIndex];
+
+  @override
+  void initState() {
+    super.initState();
+    // แจ้งเตือนที่แตะจนแอปเปิดขึ้นมาถูกเก็บไว้ก่อน shell เกิด listener
+    // ด้านล่างไม่เห็นสถานะตั้งต้น จึงต้องหยิบเองหลังเฟรมแรก
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openReminder(context.read<ReminderTapCubit>().state);
+    });
+  }
+
+  /// พาไปที่ที่แจ้งเตือนบอก แล้วบอก cubit ว่าพาไปแล้ว
+  void _openReminder(ReminderTarget? target) {
+    if (target == null) return;
+    switch (target) {
+      case AgendaTarget(:final date):
+        context.read<DayCubit>().selectDate(date);
+        context.read<TimeViewCubit>().select(TimeView.agenda);
+        widget.navigationShell.goBranch(Lens.time.index);
+    }
+    context.read<ReminderTapCubit>().consume();
+  }
 
   @override
   void didUpdateWidget(AppShell oldWidget) {
@@ -126,6 +150,10 @@ class _AppShellState extends State<AppShell>
               dateOnly(previous.now) != dateOnly(current.now),
           listener: (context, state) =>
               context.read<DayCubit>().followToday(state.now),
+        ),
+        BlocListener<ReminderTapCubit, ReminderTarget?>(
+          listenWhen: (previous, current) => current != null,
+          listener: (context, target) => _openReminder(target),
         ),
       ],
       child: Scaffold(

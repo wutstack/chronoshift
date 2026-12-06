@@ -83,6 +83,32 @@ Flow: เข้า Lens Time → เปิดวันนี้ → เลื่
 
 พบซ้ำอีกครั้งระหว่าง pop-bento ticket 08 (2026-12-06): เทสต์แอปเต็มใน `time_widgets_test.dart` ที่ `await getIt<EventRepository>().watchBetween(day, day).first` หลังบันทึกนัด ค้างจน `flutter test` จบเองเมื่อครบ 10 นาที (`--timeout 120s` ไม่ช่วย) แก้โดยตรวจจากสิ่งที่จอแสดงและ `DayCubit.state.date` แทนการอ่านสตรีมในเทสต์
 
+## อาการใกล้เคียง: ตัวเทสต์ await การยกเลิก StreamSubscription (2026-12-06)
+
+พบตอนทำ notification ticket 01: เทสต์ของ `ReminderScheduler` ใน `testWidgets` ที่จบด้วย `await scheduler.close()` (ข้างในคือ `await subscription.cancel()`) ไม่จบเลย `--timeout 30s` ไม่ช่วย ต้องให้ `timeout` ของคำสั่งข้างนอกตัด
+
+ยืนยันด้วยเทสต์ทดลองที่ไม่มี Drift, GetIt หรือวิดเจ็ตเลย (Flutter 3.44.0, Windows):
+
+| ตัวเทสต์ | ผล |
+| --- | --- |
+| `testWidgets`: `listen` แล้ว `await sub.cancel()` | ไม่จบ ทั้งที่ `print` หลังบรรทัดนั้นขึ้น — ตัวเทสต์วิ่งจนจบแต่เทสต์ไม่จบ |
+| `testWidgets`: `await sub.cancel()` แล้ว `await tester.pump()` | ไม่จบ |
+| `testWidgets`: `await sub.cancel()` แล้ว `await controller.close()` | ไม่จบ |
+| `testWidgets`: broadcast controller แล้ว `await sub.cancel()` | ไม่จบ |
+| `testWidgets`: `unawaited(sub.cancel())` แล้ว `await tester.pump()` | จบ |
+| `testWidgets`: สร้าง `Timer` 15 ชั่วโมงแล้ว `cancel()` | จบ |
+| `test()` ธรรมดา: ขั้นตอนเดียวกับเทสต์แรกของ scheduler | จบ |
+
+สาเหตุยังไม่ยืนยัน ข้อสันนิษฐาน: `cancel()` คืน Future ที่เสร็จแล้วซึ่งสร้างนอกโซนเวลาปลอม การ `await` มันในโซนเวลาปลอมทิ้งงานค้างที่ binding รอไม่จบ
+
+วิธีที่ใช้: โค้ดที่ต้องเลื่อนเวลาในเทสต์ให้ฉีดตัวสร้าง `Timer` เข้ามา (`TimerFactory` ของ `ReminderScheduler`) แล้วเทสต์ด้วย `test()` ธรรมดากับตัวจับเวลาปลอมที่เทสต์สั่งยิงเอง ไม่ต้องใช้ `testWidgets` หรือเพิ่มแพ็กเกจ `fake_async` ส่วนเทสต์แอปเต็มที่ปิด cubit ผ่าน `getIt.reset()` ยังใช้ `appTestWidgets` ได้ตามเดิม เพราะ teardown ของมันวน `pump(Duration.zero)` กับ `runAsync`
+
+ตรวจซ้ำ:
+
+```bash
+timeout 300 .fvm/flutter_sdk/bin/flutter test test/features/reminders/application/reminder_scheduler_test.dart --timeout 30s
+```
+
 ## Windows: sqlite3.dll ถูกล็อก
 
 อาจเจอ `PathAccessException: Deletion failed, build/native_assets/windows/sqlite3.dll (Access is denied, errno = 5)` เมื่อ `flutter_tester.exe` ยังโหลด DLL อยู่ ให้ตรวจ process และ command line ว่าเป็น test ที่ค้างของโปรเจกต์นี้ แล้วหยุดเฉพาะ process นั้นก่อนรันใหม่

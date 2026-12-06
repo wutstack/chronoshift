@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- flutter_local_notifications หาไอคอนด้วยชื่อตอนทำงาน R8 จึงมองไม่เห็นว่าใช้
+     ถ้าไม่บอกไว้ release build จะตัดทิ้งแล้วแจ้งเตือนไม่ขึ้นเลย -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_chronoshift" />

@@ -176,7 +176,8 @@ dependency ใหม่: `flutter_local_notifications`, `timezone`, `flutter_tim
 - `AndroidManifest.xml`: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `USE_FULL_SCREEN_INTENT` (ticket 09) receiver ของ plugin และ `MainActivity` มี `showWhenLocked` / `turnScreenOn` (ticket 09)
 - channel แยกตามเรื่อง ผู้ใช้ปิดเสียงทีละเรื่องในระบบได้: "นัดหมาย" (สำคัญสูง), "ปลุก" (สูงสุด เสียงนาฬิกาปลุก), "สรุปงาน", "ตัดเงิน"
 - ไอคอนเล็กของแจ้งเตือนเป็นไอคอนสีเดียวของแอป สีกำกับตามเรื่อง (สี Time / Space / Sub)
-- เปิดหน้าตั้งค่าแจ้งเตือนของระบบ ("เสียงและการสั่น") ด้วย MethodChannel เล็ก ๆ ใน `MainActivity` ไม่เพิ่ม package
+- เปิดหน้าตั้งค่าแจ้งเตือนของระบบ ("เสียงและการสั่น") ด้วย `openAppNotificationSettings()` ของ plugin (มีตั้งแต่ 22.3.0) ไม่ต้องเขียนโค้ด Android เพิ่ม
+- plugin ค้างที่รุ่น 22 เพราะรุ่น 23 ต้องใช้ compileSdk 37 กับ AGP 9.1.1 (ticket 01)
 
 ### ตั้งค่า — หน้าเต็มแบบ Pop Bento (artboard "ตั้งค่า (ใหม่ · หน้าเต็ม)")
 

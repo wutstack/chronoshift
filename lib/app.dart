@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:chronoshifts/features/reminders/application/reminder_scheduler.dart';
+import 'package:chronoshifts/features/reminders/presentation/reminder_tap_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
@@ -51,6 +53,12 @@ class _ChronoShiftAppState extends State<ChronoShiftApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        getIt.isRegistered<ReminderScheduler>()) {
+      // เวลาผ่านไประหว่างที่แอปอยู่เบื้องหลัง การเตือนที่เลยไปแล้วต้องหลุด
+      // ออกจากคิว และถ้าข้ามวันต้องเลื่อนช่วงวันที่จัดคิว
+      getIt<ReminderScheduler>().onResume();
+    }
     if (state == AppLifecycleState.resumed && getIt.isRegistered<AuthCubit>()) {
       // Retry session verification opportunistically when connectivity may have
       // returned. AuthCubit keeps the current local User active on transient
@@ -77,6 +85,7 @@ class _ChronoShiftAppState extends State<ChronoShiftApp>
         BlocProvider.value(value: getIt<ProjectFilterCubit>()),
         BlocProvider.value(value: getIt<TimeViewCubit>()),
         BlocProvider.value(value: getIt<TodayCubit>()..start()),
+        BlocProvider.value(value: getIt<ReminderTapCubit>()),
       ],
       child: _Router(),
     );

@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- แจ้งเตือนในเครื่อง (ADR-0010): ขอสิทธิ์แสดงแจ้งเตือน (Android 13+),
+         เตือนตรงนาที (Android 14+ ผู้ใช้ต้องเปิดเอง ไม่ได้ก็เตือนแบบไม่ตรงนาที)
+         และจัดคิวใหม่หลังรีบูต -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
         android:label="ChronoShift"
         android:name="${applicationName}"
@@ -25,6 +32,21 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- receiver ของ flutter_local_notifications: ตัวแรกแสดงแจ้งเตือนที่จัดคิวไว้
+             ตัวที่สองจัดคิวเดิมใหม่หลังรีบูตหรืออัปเดตแอป -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -1,4 +1,6 @@
 import 'package:chronoshifts/core/database/app_database.dart';
+import 'package:chronoshifts/core/notifications/local_notification_gateway.dart';
+import 'package:chronoshifts/core/notifications/notification_gateway.dart';
 import 'package:chronoshifts/core/ownership/active_owner.dart';
 import 'package:chronoshifts/core/router/app_router.dart';
 import 'package:chronoshifts/features/auth/data/auth_config.dart';
@@ -21,6 +23,8 @@ import 'package:chronoshifts/features/import/data/file_picker_import_file_picker
 import 'package:chronoshifts/features/import/domain/import_file_picker.dart';
 import 'package:chronoshifts/features/import/domain/repositories/import_repository.dart';
 import 'package:chronoshifts/features/import/presentation/cubit/import_cubit.dart';
+import 'package:chronoshifts/features/reminders/application/reminder_scheduler.dart';
+import 'package:chronoshifts/features/reminders/presentation/reminder_tap_cubit.dart';
 import 'package:chronoshifts/features/settings/data/settings_repository_impl.dart';
 import 'package:chronoshifts/features/settings/domain/repositories/settings_repository.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
@@ -51,6 +55,7 @@ import 'package:chronoshifts/features/time/presentation/cubit/calendar_cubit.dar
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
@@ -70,6 +75,7 @@ void configureDependencies({
   AppDatabase? database,
   AuthRepository? authRepository,
   SyncRemote? syncRemote,
+  NotificationGateway? notificationGateway,
 }) {
   getIt
     ..registerLazySingleton<GoRouter>(
@@ -330,6 +336,27 @@ void configureDependencies({
         watchEventsByDate: getIt<WatchEventsByDate>(),
         watchSubscriptions: getIt<WatchSubscriptions>(),
       ),
+      dispose: (cubit) => cubit.close(),
+    )
+    // แจ้งเตือนทำงานเฉพาะ Android (ADR-0010) แพลตฟอร์มอื่นได้ตัวที่ไม่ทำอะไร
+    // จึงยัง build และเปิดแอปได้ตามเดิม
+    ..registerLazySingleton<NotificationGateway>(
+      () =>
+          notificationGateway ??
+          (!kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? LocalNotificationGateway()
+              : const NoopNotificationGateway()),
+      dispose: (gateway) => gateway.close(),
+    )
+    ..registerLazySingleton<ReminderScheduler>(
+      () => ReminderScheduler(
+        getIt<WatchEventsBetween>(),
+        getIt<NotificationGateway>(),
+      ),
+      dispose: (scheduler) => scheduler.close(),
+    )
+    ..registerLazySingleton<ReminderTapCubit>(
+      ReminderTapCubit.new,
       dispose: (cubit) => cubit.close(),
     );
 

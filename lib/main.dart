@@ -2,8 +2,12 @@ import 'dart:async';
 
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/di/injection.dart';
+import 'package:chronoshifts/core/notifications/notification_gateway.dart';
 import 'package:chronoshifts/features/auth/data/auth_config.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:chronoshifts/features/reminders/application/notification_permission_prompt.dart';
+import 'package:chronoshifts/features/reminders/application/reminder_scheduler.dart';
+import 'package:chronoshifts/features/reminders/presentation/reminder_tap_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:chronoshifts/features/sync/application/auto_sync_coordinator.dart';
@@ -41,6 +45,15 @@ Future<void> main() async {
     getIt<SubVisibilityCubit>().load(),
   ]);
 
+  // ก่อน runApp เพื่อให้แจ้งเตือนที่ผู้ใช้แตะจนแอปเปิดขึ้นมารออยู่ใน
+  // ReminderTapCubit ตั้งแต่ shell สร้างเสร็จ เจ้าของข้อมูลถูกเลือกแล้วด้านบน
+  // คิวแรกจึงเป็นนัดของตัวตนที่ถูกต้อง
+  final notifications = getIt<NotificationGateway>();
+  await notifications.initialize();
+  await getIt<ReminderTapCubit>().attach(notifications);
+  getIt<ReminderScheduler>().start();
+
   runApp(const ChronoShiftApp());
   unawaited(getIt<AuthCubit>().refreshSession());
+  unawaited(askNotificationPermissionOnce(notifications));
 }
