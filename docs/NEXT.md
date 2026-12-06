@@ -1,6 +1,6 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `aeefa2d` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01–10 อยู่บน branch นี้ ยังไม่ merge (ticket 10 ยังไม่ commit)
+อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `0d991f0` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01–10 อยู่บน branch นี้ ยังไม่ merge
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
@@ -68,7 +68,7 @@ gh run view <run-id> --log-failed
 1. ~~ทำ CI ให้เขียว~~ — เสร็จแล้ว 2026-12-05 ดูหัวข้อ CI ด้านบน
 2. ~~Merge branch `dod-followups` เข้า `main`~~ — เสร็จแล้ว 2026-12-05 (fast-forward และ push แล้ว)
 3. **ทำชุด Pop Bento** — `docs/pop-bento-tickets/` 01–04 เสร็จแล้ว 2026-12-05 และ 05–10 เสร็จแล้ว 2026-12-06 ต่อด้วย 11 (ไอคอนบริการบนจอและฟอร์ม Subscription) แล้ว 12 ticket 11 และ 12 มีหมายเหตุจาก 08, 09 และ 10 ว่าไอคอนตัวอักษรของการ์ด Sub แถวบริการของปฏิทิน แถวต่ออายุในฟอร์ม และการเคลื่อนไหวของปฏิทินกับ Sub (`core/widgets/rise_in.dart`) อยู่ตรงไหน
-   **ก่อนลงแอปที่มี ticket 10 บนโทรศัพท์ที่ login อยู่** ต้อง `supabase db push` migration `20261206000100_subscription_icon.sql` ขึ้นโปรเจกต์จริงก่อน ไม่งั้นทุกแถวของ Subscription ถูก cloud ปฏิเสธ (ไม่มีคอลัมน์ `icon`) ข้อมูลไม่หาย แค่ค้าง pending จนกว่า migration จะขึ้น ขั้นตอนอยู่ที่ `docs/supabase-deployment.md` หัวข้อ Deploy order · workflow `ci` ของ ticket 10 ยังไม่เห็นผลจนกว่าจะ push branch
+   **ก่อนลงแอปที่มี ticket 10 บนโทรศัพท์ที่ login อยู่** ต้อง `supabase db push` migration `20261206000100_subscription_icon.sql` ขึ้นโปรเจกต์จริงก่อน ไม่งั้นทุกแถวของ Subscription ถูก cloud ปฏิเสธ (ไม่มีคอลัมน์ `icon`) ข้อมูลไม่หาย แค่ค้าง pending จนกว่า migration จะขึ้น ขั้นตอนอยู่ที่ `docs/supabase-deployment.md` หัวข้อ Deploy order · workflow `ci` ทำงานเฉพาะ push เข้า `main` และ pull request branch `pop-bento` ยังไม่มี PR ผล CI ของ ticket 10 จะเห็นตอนเปิด PR หรือ merge
    ใช้จริงบนโทรศัพท์ (ข้อ 4) ทำไปพร้อมกันได้ ถ้าเจอว่าอะไรในดีไซน์ไม่เวิร์คให้แก้ spec ของชุดก่อนทำ ticket ที่เกี่ยว
    ข้อสังเกต 2 ข้อจาก smoke ของ 04 ที่เจ้าของงานสั่งให้ทำก่อน 05 ปิดแล้ว 2026-12-06:
    - ~~แถบเฉดสีถูก TalkBack อ่านซ้ำ~~ — สาเหตุอยู่ใน Flutter engine ซึ่งส่งอีเวนต์ SELECTED ตามหลัง FOCUSED ให้ทุก node ที่ปรับค่าได้ Slider เปล่าก็อ่านซ้ำ เจ้าของงานเลือกคง Slider ไว้ (ปัดขึ้น/ลงปรับค่าได้) ดู [เคส](troubleshooting/talkback-slider-announced-twice.md) ตรวจซ้ำเมื่ออัปเกรด Flutter
