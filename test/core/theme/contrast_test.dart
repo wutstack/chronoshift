@@ -543,6 +543,50 @@ void main() {
           );
         }
       });
+      // ticket 09: หน้า Sub
+      test('การ์ดสรุปของ Sub: ตัวอักษรบนพื้นสี Sub และกล่องเกือบดำ', () {
+        expectText(t.inkOnAccent, subAccent.hex, 'ยอดเดือนนี้และคำบรรยาย');
+        expectText(t.inkBoxInk, t.inkBox, 'ตัวเลขในกล่อง');
+        expectText(t.inkBoxInk2, t.inkBox, 'คำและหน่วยในกล่อง');
+      });
+
+      test('หัววันและจุดบนเส้นเวลาของตัดเงินถัดไป', () {
+        // หัววันอยู่บนพื้นของหน้า
+        for (final (ink, why) in [
+          (t.statusOverdueFg, 'เลยกำหนด'),
+          (t.accentInk(subAccent), 'วันนี้'),
+          (t.ink, 'พรุ่งนี้และอีก N วัน'),
+          (t.ink2, 'วันที่ไกลออกไป'),
+        ]) {
+          expectText(ink, t.bg, 'หัววัน $why');
+        }
+        for (final (dot, why) in [
+          (t.statusOverdueFg, 'เลยกำหนด'),
+          (t.accentInk(subAccent), 'วันนี้'),
+          (t.ink, 'พรุ่งนี้และอีก N วัน'),
+          (t.controlBorder, 'วันที่ไกลออกไป'),
+        ]) {
+          expectMark(dot, t.bg, 'จุด $why');
+        }
+        expectMark(t.accentInk(subAccent), t.surface, 'ขอบการ์ดวันนี้');
+        expectMark(t.accentInk(subAccent), t.bg, 'ขอบการ์ดวันนี้บนพื้นหน้า');
+      });
+
+      test('หัวหมวดและการ์ดที่ยกเลิกแล้วของ Sub', () {
+        expectText(t.inkOnAccent, subAccent.hex, 'ป้ายนับตัดเงินถัดไป');
+        expectText(t.ink2, t.sunk, 'ป้ายนับยกเลิกแล้ว');
+        expectText(t.ink2, t.bg, 'หัวหมวดและชื่อบริการที่ยกเลิก');
+        // การ์ดเส้นประไม่มีพื้น วางบนพื้นของหน้าตรง ๆ
+        expectText(t.ink3, t.bg, 'บรรทัดย่อยและราคาที่ขีดฆ่า');
+        expectText(t.ink2, t.sunk, 'ตัวอักษรบนไอคอนของบริการที่ยกเลิก');
+        for (final color in subCategories) {
+          expectText(
+            t.inkOnFill(color.hex),
+            color.hex,
+            'ตัวอักษรบนไอคอนหมวด ${color.id}',
+          );
+        }
+      });
     });
   }
 }

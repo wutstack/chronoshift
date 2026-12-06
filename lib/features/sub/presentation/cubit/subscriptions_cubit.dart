@@ -26,14 +26,12 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
     required this.createSubscription,
     required this.updateSubscription,
     required this.deleteSubscription,
-    required this.toggleSubscriptionAutoRenew,
   }) : super(const SubscriptionsState.loading());
 
   final WatchSubscriptions watchSubscriptions;
   final CreateSubscription createSubscription;
   final UpdateSubscription updateSubscription;
   final DeleteSubscription deleteSubscription;
-  final ToggleSubscriptionAutoRenew toggleSubscriptionAutoRenew;
 
   StreamSubscription<List<Subscription>>? _subscription;
 
@@ -71,12 +69,6 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
       updateSubscription(subscription);
 
   Future<void> delete(String id) => deleteSubscription(id);
-
-  /// [today] มาจากหน้าที่กด — หน้าเดียวกับที่คำนวณรอบถัดไปบนการ์ด
-  Future<void> toggleAutoRenew(
-    Subscription subscription, {
-    required DateTime today,
-  }) => toggleSubscriptionAutoRenew(subscription, today: today);
 
   @override
   Future<void> close() async {

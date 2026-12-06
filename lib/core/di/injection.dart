@@ -312,9 +312,6 @@ void configureDependencies({
     ..registerLazySingleton<DeleteSubscription>(
       () => DeleteSubscription(getIt<SubscriptionRepository>()),
     )
-    ..registerLazySingleton<ToggleSubscriptionAutoRenew>(
-      () => ToggleSubscriptionAutoRenew(getIt<SubscriptionRepository>()),
-    )
     // ระดับ shell เหมือน ProjectsCubit/DayCubit เพราะปุ่ม + ที่เปิดฟอร์ม
     // บริการอยู่บนแถบล่างของ shell ไม่ใช่ในต้นไม้ของหน้า Sub เอง
     ..registerLazySingleton<SubscriptionsCubit>(
@@ -323,7 +320,6 @@ void configureDependencies({
         createSubscription: getIt<CreateSubscription>(),
         updateSubscription: getIt<UpdateSubscription>(),
         deleteSubscription: getIt<DeleteSubscription>(),
-        toggleSubscriptionAutoRenew: getIt<ToggleSubscriptionAutoRenew>(),
       ),
       dispose: (cubit) => cubit.close(),
     )

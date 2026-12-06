@@ -2,7 +2,9 @@ import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
+import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
@@ -15,26 +17,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../../helpers/app_fonts.dart';
 import '../../../helpers/app_widget_fixture.dart';
-
-final _createdAt = DateTime.utc(2026);
-
-Subscription _subscription({
-  String id = 's1',
-  String name = 'ฟังเพลง Premium',
-  BillingCycle cycle = BillingCycle.monthly,
-  double price = 159,
-  DateTime? nextBillingDate,
-}) => Subscription(
-  id: id,
-  name: name,
-  category: SubCategory.music,
-  billingCycle: cycle,
-  price: price,
-  nextBillingDate: nextBillingDate ?? DateTime(2026, 9, 13),
-  createdAt: _createdAt,
-  updatedAt: _createdAt,
-);
 
 Future<void> _pumpCard(
   WidgetTester tester, {
@@ -53,82 +37,120 @@ Future<void> _pumpCard(
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('th');
+    // การจัดกล่องวัดความกว้างของคำ ฟอนต์ทดสอบกว้างกว่าจริงมาก
+    await loadAppFonts();
   });
 
   group('SubscriptionSummaryCard', () {
-    appTestWidgets('แสดงยอดจริง จำนวนรายการ ค่าเฉลี่ย และบริการถัดไป', (
+    const fullSummary = SubscriptionSummary(
+      chargedThisMonth: 578,
+      chargedItemCount: 2,
+      averageDaily: 10,
+      averageMonthly: 1578,
+      averageYearly: 4188,
+      yearlyTotal: 26774,
+    );
+
+    appTestWidgets('ยอดจริงตัวใหญ่ จำนวนรายการ และกล่องตัวเลขระยะยาว', (
       tester,
     ) async {
-      final today = DateTime(2026, 9, 12);
-      final subscription = _subscription();
-      final summary = SubscriptionSummary(
-        chargedThisMonth: 578,
-        chargedItemCount: 2,
-        averageDaily: 10,
-        averageMonthly: 1578,
-        averageYearly: 4188,
-        yearlyTotal: 26774,
-        upcoming: UpcomingSubscriptionCharge(
-          subscription: subscription,
-          days: 1,
-        ),
+      await _pumpCard(
+        tester,
+        summary: fullSummary,
+        today: DateTime(2026, 9, 12),
       );
 
-      await _pumpCard(tester, summary: summary, today: today);
-
-      expect(find.text('ตัดเงินจริงในเดือนก.ย.'), findsOneWidget);
+      expect(find.text('ตัดเงินจริงในเดือนกันยายน'), findsOneWidget);
       expect(find.text('฿578'), findsOneWidget);
       expect(find.text('2 รายการเดือนนี้'), findsOneWidget);
-      expect(find.text('เฉลี่ยต่อวัน (รายวัน)'), findsOneWidget);
-      expect(find.text('฿10/วัน'), findsOneWidget);
-      expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsOneWidget);
-      expect(find.text('฿1,578/เดือน'), findsOneWidget);
-      expect(find.text('เฉลี่ยต่อปี (รายปี)'), findsOneWidget);
-      expect(find.text('฿4,188/ปี'), findsOneWidget);
-      expect(find.text('รายจ่ายต่อปี'), findsOneWidget);
-      expect(find.text('฿26,774/ปี'), findsOneWidget);
-      // เรียงจากรอบสั้นไปยาว แล้วปิดท้ายด้วยยอดรวม
-      final tops = [
-        for (final label in const [
-          'เฉลี่ยต่อวัน (รายวัน)',
-          'เฉลี่ยต่อเดือน (รายเดือน)',
-          'เฉลี่ยต่อปี (รายปี)',
-          'รายจ่ายต่อปี',
-        ])
-          tester.getTopLeft(find.text(label)).dy,
-      ];
-      expect(tops, orderedEquals([...tops]..sort()));
-      expect(find.text('ตัดเงินถัดไป'), findsOneWidget);
-      expect(find.text('ฟังเพลง Premium'), findsOneWidget);
-      expect(find.text('· พรุ่งนี้'), findsOneWidget);
+      // คำบนกล่องสั้นลงได้ตามดีไซน์
+      for (final (label, value, unit) in const [
+        ('รายวันรวม', '฿10', '/วัน'),
+        ('รายเดือนรวม', '฿1,578', '/เดือน'),
+        ('รายปีรวม', '฿4,188', '/ปี'),
+        ('รายจ่ายต่อปี', '฿26,774', '/ปี'),
+      ]) {
+        final box = find
+            .ancestor(of: find.text(label), matching: find.byType(Column))
+            .first;
+        expect(
+          find.descendant(of: box, matching: find.text(value)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: box, matching: find.text(unit)),
+          findsOneWidget,
+        );
+      }
+      // บรรทัด "ตัดเงินถัดไป" เดี่ยวเอาออก รายการด้านล่างบอกครบแล้ว
+      expect(find.textContaining('ตัดเงินถัดไป'), findsNothing);
+      expect(find.byIcon(Icons.schedule_outlined), findsNothing);
     });
 
-    appTestWidgets(
-      'ไม่มี upcoming ก็ยังแสดงยอดและค่าเฉลี่ยโดยไม่แสดงแถวถัดไป',
-      (
+    appTestWidgets('screen reader อ่านคำเต็มเดิมของแต่ละกล่อง', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpCard(
         tester,
-      ) async {
-        const summary = SubscriptionSummary(
-          chargedThisMonth: 0,
-          chargedItemCount: 0,
-          averageDaily: 0,
-          averageMonthly: 100,
-          averageYearly: 0,
-          yearlyTotal: 1200,
-          upcoming: null,
-        );
+        summary: fullSummary,
+        today: DateTime(2026, 9, 12),
+      );
 
-        await _pumpCard(
-          tester,
-          summary: summary,
-          today: DateTime(2026, 9, 12),
-        );
+      expect(
+        find.bySemanticsLabel(
+          'ตัดเงินจริงในเดือนกันยายน ฿578 2 รายการเดือนนี้',
+        ),
+        findsOneWidget,
+      );
+      for (final label in const [
+        'เฉลี่ยต่อวัน (รายวัน) ฿10/วัน',
+        'เฉลี่ยต่อเดือน (รายเดือน) ฿1,578/เดือน',
+        'เฉลี่ยต่อปี (รายปี) ฿4,188/ปี',
+        'รายจ่ายต่อปี ฿26,774/ปี',
+      ]) {
+        expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+      }
+      semantics.dispose();
+    });
 
-        expect(find.text('฿0'), findsOneWidget);
-        expect(find.text('0 รายการเดือนนี้'), findsOneWidget);
-        expect(find.text('ตัดเงินถัดไป'), findsNothing);
-      },
-    );
+    appTestWidgets('สี่กล่องเป็นสองแถว เรียงรอบสั้นไปยาวแล้วปิดท้ายยอดรวม', (
+      tester,
+    ) async {
+      await _pumpCard(
+        tester,
+        summary: fullSummary,
+        today: DateTime(2026, 9, 12),
+      );
+
+      Offset at(String label) => tester.getTopLeft(find.text(label));
+      expect(at('รายวันรวม').dy, at('รายเดือนรวม').dy);
+      expect(at('รายวันรวม').dx, lessThan(at('รายเดือนรวม').dx));
+      expect(at('รายปีรวม').dy, greaterThan(at('รายวันรวม').dy));
+      expect(at('รายปีรวม').dy, at('รายจ่ายต่อปี').dy);
+      expect(at('รายปีรวม').dx, at('รายวันรวม').dx);
+    });
+
+    appTestWidgets('สามกล่องพอวางแถวเดียวที่จอกว้าง', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(390, 800);
+      addTearDown(tester.view.reset);
+      const summary = SubscriptionSummary(
+        chargedThisMonth: 923,
+        chargedItemCount: 4,
+        averageDaily: 0,
+        averageMonthly: 923,
+        averageYearly: 1500,
+        yearlyTotal: 12576,
+      );
+
+      await _pumpCard(tester, summary: summary, today: DateTime(2026, 12, 4));
+
+      final tops = {
+        for (final label in const ['รายเดือนรวม', 'รายปีรวม', 'รายจ่ายต่อปี'])
+          tester.getTopLeft(find.text(label)).dy,
+      };
+      expect(tops, hasLength(1));
+    });
 
     appTestWidgets('รอบบิลที่ยอดเป็นศูนย์ไม่ขึ้น แต่รายจ่ายต่อปียังขึ้นศูนย์', (
       tester,
@@ -141,19 +163,19 @@ void main() {
         averageMonthly: 0,
         averageYearly: 0,
         yearlyTotal: 0,
-        upcoming: null,
       );
 
       await _pumpCard(tester, summary: summary, today: DateTime(2026, 9, 12));
 
-      expect(find.text('เฉลี่ยต่อวัน (รายวัน)'), findsNothing);
-      expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsNothing);
-      expect(find.text('เฉลี่ยต่อปี (รายปี)'), findsNothing);
+      expect(find.text('฿0'), findsNWidgets(2), reason: 'ยอดเดือนนี้และต่อปี');
+      expect(find.text('0 รายการเดือนนี้'), findsOneWidget);
+      expect(find.text('รายวันรวม'), findsNothing);
+      expect(find.text('รายเดือนรวม'), findsNothing);
+      expect(find.text('รายปีรวม'), findsNothing);
       expect(find.text('รายจ่ายต่อปี'), findsOneWidget);
-      expect(find.text('฿0/ปี'), findsOneWidget);
     });
 
-    appTestWidgets('มีแต่รายเดือน ขึ้นแค่แถวรายเดือนกับรายจ่ายต่อปี', (
+    appTestWidgets('มีแต่รายเดือน ขึ้นแค่กล่องรายเดือนกับรายจ่ายต่อปี', (
       tester,
     ) async {
       const summary = SubscriptionSummary(
@@ -163,38 +185,66 @@ void main() {
         averageMonthly: 100,
         averageYearly: 0,
         yearlyTotal: 1200,
-        upcoming: null,
       );
 
       await _pumpCard(tester, summary: summary, today: DateTime(2026, 9, 12));
 
-      expect(find.text('เฉลี่ยต่อวัน (รายวัน)'), findsNothing);
-      expect(find.text('฿100/เดือน'), findsOneWidget);
-      expect(find.text('เฉลี่ยต่อปี (รายปี)'), findsNothing);
-      expect(find.text('฿1,200/ปี'), findsOneWidget);
+      expect(find.text('รายวันรวม'), findsNothing);
+      expect(find.text('รายเดือนรวม'), findsOneWidget);
+      expect(find.text('รายปีรวม'), findsNothing);
+      expect(find.text('฿1,200'), findsOneWidget);
     });
 
-    appTestWidgets('ธีมมืดใช้สีข้อความม่วงอ่อนตามดีไซน์', (tester) async {
-      const summary = SubscriptionSummary(
-        chargedThisMonth: 100,
-        chargedItemCount: 1,
-        averageDaily: 0,
-        averageMonthly: 100,
-        averageYearly: 0,
-        yearlyTotal: 1200,
-        upcoming: null,
-      );
-
-      await _pumpCard(
+    for (final (name, theme) in [
+      ('สว่าง', buildLightTheme()),
+      ('มืด', buildDarkTheme()),
+    ]) {
+      appTestWidgets('ธีม$name: พื้นทึบสี Sub ตัวอักษรเกือบดำ กล่องเกือบดำ', (
         tester,
-        summary: summary,
-        today: DateTime(2026, 9, 12),
-        theme: buildDarkTheme(),
-      );
+      ) async {
+        final t = theme.extension<AppTokens>()!;
+        const summary = SubscriptionSummary(
+          chargedThisMonth: 100,
+          chargedItemCount: 1,
+          averageDaily: 0,
+          averageMonthly: 100,
+          averageYearly: 0,
+          yearlyTotal: 1200,
+        );
 
-      final amount = tester.widget<Text>(find.text('฿100'));
-      expect(amount.style?.color, const Color(0xFFFF9BD0));
-    });
+        await _pumpCard(
+          tester,
+          summary: summary,
+          today: DateTime(2026, 9, 12),
+          theme: theme,
+        );
+
+        final cards = tester
+            .widgetList<Container>(find.byType(Container))
+            .map((c) => c.decoration)
+            .whereType<BoxDecoration>()
+            .where((d) => d.color == subAccent.hex);
+        expect(cards, hasLength(1));
+        expect(cards.single.borderRadius, BorderRadius.circular(radiusTile));
+        final amount = tester.widget<Text>(find.text('฿100').first);
+        expect(amount.style?.color, t.inkOnAccent);
+        expect(amount.style?.fontSize, 52);
+
+        final box = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.text('รายเดือนรวม'),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        expect((box.decoration! as BoxDecoration).color, t.inkBox);
+        expect(
+          tester.widget<Text>(find.text('รายเดือนรวม')).style?.color,
+          t.inkBoxInk2,
+        );
+      });
+    }
   });
 
   group('Sub flow summary', () {
@@ -226,8 +276,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SubscriptionSummaryCard), findsOneWidget);
-        // ไม่ได้ใส่ราคา แถวรายเดือนจึงไม่ขึ้น เหลือรายจ่ายต่อปีที่ขึ้นเสมอ
-        expect(find.text('เฉลี่ยต่อเดือน (รายเดือน)'), findsNothing);
+        // ไม่ได้ใส่ราคา กล่องรายเดือนจึงไม่ขึ้น เหลือรายจ่ายต่อปีที่ขึ้นเสมอ
+        expect(find.text('รายเดือนรวม'), findsNothing);
         expect(find.text('รายจ่ายต่อปี'), findsOneWidget);
       },
     );
@@ -279,7 +329,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('ตัดเงินจริงในเดือนก.ย.'), findsOneWidget);
+      expect(find.text('ตัดเงินจริงในเดือนกันยายน'), findsOneWidget);
       // ต่ออัตโนมัติ: นับทุกวันของ ก.ย. ตั้งแต่วันเริ่ม รวมวันที่ผ่านไปแล้ว
       expect(
         find.descendant(
@@ -293,8 +343,8 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
 
-      expect(find.text('ตัดเงินจริงในเดือนก.ย.'), findsNothing);
-      expect(find.text('ตัดเงินจริงในเดือนต.ค.'), findsOneWidget);
+      expect(find.text('ตัดเงินจริงในเดือนกันยายน'), findsNothing);
+      expect(find.text('ตัดเงินจริงในเดือนตุลาคม'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(SubscriptionSummaryCard),

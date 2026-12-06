@@ -177,12 +177,7 @@ void main() {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              SubscriptionCard(
-                subscription: _subscription(),
-                today: _today,
-                onTap: () {},
-                onToggleAutoRenew: () {},
-              ),
+              SubscriptionCard(subscription: _subscription(), onTap: () {}),
             ],
           ),
           scale: scale,
@@ -543,25 +538,16 @@ void main() {
       _expectAtLeast48(tester, backToToday);
     });
 
-    appTestWidgets('ปุ่มต่ออายุมีเป้าแตะ 48px และชิปนับวันบอกระดับเตือน', (
-      tester,
-    ) async {
+    // ปุ่มสลับต่ออายุย้ายไปอยู่ในฟอร์ม (pop-bento ticket 09) ชิปนับวัน
+    // ตรวจใน billing_countdown_chip_test.dart
+    appTestWidgets('การ์ดบริการทั้งใบเป็นเป้าแตะ 48px', (tester) async {
       await _pumpScaled(
         tester,
-        SubscriptionCard(
-          subscription: _subscription(),
-          today: _today,
-          onTap: () {},
-          onToggleAutoRenew: () {},
-        ),
+        SubscriptionCard(subscription: _subscription(), onTap: () {}),
         scale: 1,
       );
 
-      _expectAtLeast48(tester, find.bySemanticsLabel('ต่ออัตโนมัติ'));
-      expect(
-        find.bySemanticsLabel('ใกล้ถึงกำหนด อีก 3 วัน'),
-        findsOneWidget,
-      );
+      _expectAtLeast48(tester, find.byType(SubscriptionCard));
     });
   });
 

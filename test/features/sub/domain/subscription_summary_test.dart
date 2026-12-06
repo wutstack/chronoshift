@@ -257,7 +257,41 @@ void main() {
       expect(summary.yearlyTotal, 2400);
     });
 
-    test('ไม่นับบริการที่ยกเลิกทั้งยอดเดือนนี้ ค่าเฉลี่ย และรายการถัดไป', () {
+    test('ปิดต่ออายุ นับเฉพาะรอบของเดือนนี้ที่ยังไม่เลย', () {
+      // เดิมพิสูจน์ผ่านเทสต์ของบรรทัด "ตัดเงินถัดไป" เดี่ยวที่เอาออกใน
+      // pop-bento ticket 09 กติกายอดเดือนนี้ยังเหมือนเดิม
+      final summary = buildSubscriptionSummary(
+        [
+          _subscription(
+            id: 'overdue',
+            cycle: BillingCycle.monthly,
+            price: 100,
+            nextBillingDate: DateTime(2026, 9, 10),
+            autoRenew: false,
+          ),
+          _subscription(
+            id: 'later',
+            cycle: BillingCycle.yearly,
+            price: 1200,
+            nextBillingDate: DateTime(2026, 9, 30),
+            autoRenew: false,
+          ),
+          _subscription(
+            id: 'next-month',
+            cycle: BillingCycle.monthly,
+            price: 50,
+            nextBillingDate: DateTime(2026, 10, 2),
+            autoRenew: false,
+          ),
+        ],
+        today: DateTime(2026, 9, 12),
+      )!;
+
+      expect(summary.chargedThisMonth, 1200);
+      expect(summary.chargedItemCount, 1);
+    });
+
+    test('ไม่นับบริการที่ยกเลิกทั้งยอดเดือนนี้และค่าเฉลี่ย', () {
       final summary = buildSubscriptionSummary(
         [
           _subscription(
@@ -280,54 +314,6 @@ void main() {
       expect(summary.chargedThisMonth, 200);
       expect(summary.averageMonthly, 200);
       expect(summary.yearlyTotal, 2400);
-      expect(summary.upcoming?.subscription.id, 'active');
-    });
-
-    test('รายการถัดไปคือ active ที่วันตัดเงินไม่ติดลบและใกล้ที่สุด', () {
-      final summary = buildSubscriptionSummary(
-        [
-          _subscription(
-            id: 'overdue',
-            cycle: BillingCycle.monthly,
-            price: 100,
-            nextBillingDate: DateTime(2026, 9, 10),
-            autoRenew: false,
-          ),
-          _subscription(
-            id: 'later',
-            cycle: BillingCycle.yearly,
-            price: 1200,
-            nextBillingDate: DateTime(2026, 9, 30),
-          ),
-          _subscription(
-            id: 'next',
-            cycle: BillingCycle.daily,
-            price: 40,
-            nextBillingDate: DateTime(2026, 9, 13),
-          ),
-        ],
-        today: DateTime(2026, 9, 12),
-      )!;
-
-      expect(summary.upcoming?.subscription.id, 'next');
-      expect(summary.upcoming?.days, 1);
-    });
-
-    test('ถ้าทุก active เลยกำหนดแล้ว จะไม่มีรายการถัดไป', () {
-      final summary = buildSubscriptionSummary(
-        [
-          _subscription(
-            id: 'overdue',
-            cycle: BillingCycle.monthly,
-            price: 100,
-            nextBillingDate: DateTime(2026, 9, 10),
-            autoRenew: false,
-          ),
-        ],
-        today: DateTime(2026, 9, 12),
-      )!;
-
-      expect(summary.upcoming, isNull);
     });
   });
 
@@ -361,16 +347,6 @@ void main() {
       expect(onChargeDay.chargedThisMonth, 184);
       expect(dayAfter.chargedThisMonth, 184);
       expect(dayAfter.chargedItemCount, 2);
-    });
-
-    test('รายการถัดไปใช้วันที่เลื่อนแล้ว ไม่ใช่รอบที่ผ่านไป', () {
-      final summary = buildSubscriptionSummary(
-        [dodServices().first],
-        today: DateTime(2026, 12, 6),
-      )!;
-
-      expect(summary.upcoming?.subscription.id, 'spotify');
-      expect(summary.upcoming?.days, 30, reason: '6 ธ.ค. → 5 ม.ค.');
     });
 
     test('วันตั้งต้นอยู่หลายเดือนก่อน ยังนับรอบที่ตกในเดือนนี้', () {

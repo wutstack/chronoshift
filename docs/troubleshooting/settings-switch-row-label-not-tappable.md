@@ -24,6 +24,14 @@ screen reader ไม่โดน เพราะแถวรวม semantics ก
 
 แถว "ซ่อนแท็บ Subscription" ใน `settings_sheet.dart` เปลี่ยนมาใช้ `SettingsRow.toggle`
 
+## เจออีกที่: แถว "ต่ออายุอัตโนมัติ" ในฟอร์ม Subscription (2026-12-06)
+
+Android smoke ของ pop-bento ticket 09: แตะที่ชื่อแถว "ต่ออายุอัตโนมัติ" ในฟอร์มแล้ว `checked` ยังเป็น `false` สาเหตุเดียวกัน `_AutoRenewField` ใน `subscription_form_sheet.dart` เป็น `MergeSemantics` + `Row(… Switch)` ที่มีแค่ `Switch` รับแตะ มีมาตั้งแต่ v1 แต่เดิมการ์ดใน Sub มีปุ่มสลับของตัวเอง ticket 09 ย้ายปุ่มนั้นเข้าฟอร์ม แถวนี้จึงเป็นที่เดียวที่สลับได้
+
+แก้ด้วยวิธีเดียวกับ `SettingsRow.toggle`: พื้นของแถวเป็น `Material` และห่อเนื้อด้วย `InkWell(excludeFromSemantics: true, onTap: () => onChanged(!value))` ภายใต้ `MergeSemantics` เดิม ไม่ได้ย้ายไปใช้ `SettingsRow.toggle` เพราะหน้าตาและคำอธิบายของแถวต่างกัน และ ticket 11 จะสร้างฟอร์มนี้ใหม่บนโครงฟอร์มร่วม
+
+Regression: `sub_widgets_test.dart` "แตะที่ชื่อหรือคำอธิบายของแถวต่ออายุก็สลับได้" (เปลี่ยน `onTap` เป็น `null` แล้วล้ม) ตรวจบน Pixel AVD build release แล้ว แตะที่ชื่อแถวก็สลับ
+
 ## แนวทางที่ลองแล้วไม่ได้ผล
 
 - ส่ง `onTap` ให้ `SettingsRow` เดิม — ไม่ได้ลองจริง ตัดทิ้งจากการอ่านโค้ด เพราะ `excludeSemantics` ตัดสถานะของสวิตช์ (ดูสาเหตุ)

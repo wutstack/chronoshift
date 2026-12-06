@@ -8,6 +8,8 @@
 
 > จาก ticket 08 (2026-12-06): ปฏิทินใช้การเคลื่อนไหวเดิมสามจุด ตารางเดือน `PageEnter(trigger: month)` และรายการของวัน `PageEnter(trigger: date)` (`motionPage`) กับช่องวันที่เลือก `AnimatedContainer` ระยะ `context.motion(motionNav)` curve `curveNavFill` แบบแถบสัปดาห์ (`calendar_view.dart`) เทสต์ลดการเคลื่อนไหวของเปลี่ยนเดือนอยู่ใน `calendar_view_test.dart`
 
+> จาก ticket 09 (2026-12-06): หน้า Sub ไล่รายการขึ้นทีละชิ้นด้วยตัวช่วยใหม่ `core/widgets/rise_in.dart` (`RiseIn`, `staggerSlot`, `staggerTotal` ใช้ `motionPage` / `motionStagger` / `curvePage`) controller ตัวเดียวใน `_SubPageState` เล่นทุกครั้งที่ `TickerMode` ของ Lens เปลี่ยนเป็นเปิด และตอนรายการมาถึงครั้งแรก ห้าชิ้นรวม 500ms (`SubPage.enterSlots`) ลูกศรยุบหมวดยกเลิกแล้วเป็น `AnimatedRotation` ตาม `motionPage` เทสต์ลดการเคลื่อนไหวและปิดหน้ากลางทางอยู่ใน `sub_page_test.dart` กลุ่ม "รายการค่อย ๆ ขึ้น" · ตัวที่ทำงานแบบเดียวกันแต่เขียนแยกยังมี `_Rise` ใน `add_chooser_sheet.dart` และ `_Enter` ใน `app_shell.dart` ตอนตรวจทั้งแอปรวมมาใช้ `RiseIn` ได้
+
 - [ ] พลุกระดาษ 24 ชิ้นด้วย `CustomPainter` + `AnimationController` (`motionCelebrate`) และสติกเกอร์ "เคลียร์งานวันนี้ครบแล้ว!" / "ไปพักได้เลย" ในที่ของหมวดงาน ไม่เพิ่มแพ็กเกจ
 - [ ] ฉลองเฉพาะเมื่อจำนวนงานในหมวดเปลี่ยนจาก ≥ 1 เป็น 0 เพราะการติ๊กบนหน้านี้ งานหายด้วยเหตุอื่น (เลื่อนวัน ลบ ติ๊กจาก Lens อื่น) ไม่ฉลอง ออกจากหน้าแล้วกลับมาไม่เล่นซ้ำ หมวดงานกลับเป็นข้อความว่างเดิม
 - [ ] ลดการเคลื่อนไหว: ไม่มีพลุ สติกเกอร์ขึ้นทันที

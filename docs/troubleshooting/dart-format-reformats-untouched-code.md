@@ -29,6 +29,12 @@ git status --short
 - ไฟล์เดิมให้แก้ด้วยมือตามสไตล์รอบข้าง
 - ถ้ารันไปแล้ว ให้เก็บเฉพาะ hunk ที่ token เปลี่ยนจริง: เทียบ `git show HEAD:<file>` กับไฟล์ปัจจุบันด้วย `difflib` ทีละ hunk ถ้าตัดช่องว่างและ comma แล้วเหมือนกัน ให้ใช้บรรทัดเดิม
 
+## เกิดซ้ำ 2026-12-06 (pop-bento ticket 09)
+
+รัน `dart format test/features/sub lib/features/sub …` และ `dart format test/core` แล้วมีไฟล์ที่ไม่ได้แตะโผล่ 6 ไฟล์ (`date_status_test.dart`, `local_ownership_test.dart`, `multi_user_isolation_test.dart`, `app_theme_test.dart`, `billing_countdown_test.dart`, `subscription_form_sheet.dart`) คืนด้วย `git checkout -- <file>` ได้ทันที
+
+ข้อควรรู้ของวิธีคืน hunk: `difflib.SequenceMatcher` แบ่ง hunk ละเอียดกว่า diff ของ git hunk ที่ formatter ย้ายบรรทัดไปมาจึงถูกแบ่งเป็นหลายชิ้นที่แต่ละชิ้น token ไม่เท่ากัน และไม่ถูกคืน (รอบนี้เหลือใน `ui_regression_test.dart` กับ `subscription_summary_test.dart`) ไฟล์ที่แก้แค่ไม่กี่จุด ให้ `git checkout` แล้วทำการแก้ซ้ำบนไฟล์สะอาดด้วยสคริปต์แทน ตรวจผลด้วย `git diff -U0 <file> | grep "^@@"` ว่าเหลือเฉพาะ hunk ที่ตั้งใจแก้
+
 ## แนวทางที่ลองแล้วไม่ได้ผล
 
 ไม่มี

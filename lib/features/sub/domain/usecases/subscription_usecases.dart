@@ -1,4 +1,3 @@
-import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_price.dart';
@@ -72,32 +71,4 @@ class DeleteSubscription {
   final SubscriptionRepository _repository;
 
   Future<void> call(String id) => _repository.delete(id);
-}
-
-/// เปิด/ปิดต่ออายุอัตโนมัติ
-///
-/// แยกจาก [UpdateSubscription] เหมือน `ToggleTaskDone` ของ Space เพราะเป็น
-/// การกดครั้งเดียวจากการ์ด ไม่ใช่การบันทึกฟอร์มทั้งใบ จุดเรียกจึงไม่ต้องรู้
-/// ฟิลด์อื่นของบริการเลย แค่ส่งตัวที่กดมาให้พลิกค่าเดียว
-///
-/// ตอนปิด เก็บรอบถัดไปที่ผู้ใช้เห็นอยู่ ([nextBillingDateOf]) ลงไปด้วย เพราะ
-/// ปิดแล้ววันที่ไม่เลื่อนเองอีก ถ้าเก็บวันตั้งต้นเดิมไว้ การ์ดจะเด้งกลับไปเป็น
-/// รอบเก่าที่ "เลยกำหนด" ยกเว้นรายวันที่วันที่คือวันเริ่มตัดเงิน ไม่ใช่รอบ
-class ToggleSubscriptionAutoRenew {
-  const ToggleSubscriptionAutoRenew(this._repository);
-
-  final SubscriptionRepository _repository;
-
-  Future<void> call(Subscription subscription, {required DateTime today}) {
-    final turningOff = subscription.autoRenew;
-    final keepsStartDate = subscription.billingCycle == BillingCycle.daily;
-    return _repository.update(
-      subscription.copyWith(
-        autoRenew: !subscription.autoRenew,
-        nextBillingDate: turningOff && !keepsStartDate
-            ? nextBillingDateOf(subscription, today: today)
-            : subscription.nextBillingDate,
-      ),
-    );
-  }
 }

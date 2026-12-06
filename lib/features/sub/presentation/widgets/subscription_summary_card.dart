@@ -2,11 +2,15 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
-import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
+import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:flutter/material.dart';
 
-/// การ์ดสรุปยอดตัดเงินจริงของ Lens Sub ตาม Ticket 12
+/// การ์ดสรุปบนสุดของ Sub: ยอดตัดเงินจริงของเดือนนี้ตัวใหญ่ และกล่องตัวเลข
+/// ระยะยาว
+///
+/// พื้นทึบสี Sub ตัวอักษรเกือบดำ แบบกล่องใกล้ตัดเงินบน Today กล่องตัวเลข
+/// เป็นพื้นเกือบดำ ตัวเลขทุกตัวมาจาก [SubscriptionSummary] ไม่คำนวณเอง
 class SubscriptionSummaryCard extends StatelessWidget {
   const SubscriptionSummaryCard({
     required this.summary,
@@ -21,160 +25,190 @@ class SubscriptionSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
-    final accentInk = t.subSummaryInk;
-    final upcoming = summary.upcoming;
+    final ink = t.inkOnAccent;
+    final month = 'ตัดเงินจริงในเดือน${thaiMonthName(today)}';
+    final amount = formatBaht(summary.chargedThisMonth);
+    final count = '${summary.chargedItemCount} รายการเดือนนี้';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 22),
-      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 15),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: t.surfaceOf(subAccent),
-        border: Border.all(color: t.line),
-        borderRadius: BorderRadius.circular(radiusCard),
+        color: subAccent.hex,
+        borderRadius: BorderRadius.circular(radiusTile),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'ตัดเงินจริงในเดือน${thaiMonth(today)}',
-            style: text.labelSmall!.copyWith(
-              color: accentInk,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.3,
-            ),
-          ),
-          const SizedBox(height: 5),
-          // ยอดเงินคือสิ่งที่มาดูหน้านี้ ห้ามถูกตัดเป็น "฿1,2…" ตอนที่ไม่พอที่
-          // ให้ป้ายจำนวนรายการขึ้นบรรทัดใหม่แทน
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: 8,
-            children: [
-              // ตัวเลขหักกลางจำนวนอ่านผิดได้ ไม่พอให้ย่อทั้งก้อน
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  formatBaht(summary.chargedThisMonth),
-                  style: text.headlineMedium!.copyWith(color: accentInk),
-                ),
-              ),
-              Text(
-                '${summary.chargedItemCount} รายการเดือนนี้',
-                style: text.bodySmall!.copyWith(
-                  color: accentInk,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 11),
-          Divider(height: 1, color: t.line),
-          const SizedBox(height: 11),
-          for (final (index, row) in _rows(summary).indexed) ...[
-            if (index > 0) const SizedBox(height: 7),
-            _SummaryRow(label: row.label, value: row.value, color: accentInk),
-          ],
-          if (upcoming != null) ...[
-            const SizedBox(height: 7),
-            // จอแคบหรือตัวอักษรใหญ่ ข้อความสองป้ายจะเบียดชื่อบริการจนล้น
-            // จึงให้ขึ้นบรรทัดใหม่ได้แทนการบังคับอยู่แถวเดียว
-            Wrap(
-              spacing: 6,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
+          Semantics(
+            container: true,
+            label: '$month $amount $count',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.schedule_outlined, size: 16, color: accentInk),
-                Text(
-                  'ตัดเงินถัดไป',
-                  style: text.bodySmall!.copyWith(color: accentInk),
-                ),
-                Text(
-                  upcoming.subscription.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall!.copyWith(
-                    color: accentInk,
-                    fontWeight: FontWeight.bold,
+                Text(month, style: text.labelLarge!.copyWith(color: ink)),
+                const SizedBox(height: 2),
+                // ยอดเงินคือสิ่งที่มาดูหน้านี้ ตัวเลขหักกลางจำนวนอ่านผิดได้
+                // ไม่พอให้ย่อทั้งก้อน
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    amount,
+                    style: text.displayMedium!.copyWith(color: ink),
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  '· ${billingCountdownLabel(upcoming.days)}',
-                  style: text.bodySmall!.copyWith(
-                    color: accentInk,
-                    fontWeight: FontWeight.bold,
+                  count,
+                  style: text.bodyMedium!.copyWith(
+                    color: ink,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-          ],
+          ),
+          const SizedBox(height: 14),
+          _AverageBoxes(rows: _averageRowsOf(summary)),
         ],
       ),
     );
   }
 }
 
-/// แถวยอดระยะยาว — รอบบิลที่ไม่มียอดไม่ต้องขึ้น ยกเว้นรายจ่ายต่อปีที่เป็น
-/// ยอดรวม ขึ้นศูนย์ได้ (เจ้าของงานขอ 2026-12-05)
-List<({String label, String value})> _rows(SubscriptionSummary summary) => [
+/// กล่องตัวเลขหนึ่งกล่อง — บนจอเป็นคำสั้น screen reader อ่านคำเต็มเดิม
+typedef _AverageRow = ({String short, String full, String value, String unit});
+
+/// กล่องตัวเลขระยะยาวตามกติกา "ตัวเลขระยะยาวบนการ์ดสรุป Sub" ของ spec-v1
+///
+/// รอบบิลที่ไม่มียอดไม่ต้องขึ้น ยกเว้นรายจ่ายต่อปีที่เป็นยอดรวม ขึ้นศูนย์ได้
+/// (เจ้าของงานขอ 2026-12-05) เรียงจากรอบสั้นไปยาวแล้วปิดท้ายด้วยยอดรวม
+/// แต่ละรอบบิลแยกยอดของตัวเอง ไม่เกลี่ยข้ามรอบ
+List<_AverageRow> _averageRowsOf(SubscriptionSummary summary) => [
   if (summary.averageDaily > 0)
     (
-      label: 'เฉลี่ยต่อวัน (รายวัน)',
-      value: '${formatBaht(summary.averageDaily)}/วัน',
+      short: 'รายวันรวม',
+      full: 'เฉลี่ยต่อวัน (รายวัน)',
+      value: formatBaht(summary.averageDaily),
+      unit: '/วัน',
     ),
   if (summary.averageMonthly > 0)
     (
-      label: 'เฉลี่ยต่อเดือน (รายเดือน)',
-      value: '${formatBaht(summary.averageMonthly)}/เดือน',
+      short: 'รายเดือนรวม',
+      full: 'เฉลี่ยต่อเดือน (รายเดือน)',
+      value: formatBaht(summary.averageMonthly),
+      unit: '/เดือน',
     ),
   if (summary.averageYearly > 0)
     (
-      label: 'เฉลี่ยต่อปี (รายปี)',
-      value: '${formatBaht(summary.averageYearly)}/ปี',
+      short: 'รายปีรวม',
+      full: 'เฉลี่ยต่อปี (รายปี)',
+      value: formatBaht(summary.averageYearly),
+      unit: '/ปี',
     ),
-  (label: 'รายจ่ายต่อปี', value: '${formatBaht(summary.yearlyTotal)}/ปี'),
+  (
+    short: 'รายจ่ายต่อปี',
+    full: 'รายจ่ายต่อปี',
+    value: formatBaht(summary.yearlyTotal),
+    unit: '/ปี',
+  ),
 ];
 
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+/// กล่องเรียงเป็นแถว กว้างเท่ากันทุกกล่อง
+///
+/// วางได้มากสุดสามกล่องต่อแถว สี่กล่องเป็นสองแถวแถวละสอง ถ้าคำในกล่อง
+/// ไม่พอบรรทัดเดียว (จอแคบหรือตัวอักษรใหญ่) ลดจำนวนกล่องต่อแถวลง
+/// ไม่ปล่อยให้คำหักกลางคำ
+class _AverageBoxes extends StatelessWidget {
+  const _AverageBoxes({required this.rows});
 
-  final String label;
-  final String value;
-  final Color color;
+  final List<_AverageRow> rows;
+
+  static const _gap = 8.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 12, vertical: 10);
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final text = Theme.of(context).textTheme;
+    final labelStyle = text.bodySmall!.copyWith(color: t.inkBoxInk2);
+    final valueStyle = text.titleSmall!.copyWith(color: t.inkBoxInk);
+    final unitStyle = text.labelSmall!.copyWith(color: t.inkBoxInk2);
 
-    // ยอดเงินยาวกว่าที่เหลือให้ขึ้นบรรทัดใหม่ทั้งก้อน ถ้าใช้ Row ป้ายจะถูกบีบจน
-    // เหลือตัวอักษรละบรรทัด
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      spacing: 8,
-      children: [
-        // ค่อนข้างยาว ขึ้นสองบรรทัดจะแยกคำในวงเล็บออกจากกัน
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            style: text.bodySmall!.copyWith(color: color),
-          ),
-        ),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            style: text.bodySmall!.copyWith(
-              color: color,
-              fontWeight: FontWeight.bold,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // นับระยะขอบในของกล่องด้วย ไม่งั้นวัดว่าพอแต่วาดจริงหักคำ
+        // (docs/troubleshooting/fit-check-ignores-border.md)
+        final needed =
+            rows
+                .expand(
+                  (row) => [
+                    singleLineWidth(context, row.short, labelStyle),
+                    singleLineWidth(context, row.value, valueStyle),
+                    singleLineWidth(context, row.unit, unitStyle),
+                  ],
+                )
+                .reduce((a, b) => a > b ? a : b) +
+            _padding.horizontal;
+        final options = rows.length == 4
+            ? const [2, 1]
+            : [for (var c = rows.length; c >= 1; c--) c];
+        final columns = options.firstWhere(
+          (c) => (constraints.maxWidth - _gap * (c - 1)) / c >= needed,
+          orElse: () => 1,
+        );
+
+        Widget box(_AverageRow row) => Semantics(
+          container: true,
+          label: '${row.full} ${row.value}${row.unit}',
+          excludeSemantics: true,
+          child: Container(
+            padding: _padding,
+            decoration: BoxDecoration(
+              color: t.inkBox,
+              borderRadius: BorderRadius.circular(radiusInput),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(row.short, style: labelStyle),
+                // ยอดยาวกว่ากล่องย่อทั้งก้อน ไม่หักกลางตัวเลข
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(row.value, style: valueStyle),
+                ),
+                Text(row.unit, style: unitStyle),
+              ],
             ),
           ),
-        ),
-      ],
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var start = 0; start < rows.length; start += columns) ...[
+              if (start > 0) const SizedBox(height: _gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < columns; i++) ...[
+                      if (i > 0) const SizedBox(width: _gap),
+                      Expanded(
+                        child: start + i < rows.length
+                            ? box(rows[start + i])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

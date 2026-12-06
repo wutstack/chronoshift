@@ -17,7 +17,7 @@ import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart'
 import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:chronoshifts/features/sub/presentation/sub_category_style.dart';
-import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/billing_countdown_chip.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/event_kind_style.dart';

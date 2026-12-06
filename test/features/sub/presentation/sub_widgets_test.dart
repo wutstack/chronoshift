@@ -2,10 +2,12 @@ import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
 import 'package:chronoshifts/core/lens.dart';
+import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
+import 'package:chronoshifts/core/widgets/dashed_border.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
@@ -56,21 +58,15 @@ Finder _addButton() => find.descendant(
   matching: find.byIcon(Icons.add_rounded),
 );
 
-/// ยอดสรุปที่ตัวเลขยาวและชื่อบริการยาว สำหรับเทสต์จอแคบ
-abstract final class UpcomingFixture {
-  static SubscriptionSummary summary(String name) => SubscriptionSummary(
-    chargedThisMonth: 1299900,
-    chargedItemCount: 12,
-    averageDaily: 12999,
-    averageMonthly: 129990,
-    averageYearly: 1299900,
-    yearlyTotal: 7604415,
-    upcoming: UpcomingSubscriptionCharge(
-      subscription: _subscription(name: name),
-      days: 30,
-    ),
-  );
-}
+/// ยอดสรุปที่ตัวเลขยาว สำหรับเทสต์จอแคบ
+const _longSummary = SubscriptionSummary(
+  chargedThisMonth: 1299900,
+  chargedItemCount: 12,
+  averageDaily: 12999,
+  averageMonthly: 129990,
+  averageYearly: 1299900,
+  yearlyTotal: 7604415,
+);
 
 Future<void> pumpInApp(WidgetTester tester, Widget child) {
   return tester.pumpWidget(
@@ -567,7 +563,7 @@ void main() {
                 children: [
                   SubscriptionSummaryCard(
                     today: _fixedToday,
-                    summary: UpcomingFixture.summary(longName),
+                    summary: _longSummary,
                   ),
                   SubscriptionCard(
                     subscription: _subscription(
@@ -576,8 +572,6 @@ void main() {
                       price: 129990,
                     ),
                     onTap: () {},
-                    onToggleAutoRenew: () {},
-                    today: _fixedToday,
                   ),
                 ],
               ),
@@ -632,6 +626,39 @@ void main() {
       await tester.pump();
 
       expect(draft?.autoRenew, isTrue);
+    });
+
+    appTestWidgets('แตะที่ชื่อหรือคำอธิบายของแถวต่ออายุก็สลับได้', (
+      tester,
+    ) async {
+      // ฟอร์มยาวกว่าจอทดสอบ 600 จุด ให้ทั้งฟอร์มอยู่ในจอ
+      tester.view
+        ..physicalSize = const Size(800, 2000)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final semantics = tester.ensureSemantics();
+      await pumpInApp(tester, SubscriptionFormSheet(onSave: (_) {}));
+
+      // การ์ดใน Sub ไม่มีปุ่มสลับแล้ว แถวนี้เป็นที่เดียวที่สลับได้
+      await tester.tap(find.text('ต่ออายุอัตโนมัติ'));
+      await tester.pump();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+      await tester.tap(find.text('จะถูกตัดเงินอัตโนมัติเมื่อครบรอบ'));
+      await tester.pump();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+      // screen reader ยังได้โหนดเดียวที่มีชื่อและสถานะของสวิตช์
+      expect(
+        tester.getSemantics(find.byType(Switch)),
+        isSemantics(
+          label: 'ต่ออายุอัตโนมัติ\nจะไม่ต่อให้อัตโนมัติ',
+          hasToggledState: true,
+          isToggled: false,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
     });
 
     appTestWidgets('แก้บริการที่ต่ออายุอยู่ สวิตช์ยังเปิดตามที่บันทึกไว้', (
@@ -838,24 +865,34 @@ void main() {
   });
 
   group('SubscriptionCard', () {
-    appTestWidgets('แสดงตัวย่อชื่อ ชื่อ หมวดหมู่ · รอบบิล และราคาต่อรอบ', (
+    appTestWidgets('แสดงตัวย่อชื่อ ชื่อ หมวด · รอบบิล · ต่ออายุ และราคา', (
       tester,
     ) async {
       await pumpInApp(
         tester,
-        SubscriptionCard(
-          subscription: _subscription(),
-          onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
-        ),
+        SubscriptionCard(subscription: _subscription(), onTap: () {}),
       );
 
       expect(find.text('ส'), findsOneWidget, reason: 'ตัวย่อจากชื่อบริการ');
       expect(find.text('สตรีมมิ่งหนัง'), findsOneWidget);
-      expect(find.text('บันเทิง · รายเดือน'), findsOneWidget);
+      expect(find.text('บันเทิง · รายเดือน · ต่ออัตโนมัติ'), findsOneWidget);
       expect(find.text('฿419'), findsOneWidget);
-      expect(find.text('/เดือน'), findsOneWidget);
+      // รอบบิลอยู่ในบรรทัดย่อยแล้ว ราคาไม่มีหน่วยต่อท้ายตามดีไซน์
+      expect(find.text('/เดือน'), findsNothing);
+      // วันตัดเงินอยู่บนหัววันของหมวด ไม่ได้อยู่บนการ์ด
+      expect(find.text(thaiDay(DateTime(2026, 9))), findsNothing);
+    });
+
+    appTestWidgets('ปิดต่ออายุ บรรทัดย่อยบอกว่าปิดต่ออายุ', (tester) async {
+      await pumpInApp(
+        tester,
+        SubscriptionCard(
+          subscription: _subscription(autoRenew: false),
+          onTap: () {},
+        ),
+      );
+
+      expect(find.text('บันเทิง · รายเดือน · ปิดต่ออายุ'), findsOneWidget);
     });
 
     appTestWidgets('ชื่อขึ้นต้นด้วยอีโมจิ ตัวย่อไม่แตกเป็นสี่เหลี่ยม', (
@@ -866,8 +903,6 @@ void main() {
         SubscriptionCard(
           subscription: _subscription(name: '🎬 หนัง'),
           onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
         ),
       );
 
@@ -879,259 +914,141 @@ void main() {
     ) async {
       await pumpInApp(
         tester,
-        SubscriptionCard(
-          subscription: _subscription(),
-          onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
-        ),
+        SubscriptionCard(subscription: _subscription(), onTap: () {}),
       );
 
       expect(tester.widget<Text>(find.text('สตรีมมิ่งหนัง')).maxLines, 2);
     });
 
-    appTestWidgets('แตะการ์ดแล้วเรียก onTap', (tester) async {
+    appTestWidgets('แตะตรงไหนของการ์ดก็เรียก onTap', (tester) async {
       var tapped = 0;
       await pumpInApp(
         tester,
-        SubscriptionCard(
-          subscription: _subscription(),
-          onTap: () => tapped++,
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
-        ),
+        SubscriptionCard(subscription: _subscription(), onTap: () => tapped++),
       );
 
       await tester.tap(find.text('สตรีมมิ่งหนัง'));
+      await tester.tap(find.text('฿419'));
 
-      expect(tapped, 1);
-    });
-
-    appTestWidgets('รายเดือน/รายปีแสดงวันตัดเงินคู่กับชิปนับวัน', (
-      tester,
-    ) async {
-      await pumpInApp(
-        tester,
-        SubscriptionCard(
-          subscription: _subscription(
-            nextBillingDate: _fixedToday.add(const Duration(days: 3)),
-          ),
-          onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
-        ),
-      );
-
-      final billingDay = thaiDay(_fixedToday.add(const Duration(days: 3)));
-      expect(find.text(billingDay), findsOneWidget);
-      expect(find.text('อีก 3 วัน'), findsOneWidget);
-      expect(find.text('ตัดทุกวัน'), findsNothing);
-    });
-
-    appTestWidgets('ต่ออัตโนมัติที่เลยวันตัดเงิน แสดงรอบถัดไปที่เลื่อนแล้ว', (
-      tester,
-    ) async {
-      await pumpInApp(
-        tester,
-        SubscriptionCard(
-          // 20 ส.ค. ผ่านไปแล้ว (วันนี้ 24 ส.ค.) รอบถัดไปคือ 20 ก.ย.
-          subscription: _subscription(nextBillingDate: DateTime(2026, 8, 20)),
-          onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
-        ),
-      );
-
-      expect(find.text(thaiDay(DateTime(2026, 9, 20))), findsOneWidget);
-      expect(find.text('อีก 27 วัน'), findsOneWidget);
-      expect(find.text('เลยกำหนด'), findsNothing);
-    });
-
-    appTestWidgets('ปิดต่ออายุที่เลยวันตัดเงิน ยังบอกว่าเลยกำหนด', (
-      tester,
-    ) async {
-      await pumpInApp(
-        tester,
-        SubscriptionCard(
-          subscription: _subscription(
-            nextBillingDate: DateTime(2026, 8, 20),
-            autoRenew: false,
-          ),
-          onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
-        ),
-      );
-
-      expect(find.text(thaiDay(DateTime(2026, 8, 20))), findsOneWidget);
-      expect(find.text('เลยกำหนด'), findsOneWidget);
-    });
-
-    appTestWidgets('บริการรายวันแสดง "ตัดทุกวัน" กับยอดประมาณต่อเดือน', (
-      tester,
-    ) async {
-      await pumpInApp(
-        tester,
-        SubscriptionCard(
-          subscription: _subscription(
-            billingCycle: BillingCycle.daily,
-            price: 40,
-          ),
-          onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
-        ),
-      );
-
-      expect(find.text('ตัดทุกวัน'), findsOneWidget);
-      expect(find.text('~฿1,200/เดือน'), findsOneWidget);
-      expect(find.byType(BillingCountdownChip), findsNothing);
-    });
-
-    Color chipColorOf(WidgetTester tester) => tester
-        .widget<Text>(
-          find.descendant(
-            of: find.byType(BillingCountdownChip),
-            matching: find.byType(Text),
-          ),
-        )
-        .style!
-        .color!;
-
-    appTestWidgets('ชิปนับวัน: เลยกำหนด/วันนี้/พรุ่งนี้เป็นสีวิกฤต (≤1 วัน)', (
-      tester,
-    ) async {
-      final tokens = buildLightTheme().extension<AppTokens>()!;
-
-      for (final offset in [-3, 0, 1]) {
-        await pumpInApp(
-          tester,
-          SubscriptionCard(
-            // ปิดต่ออายุ ไม่งั้นรอบที่เลยมาแล้วถูกเลื่อนไปเดือนหน้า
-            subscription: _subscription(
-              nextBillingDate: _fixedToday.add(Duration(days: offset)),
-              autoRenew: false,
-            ),
-            onTap: () {},
-            onToggleAutoRenew: () {},
-            today: _fixedToday,
-          ),
-        );
-
-        expect(chipColorOf(tester), tokens.statusOverdueFg);
-      }
-    });
-
-    appTestWidgets('ชิปนับวัน: 2–5 วันเป็นสีเตือน', (tester) async {
-      final tokens = buildLightTheme().extension<AppTokens>()!;
-
-      for (final offset in [2, 5]) {
-        await pumpInApp(
-          tester,
-          SubscriptionCard(
-            subscription: _subscription(
-              nextBillingDate: _fixedToday.add(Duration(days: offset)),
-            ),
-            onTap: () {},
-            onToggleAutoRenew: () {},
-            today: _fixedToday,
-          ),
-        );
-
-        expect(chipColorOf(tester), tokens.statusFutureFg);
-      }
-    });
-
-    appTestWidgets('ชิปนับวัน: 6 วันขึ้นไปเป็นสีกลาง', (tester) async {
-      final tokens = buildLightTheme().extension<AppTokens>()!;
-
-      await pumpInApp(
-        tester,
-        SubscriptionCard(
-          subscription: _subscription(
-            nextBillingDate: _fixedToday.add(const Duration(days: 6)),
-          ),
-          onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
-        ),
-      );
-
-      final color = chipColorOf(tester);
-      expect(color, isNot(tokens.statusOverdueFg));
-      expect(color, isNot(tokens.statusFutureFg));
-      expect(color, tokens.ink2);
+      expect(tapped, 2);
     });
 
     appTestWidgets(
-      'แตะปุ่มสลับต่ออายุแล้วเรียก onToggleAutoRenew ไม่เปิดฟอร์ม',
-      (
-        tester,
-      ) async {
-        var toggled = 0;
+      'ไม่มีปุ่มสลับต่ออายุบนการ์ด แตะคำว่าต่ออัตโนมัติแล้วเปิดฟอร์ม',
+      (tester) async {
         var opened = 0;
+        final semantics = tester.ensureSemantics();
         await pumpInApp(
           tester,
           SubscriptionCard(
             subscription: _subscription(),
             onTap: () => opened++,
-            onToggleAutoRenew: () => toggled++,
-            today: _fixedToday,
           ),
         );
 
-        expect(find.text('ต่ออัตโนมัติ'), findsOneWidget);
+        await tester.tap(find.textContaining('ต่ออัตโนมัติ'));
 
-        await tester.tap(find.text('ต่ออัตโนมัติ'));
-
-        expect(toggled, 1);
-        expect(opened, 0, reason: 'ปุ่มสลับต้องกินคลิกไว้เอง');
+        expect(opened, 1, reason: 'ปุ่มสลับย้ายไปอยู่ในฟอร์มแล้ว');
+        expect(find.bySemanticsLabel('ต่ออัตโนมัติ'), findsNothing);
+        semantics.dispose();
       },
     );
 
-    appTestWidgets('ปิดต่ออายุแล้วป้ายเปลี่ยนเป็นปิดต่ออายุ', (tester) async {
+    appTestWidgets('screen reader ได้การ์ดเป็นปุ่มเดียวที่อ่านครบ', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpInApp(
+        tester,
+        SubscriptionCard(subscription: _subscription(), onTap: () {}),
+      );
+
+      final node = tester.getSemantics(find.text('สตรีมมิ่งหนัง'));
+      expect(node.flagsCollection.isButton, isTrue);
+      expect(node.label, contains('สตรีมมิ่งหนัง'));
+      expect(node.label, contains('บันเทิง · รายเดือน · ต่ออัตโนมัติ'));
+      expect(node.label, contains('฿419'));
+      expect(node.label, isNot(startsWith('ส\n')), reason: 'ตัวย่อซ้ำกับชื่อ');
+      expect(tester.getSemantics(find.text('฿419')), same(node));
+      semantics.dispose();
+    });
+
+    appTestWidgets('กลุ่มวันนี้มีขอบสี Sub กลุ่มอื่นไม่มี', (tester) async {
+      final tokens = buildLightTheme().extension<AppTokens>()!;
+      BorderSide sideOf(WidgetTester tester) =>
+          (tester
+                      .widget<Material>(
+                        find
+                            .ancestor(
+                              of: find.text('สตรีมมิ่งหนัง'),
+                              matching: find.byType(Material),
+                            )
+                            .first,
+                      )
+                      .shape!
+                  as RoundedRectangleBorder)
+              .side;
+
       await pumpInApp(
         tester,
         SubscriptionCard(
-          subscription: _subscription().copyWith(autoRenew: false),
+          subscription: _subscription(),
+          highlighted: true,
           onTap: () {},
-          onToggleAutoRenew: () {},
-          today: _fixedToday,
+        ),
+      );
+      expect(sideOf(tester).color, tokens.accentInk(subAccent));
+      expect(sideOf(tester).width, 1.5);
+
+      await pumpInApp(
+        tester,
+        SubscriptionCard(subscription: _subscription(), onTap: () {}),
+      );
+      expect(sideOf(tester), BorderSide.none);
+    });
+
+    appTestWidgets('ยกเลิกแล้วเป็นการ์ดเส้นประ ราคาขีดฆ่า ไม่บอกการต่ออายุ', (
+      tester,
+    ) async {
+      var opened = 0;
+      await pumpInApp(
+        tester,
+        SubscriptionCard(
+          subscription: _subscription().copyWith(
+            status: SubscriptionStatus.cancelled,
+          ),
+          onTap: () => opened++,
         ),
       );
 
-      expect(find.text('ปิดต่ออายุ'), findsOneWidget);
-      expect(find.text('ต่ออัตโนมัติ'), findsNothing);
+      expect(find.byType(DashedBorder), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('฿419')).style!.decoration,
+        TextDecoration.lineThrough,
+      );
+      expect(find.text('บันเทิง · รายเดือน'), findsOneWidget);
+      expect(find.textContaining('ต่ออัตโนมัติ'), findsNothing);
+      // บอกด้วยสีรอง เส้นประ และขีดฆ่าแทนการหรี่ทั้งใบ ไม่งั้น contrast ตก
+      expect(find.byType(Opacity), findsNothing);
+
+      await tester.tap(find.text('สตรีมมิ่งหนัง'));
+      expect(opened, 1, reason: 'ยังเปิดแก้ไขได้');
     });
 
-    appTestWidgets(
-      'ยกเลิกแล้วขึ้นป้ายและหรี่การ์ด แต่ปุ่มสลับต่ออายุยังกดได้',
-      (
+    appTestWidgets('การ์ดที่ใช้งานอยู่ไม่ใช่เส้นประ และราคาไม่ขีดฆ่า', (
+      tester,
+    ) async {
+      await pumpInApp(
         tester,
-      ) async {
-        var toggled = 0;
-        await pumpInApp(
-          tester,
-          SubscriptionCard(
-            subscription: _subscription().copyWith(
-              status: SubscriptionStatus.cancelled,
-            ),
-            onTap: () {},
-            onToggleAutoRenew: () => toggled++,
-            today: _fixedToday,
-          ),
-        );
+        SubscriptionCard(subscription: _subscription(), onTap: () {}),
+      );
 
-        expect(find.text('ยกเลิกแล้ว'), findsOneWidget);
-        expect(find.byType(BillingCountdownChip), findsNothing);
-
-        // บอกด้วยสีรองและขีดฆ่าแทนการหรี่ทั้งใบ ไม่งั้น contrast ตกเกณฑ์
-        expect(find.byType(Opacity), findsNothing);
-
-        await tester.tap(find.text('ต่ออัตโนมัติ'));
-        expect(toggled, 1);
-      },
-    );
+      expect(find.byType(DashedBorder), findsNothing);
+      expect(
+        tester.widget<Text>(find.text('฿419')).style!.decoration,
+        isNot(TextDecoration.lineThrough),
+      );
+    });
   });
 
   group('โฟลว์จริงทั้งเส้น', () {
@@ -1174,7 +1091,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('บันเทิง · รายเดือน'), findsOneWidget);
+      // บริการใหม่ปิดต่ออายุไว้ก่อน (spec-v1 ข้อ 36)
+      expect(find.text('บันเทิง · รายเดือน · ปิดต่ออายุ'), findsOneWidget);
     });
 
     appTestWidgets('แตะการ์ดแล้วแก้ชื่อ รายการเปลี่ยนตามทันที', (tester) async {
@@ -1270,19 +1188,30 @@ void main() {
         note: '',
         status: SubscriptionStatus.cancelled,
       );
+      final semantics = tester.ensureSemantics();
       await pumpToSub(tester);
       expect(find.text('เลิกใช้แล้ว'), findsOneWidget);
+      final header = find.bySemanticsLabel('ยกเลิกแล้ว 1 รายการ');
+      expect(
+        tester.getSemantics(header),
+        isSemantics(isHeader: true, hasExpandedState: true, isExpanded: true),
+      );
 
-      await tester.tap(find.bySemanticsLabel('ซ่อนกลุ่มยกเลิกแล้ว 1 รายการ'));
+      await tester.tap(header);
       await tester.pumpAndSettle();
       expect(find.text('เลิกใช้แล้ว'), findsNothing);
+      expect(
+        tester.getSemantics(header),
+        isSemantics(hasExpandedState: true, isExpanded: false),
+      );
 
-      await tester.tap(find.bySemanticsLabel('แสดงกลุ่มยกเลิกแล้ว 1 รายการ'));
+      await tester.tap(header);
       await tester.pumpAndSettle();
       expect(find.text('เลิกใช้แล้ว'), findsOneWidget);
+      semantics.dispose();
     });
 
-    appTestWidgets('แยกเป็นสองกลุ่มพร้อมตัวนับ กลุ่มยกเลิกแล้วหรี่และมีป้าย', (
+    appTestWidgets('แยกเป็นหมวดตัดเงินถัดไปกับยกเลิกแล้ว พร้อมป้ายนับ', (
       tester,
     ) async {
       await pumpToSub(tester);
@@ -1305,23 +1234,30 @@ void main() {
       await tester.tap(find.text('บันทึก'));
       await tester.pumpAndSettle();
 
-      expect(find.text('กำลังใช้งาน'), findsOneWidget);
-      // หัวข้อกลุ่ม + ป้ายบนการ์ดที่ถูกยกเลิก ใช้ข้อความเดียวกันตาม glossary
-      expect(find.text('ยกเลิกแล้ว'), findsNWidgets(2));
+      expect(find.text('กำลังใช้งาน'), findsNothing, reason: 'หมวดเดิมถูกแทน');
+      expect(find.text('ตัดเงินถัดไป'), findsOneWidget);
+      // หัวหมวดเท่านั้น การ์ดที่ยกเลิกไม่มีป้ายซ้ำ เส้นประบอกแทน
+      expect(find.text('ยกเลิกแล้ว'), findsOneWidget);
 
-      final activeHeaderRow = find
-          .ancestor(of: find.text('กำลังใช้งาน'), matching: find.byType(Row))
-          .first;
+      for (final title in ['ตัดเงินถัดไป', 'ยกเลิกแล้ว']) {
+        final row = find
+            .ancestor(of: find.text(title), matching: find.byType(Row))
+            .first;
+        expect(
+          find.descendant(of: row, matching: find.text('1')),
+          findsOneWidget,
+          reason: 'ป้ายนับของ $title',
+        );
+      }
       expect(
-        find.descendant(of: activeHeaderRow, matching: find.text('1')),
-        findsOneWidget,
-        reason: 'ตัวนับจำนวนของกลุ่มกำลังใช้งาน',
+        tester.getTopLeft(find.text('ใช้งานอยู่')).dy,
+        lessThan(tester.getTopLeft(find.text('ยกเลิกแล้ว')).dy),
       );
 
       expect(find.byType(Opacity), findsNothing);
     });
 
-    appTestWidgets('กดปุ่มสลับต่ออายุจากการ์ดได้เลยโดยไม่ต้องเปิดฟอร์ม', (
+    appTestWidgets('สลับต่ออายุในฟอร์มแล้วบรรทัดย่อยบนการ์ดเปลี่ยนตาม', (
       tester,
     ) async {
       await pumpToSub(tester);
@@ -1332,19 +1268,32 @@ void main() {
       await tester.tap(find.text('บันทึก'));
       await tester.pumpAndSettle();
 
-      // บริการใหม่ปิดต่ออายุไว้ก่อน
-      expect(find.text('ปิดต่ออายุ'), findsOneWidget);
+      // บริการใหม่ปิดต่ออายุไว้ก่อน (spec-v1 ข้อ 36)
+      expect(find.textContaining('ปิดต่ออายุ'), findsOneWidget);
 
-      await tester.tap(find.text('ปิดต่ออายุ'));
+      // แตะคำว่าปิดต่ออายุบนการ์ดแล้วเปิดฟอร์ม ไม่ใช่สลับค่าเงียบ ๆ
+      await tester.tap(find.textContaining('ปิดต่ออายุ'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsWidgets);
+      // ฟอร์มใน sheet สร้างช่องล่าง ๆ ตอนเลื่อนไปถึง
+      await tester.scrollUntilVisible(
+        find.byType(Switch),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(SubscriptionFormSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      await tester.tap(find.text('บันทึกการแก้ไข'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
 
-      expect(find.text('ต่ออัตโนมัติ'), findsOneWidget);
-      expect(
-        find.byType(TextField),
-        findsNothing,
-        reason: 'ต้องไม่เผลอเปิดฟอร์มขึ้นมา',
-      );
+      expect(find.textContaining('ต่ออัตโนมัติ'), findsOneWidget);
+      expect(find.textContaining('ปิดต่ออายุ'), findsNothing);
     });
   });
 }

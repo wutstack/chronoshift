@@ -1,9 +1,8 @@
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
-import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
 import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 
-/// บริการที่จะถูกตัดเงินเป็นรายการถัดไปพร้อมจำนวนวันที่เหลือ
+/// บริการพร้อมจำนวนวันถึงวันตัดเงินรอบถัดไป — แถวของหมวดใกล้ตัดเงินบน Today
 class UpcomingSubscriptionCharge {
   const UpcomingSubscriptionCharge({
     required this.subscription,
@@ -23,7 +22,6 @@ class SubscriptionSummary {
     required this.averageMonthly,
     required this.averageYearly,
     required this.yearlyTotal,
-    required this.upcoming,
   });
 
   /// เงินที่ถูกตัดจริงในเดือนปฏิทินของ [today] ทั้งรอบที่ตัดไปแล้วและที่ยัง
@@ -48,9 +46,6 @@ class SubscriptionSummary {
 
   /// รายจ่ายทั้งปีของทุกบริการ ดู [yearlyCostOf]
   final double yearlyTotal;
-
-  /// รอบบิลในอนาคตที่ใกล้ที่สุด หรือ null ถ้าทุกอันเลยกำหนดแล้ว
-  final UpcomingSubscriptionCharge? upcoming;
 }
 
 /// สร้าง summary จากบริการที่ยังใช้งานอยู่เท่านั้น
@@ -73,7 +68,6 @@ SubscriptionSummary? buildSubscriptionSummary(
   var averageMonthly = 0.0;
   var averageYearly = 0.0;
   var yearlyTotal = 0.0;
-  UpcomingSubscriptionCharge? upcoming;
 
   for (final subscription in active) {
     final charged = _chargedThisMonth(subscription, today: currentDay);
@@ -89,17 +83,6 @@ SubscriptionSummary? buildSubscriptionSummary(
         averageYearly += subscription.price;
     }
     yearlyTotal += yearlyCostOf(subscription.billingCycle, subscription.price);
-
-    final days = daysUntilNextBilling(
-      nextBillingDateOf(subscription, today: currentDay),
-      today: currentDay,
-    );
-    if (days >= 0 && (upcoming == null || days < upcoming.days)) {
-      upcoming = UpcomingSubscriptionCharge(
-        subscription: subscription,
-        days: days,
-      );
-    }
   }
 
   return SubscriptionSummary(
@@ -109,7 +92,6 @@ SubscriptionSummary? buildSubscriptionSummary(
     averageMonthly: averageMonthly,
     averageYearly: averageYearly,
     yearlyTotal: yearlyTotal,
-    upcoming: upcoming,
   );
 }
 

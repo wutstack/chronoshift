@@ -177,13 +177,25 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get heroButtonInk => timeAccent.hex;
 
   /// แถบล่างของการ์ดนัดถัดไป (ออกเดินทาง / เข้าประชุม) — เกือบดำทั้งสองธีม
-  Color get heroStrip => inkOnAccent;
+  Color get heroStrip => inkBox;
 
   /// ตัวอักษรหลักบน [heroStrip]
-  Color get heroStripInk => const Color(0xFFF5F4FA);
+  Color get heroStripInk => inkBoxInk;
 
   /// ตัวอักษรรองบน [heroStrip]
-  Color get heroStripInk2 => const Color(0xFFB3B1C2);
+  Color get heroStripInk2 => inkBoxInk2;
+
+  /// กล่องพื้นเกือบดำที่วางบนพื้นทึบสีสด เช่น แถบล่างของการ์ดนัดถัดไป และ
+  /// กล่องค่าเฉลี่ยบนการ์ดสรุปของ Sub
+  ///
+  /// พื้นสีสดเหมือนกันทั้งสองธีม กล่องและตัวอักษรข้างในจึงไม่เปลี่ยนตามธีม
+  Color get inkBox => inkOnAccent;
+
+  /// ตัวอักษรหลักบน [inkBox]
+  Color get inkBoxInk => const Color(0xFFF5F4FA);
+
+  /// ตัวอักษรรองบน [inkBox]
+  Color get inkBoxInk2 => const Color(0xFFB3B1C2);
 
   /// ข้อความเลยกำหนดบนป้ายพื้น [inkOnAccent] เช่น ในกล่องงานวันนี้ของ Today
   ///
@@ -347,9 +359,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
   double _weakestOnTimeline(Color mark) => timelineGrounds
       .map((ground) => contrastRatio(Color.alphaBlend(mark, ground), ground))
       .reduce((a, b) => a < b ? a : b);
-
-  /// สีข้อความ/ไอคอนบนการ์ดสรุปของ Lens Sub ซึ่งวางบนพื้นอ่อนของสี Sub
-  Color get subSummaryInk => dark ? subAccent.light : subAccent.deep;
 
   /// สีตัวอักษร/ไอคอนที่วางบนพื้นทึบของสี accent (ไม่ใช่บน [surfaceOf])
   ///

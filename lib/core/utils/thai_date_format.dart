@@ -40,9 +40,12 @@ String thaiWeekdayShort(DateTime date) => DateFormat('E', _thai).format(date);
 String thaiWeekdayNarrow(DateTime date) =>
     DateFormat('EEEEE', _thai).format(date);
 
+/// ชื่อเดือนเต็ม เช่น `ธันวาคม`
+String thaiMonthName(DateTime date) => DateFormat('MMMM', _thai).format(date);
+
 /// เดือนเต็มพร้อมปี พ.ศ. เช่น `ธันวาคม 2569` ใช้เป็นหัวของปฏิทิน
 String thaiMonthYear(DateTime date) =>
-    '${DateFormat('MMMM', _thai).format(date)} ${buddhistYear(date)}';
+    '${thaiMonthName(date)} ${buddhistYear(date)}';
 
 /// วันที่ที่อ่านออกเสียงได้ครบ เช่น `วันพฤหัสบดีที่ 3 ธันวาคม 2569`
 /// ใช้กับ screen reader ไม่ใช่ข้อความบนจอ

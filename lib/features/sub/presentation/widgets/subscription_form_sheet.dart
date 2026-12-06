@@ -457,37 +457,46 @@ class _AutoRenewField extends StatelessWidget {
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.only(bottom: 16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: t.inset,
-            borderRadius: BorderRadius.circular(radiusInput),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.autorenew_rounded, size: 18, color: t.ink2),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('ต่ออายุอัตโนมัติ', style: text.bodyMedium),
-                    Text(
-                      value
-                          ? 'จะถูกตัดเงินอัตโนมัติเมื่อครบรอบ'
-                          : 'จะไม่ต่อให้อัตโนมัติ',
-                      style: text.labelSmall!.copyWith(color: t.ink2),
+        child: Material(
+          color: t.inset,
+          borderRadius: BorderRadius.circular(radiusInput),
+          clipBehavior: Clip.antiAlias,
+          // แตะตรงไหนของแถวก็สลับ ไม่ใช่แค่ที่ตัวสวิตช์ — ฟอร์มเป็นที่เดียว
+          // ที่สลับต่ออายุได้แล้ว (pop-bento ticket 09) action ของ screen
+          // reader ยังมาจากสวิตช์ตัวเดียว
+          // (docs/troubleshooting/settings-switch-row-label-not-tappable.md)
+          child: InkWell(
+            excludeFromSemantics: true,
+            onTap: () => onChanged(!value),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.autorenew_rounded, size: 18, color: t.ink2),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('ต่ออายุอัตโนมัติ', style: text.bodyMedium),
+                        Text(
+                          value
+                              ? 'จะถูกตัดเงินอัตโนมัติเมื่อครบรอบ'
+                              : 'จะไม่ต่อให้อัตโนมัติ',
+                          style: text.labelSmall!.copyWith(color: t.ink2),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  Switch(
+                    value: value,
+                    activeThumbColor: subAccent.hex,
+                    onChanged: onChanged,
+                  ),
+                ],
               ),
-              Switch(
-                value: value,
-                activeThumbColor: subAccent.hex,
-                onChanged: onChanged,
-              ),
-            ],
+            ),
           ),
         ),
       ),

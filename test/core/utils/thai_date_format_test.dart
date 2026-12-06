@@ -165,6 +165,11 @@ void main() {
       expect(thaiMonthYear(DateTime(2026, 12, 4)), 'ธันวาคม 2569');
     });
 
+    test('ชื่อเดือนเต็มไม่มีปี', () {
+      expect(thaiMonthName(DateTime(2026, 9, 12)), 'กันยายน');
+      expect(thaiMonthName(DateTime(2027)), 'มกราคม');
+    });
+
     test('วันที่สำหรับ screen reader มีชื่อวัน เดือนเต็ม และปี พ.ศ.', () {
       expect(
         thaiSpokenDate(DateTime(2026, 12, 3)),

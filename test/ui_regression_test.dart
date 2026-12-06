@@ -617,10 +617,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(
-        tester.getSize(find.text('เฉลี่ยต่อปี (รายปี)')).width,
-        greaterThan(100),
-      );
+      expect(tester.getSize(find.text('รายปีรวม')).width, greaterThan(50));
     });
 
     testWidgets('การ์ดบริการที่ยกเลิกแล้วไม่ล้นที่ 320 × 200%', (tester) async {
@@ -630,9 +627,7 @@ void main() {
           SingleChildScrollView(
             child: SubscriptionCard(
               subscription: _sub(status: SubscriptionStatus.cancelled),
-              today: _day,
               onTap: () {},
-              onToggleAutoRenew: () {},
             ),
           ),
         ),
@@ -650,9 +645,7 @@ void main() {
           SingleChildScrollView(
             child: SubscriptionCard(
               subscription: _sub(name: 'ราคาหลายหลัก', price: 123456789012345),
-              today: _day,
               onTap: () {},
-              onToggleAutoRenew: () {},
             ),
           ),
         ),
@@ -1399,9 +1392,7 @@ void main() {
                   price: 12991,
                   cycle: BillingCycle.yearly,
                 ),
-                today: _day,
                 onTap: () {},
-                onToggleAutoRenew: () {},
               ),
             ),
           ),
@@ -1426,9 +1417,7 @@ void main() {
               SingleChildScrollView(
                 child: SubscriptionCard(
                   subscription: _sub(),
-                  today: _day,
                   onTap: () {},
-                  onToggleAutoRenew: () {},
                 ),
               ),
             ),
@@ -1461,9 +1450,9 @@ void main() {
         );
 
         for (final label in const [
-          'เฉลี่ยต่อวัน (รายวัน)',
-          'เฉลี่ยต่อเดือน (รายเดือน)',
-          'เฉลี่ยต่อปี (รายปี)',
+          'รายวันรวม',
+          'รายเดือนรวม',
+          'รายปีรวม',
           'รายจ่ายต่อปี',
         ]) {
           expect(lineCount(tester, label), 1, reason: label);
@@ -1588,7 +1577,18 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(lineCount(tester, '100%'), 1);
-        expect(lineCount(tester, formatBaht(summary.chargedThisMonth)), 1);
+        // ยอดเดือนนี้กับกล่องรายปีเป็นเลขเดียวกัน ตรวจทุกที่ที่ขึ้น
+        final amount = formatBaht(summary.chargedThisMonth);
+        for (final element in find.text(amount).evaluate()) {
+          final paragraph = element.renderObject! as RenderParagraph;
+          final lines = paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: amount.length),
+              )
+              .map((box) => box.top.round())
+              .toSet();
+          expect(lines, hasLength(1));
+        }
       });
     }
 
@@ -1605,9 +1605,6 @@ void main() {
               createSubscription: CreateSubscription(repository),
               updateSubscription: UpdateSubscription(repository),
               deleteSubscription: DeleteSubscription(repository),
-              toggleSubscriptionAutoRenew: ToggleSubscriptionAutoRenew(
-                repository,
-              ),
             )..start(),
             child: const SubPage(),
           ),
@@ -3012,6 +3009,143 @@ void main() {
               }
             },
           );
+        }
+      }
+    }
+  });
+
+  group('Sub ด้วยฟอนต์จริง (pop-bento ticket 09)', () {
+    // พุธ 30 ธ.ค. หัววันข้ามปีมีปี พ.ศ. ("อีก 2 วัน · ศ. 1 ม.ค. 2570")
+    // ซึ่งยาวที่สุดในชุดหัววัน
+    final today = DateTime(2026, 12, 30);
+    const longName = 'Microsoft 365 Family สำหรับทั้งบ้าน';
+    Subscription service(
+      String name,
+      DateTime next, {
+      SubCategory category = SubCategory.cloud,
+      BillingCycle cycle = BillingCycle.monthly,
+      bool autoRenew = true,
+      double price = 12345,
+      SubscriptionStatus status = SubscriptionStatus.active,
+    }) => Subscription(
+      id: name,
+      name: name,
+      category: category,
+      billingCycle: cycle,
+      price: price,
+      nextBillingDate: next,
+      autoRenew: autoRenew,
+      status: status,
+      createdAt: _utc,
+      updatedAt: _utc,
+    );
+    final services = [
+      service(
+        'หนังสือพิมพ์ออนไลน์',
+        DateTime(2026, 12),
+        category: SubCategory.learn,
+        autoRenew: false,
+      ),
+      service('Netflix', today, category: SubCategory.entertain, price: 419),
+      service('iCloud+', DateTime(2026, 12, 31)),
+      service(longName, DateTime(2027), category: SubCategory.work),
+      service(
+        'Canva Pro',
+        DateTime(2026, 3, 15),
+        category: SubCategory.fitness,
+        cycle: BillingCycle.yearly,
+        price: 1234567,
+      ),
+      service(
+        'ฟิตเนสรายวัน',
+        DateTime(2026, 11),
+        category: SubCategory.fitness,
+        cycle: BillingCycle.daily,
+        price: 40,
+      ),
+      service(
+        'Disney+ Hotstar',
+        DateTime(2026, 12, 20),
+        category: SubCategory.entertain,
+        status: SubscriptionStatus.cancelled,
+      ),
+    ];
+
+    /// [word] อยู่บรรทัดเดียวในทุกข้อความที่มีมัน
+    void expectWhole(WidgetTester tester, String word) {
+      final finder = find.textContaining(word);
+      expect(finder, findsWidgets, reason: word);
+      for (final element in finder.evaluate()) {
+        final paragraph = element.renderObject! as RenderParagraph;
+        final text = paragraph.text.toPlainText();
+        final at = text.indexOf(word);
+        final lines = paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: at, extentOffset: at + word.length),
+            )
+            .map((box) => box.top.round())
+            .toSet();
+        expect(lines, hasLength(1), reason: '"$word" ใน "$text"');
+      }
+    }
+
+    for (final (themeName, theme) in [
+      ('สว่าง', buildLightTheme()),
+      ('มืด', buildDarkTheme()),
+    ]) {
+      for (final width in [320.0, 360.0]) {
+        for (final (scaleName, scaler) in [
+          ('1.0', TextScaler.noScaling),
+          ('1.3', const TextScaler.linear(1.3)),
+          ('แบบ Android 14', const NonlinearScaler()),
+        ]) {
+          testWidgets('ธีม$themeName $width × $scaleName ไม่ล้น ไม่หักคำ', (
+            tester,
+          ) async {
+            _setView(tester, width: width, height: 3000);
+            final repository = _FixedSubscriptions(services);
+            await tester.pumpWidget(
+              _app(
+                Builder(
+                  builder: (context) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(textScaler: scaler),
+                    child: BlocProvider(
+                      create: (_) => SubscriptionsCubit(
+                        watchSubscriptions: WatchSubscriptions(repository),
+                        createSubscription: CreateSubscription(repository),
+                        updateSubscription: UpdateSubscription(repository),
+                        deleteSubscription: DeleteSubscription(repository),
+                      )..start(),
+                      child: SubPage(todayProvider: () => today),
+                    ),
+                  ),
+                ),
+                theme: theme,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+            // ชื่อบริการที่ยาวเกินสองบรรทัดตัดด้วย … ได้ตามตั้งใจ
+            expect(_truncated(tester).difference({longName}), isEmpty);
+            for (final word in [
+              // การ์ดสรุป
+              'ตัดเงินจริง', 'ธันวาคม', formatBaht(14004),
+              'รายวันรวม', 'รายเดือนรวม', 'รายปีรวม', 'รายจ่ายต่อปี',
+              formatBaht(1234567), '/เดือน',
+              // หัวหมวดและคำบรรยาย
+              'ตัดเงินถัดไป', 'ยกเลิกแล้ว', 'ตัด⁠เงิน',
+              // หัววัน
+              'เลยกำหนด 29 วัน', 'วันนี้', 'พ. 30 ธ.ค.', 'พรุ่งนี้',
+              'พฤ. 31 ธ.ค.', 'อีก 2 วัน', 'ศ. 1 ม.ค. 2570',
+              '15 มี.ค. 2570',
+              // บรรทัดย่อยของการ์ด
+              'คลาวด์/จัดเก็บ', 'สุขภาพ/ฟิตเนส', 'รายเดือน', 'ต่ออัตโนมัติ',
+              'ปิดต่ออายุ', formatBaht(12345),
+            ]) {
+              expectWhole(tester, word);
+            }
+          });
         }
       }
     }
