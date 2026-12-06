@@ -1,6 +1,6 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `62b0ffc` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01–11 อยู่บน branch นี้ ticket 12 อยู่ใน working tree ยังไม่ commit · ยังไม่ merge
+อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `11dcef0` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01–12 อยู่บน branch นี้ ยังไม่ merge
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
@@ -67,7 +67,7 @@ gh run view <run-id> --log-failed
 
 1. ~~ทำ CI ให้เขียว~~ — เสร็จแล้ว 2026-12-05 ดูหัวข้อ CI ด้านบน
 2. ~~Merge branch `dod-followups` เข้า `main`~~ — เสร็จแล้ว 2026-12-05 (fast-forward และ push แล้ว)
-3. **ทำชุด Pop Bento** — `docs/pop-bento-tickets/` 01–04 เสร็จแล้ว 2026-12-05 และ 05–12 เสร็จแล้ว 2026-12-06 ครบทั้งชุด ที่เหลือคือ commit ticket 12 แล้วเปิด PR / merge `pop-bento` เข้า `main` ให้ CI รัน (ยังไม่เคยรันบน branch นี้) รายการการเคลื่อนไหวทั้งหมดของแอปพร้อมที่อยู่ในโค้ดอยู่ท้าย `12-celebration-and-motion-audit.md`
+3. **ทำชุด Pop Bento** — `docs/pop-bento-tickets/` 01–04 เสร็จแล้ว 2026-12-05 และ 05–12 เสร็จแล้ว 2026-12-06 ครบทั้งชุด ticket 12 อยู่ที่ `11dcef0` ที่เหลือคือเปิด PR / merge `pop-bento` เข้า `main` ให้ CI รัน (ยังไม่เคยรันบน branch นี้) รายการการเคลื่อนไหวทั้งหมดของแอปพร้อมที่อยู่ในโค้ดอยู่ท้าย `12-celebration-and-motion-audit.md`
    **ข้อมูลในแอปบน AVD หายแล้ว** ระหว่าง smoke ของ 12 (`flutter run --profile` ถอนแอปเดิมเพราะ version code ต่ำกว่า ดู `docs/troubleshooting/avd-smoke-device-quirks.md` ข้อ 4) smoke รอบหน้าต้องสร้างข้อมูลใหม่ หรือนำเข้า `Download/today-seed.json` ที่ยังอยู่ในเครื่อง
    migration `20261206000100_subscription_icon.sql` ของ ticket 10 ขึ้นโปรเจกต์ Supabase จริงแล้ว 2026-12-06 (`supabase db push --remote` — CLI รุ่นใหม่ต้องใส่ `--remote` ดู `docs/supabase-deployment.md`) แอปที่มีไอคอนบริการลงบนเครื่องที่ login อยู่ได้แล้ว · workflow `ci` ทำงานเฉพาะ push เข้า `main` และ pull request branch `pop-bento` ยังไม่มี PR ผล CI ของ ticket 10–11 จะเห็นตอนเปิด PR หรือ merge
    ใช้จริงบนโทรศัพท์ (ข้อ 4) ทำไปพร้อมกันได้ ถ้าเจอว่าอะไรในดีไซน์ไม่เวิร์คให้แก้ spec ของชุดก่อนทำ ticket ที่เกี่ยว
