@@ -632,6 +632,33 @@ void main() {
         }
         expectText(t.ink, t.surface, 'ชิปที่ไม่ได้เลือก');
       });
+
+      // notification ticket 03: หน้าตั้งค่าเต็มจอ
+      test('หน้าตั้งค่า: การ์ดบัญชี แถวซิงก์ ธีม และออกจากระบบอ่านออก', () {
+        expectText(t.ink2, t.bg, 'หัวหมวด');
+        expectMark(t.ink, t.raised, 'ปุ่มกลับ');
+        expectText(
+          t.inkOnAccent,
+          spaceAccent.hex,
+          'ตัวอักษรแรกของบัญชี ปุ่มซิงก์ และปุ่มเข้าสู่ระบบ',
+        );
+        expectMark(t.ink2, t.sunk, 'ไอคอนของ Guest');
+        expectText(t.ink, t.inset, 'ซิงก์ล่าสุด');
+        expectText(t.ink2, t.inset, 'วันที่ซิงก์');
+        expectMark(t.accentInk(spaceAccent), t.sunk, 'ไอคอนซิงก์');
+        expectText(t.statusOverdueFg, t.inset, 'ซิงก์ไม่สำเร็จ');
+        expectMark(t.ink, t.sunk, 'ไอคอนหน้าแถว');
+        expectText(t.ink2, t.inset, 'ธีมที่ไม่ได้เลือก');
+        expectText(t.inkOnAccent, spaceAccent.hex, 'ธีมที่เลือก');
+        // ช่องที่เลือกต้องเห็นเป็นช่อง ธีมสว่างพื้นเขียวมะนาวจางบนการ์ดขาว
+        expectMark(
+          t.swatchBorderOf(spaceAccent) ?? spaceAccent.hex,
+          t.surface,
+          'ขอบธีมที่เลือก',
+        );
+        expectText(t.statusOverdueFg, t.statusOverdueBg, 'ปุ่มออกจากระบบ');
+        expectText(t.ink2, t.surface, 'เวอร์ชันแอป');
+      });
     });
   }
 }

@@ -46,7 +46,7 @@ Flutter 3.44 ไม่ดู `MediaQuery.disableAnimations` ในสามท�
 
 - `lib/core/router/app_router.dart`
 - `lib/core/widgets/app_sheet.dart`
-- `lib/features/auth/presentation/widgets/auth_settings_section.dart`
+- `lib/features/auth/presentation/widgets/account_card.dart` (`SignOutButton` เดิมอยู่ใน `auth_settings_section.dart` ซึ่งถูกลบใน notification ticket 03)
 - `test/app_test.dart` กลุ่ม "การเปิดแอป"
 - `test/core/widgets/modal_animation_test.dart`
 

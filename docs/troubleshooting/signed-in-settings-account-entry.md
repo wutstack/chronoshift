@@ -29,7 +29,7 @@
 
 ## ไฟล์ที่เกี่ยวข้อง
 
-- `lib/features/auth/presentation/widgets/auth_settings_section.dart`
+- `lib/features/auth/presentation/widgets/account_card.dart` — แผงตั้งค่าแบบ bottom sheet ถูกแทนด้วยหน้าเต็ม `settings_page.dart` ใน notification ticket 03 (2026-12-07) `AuthSettingsSection` กลายเป็นการ์ดบัญชี แตะหัวการ์ดยังเปิด `AccountSheet` และแถวซิงก์พร้อมปุ่ม "ซิงก์ตอนนี้" ย้ายมาอยู่บนการ์ดด้วย regression เดิมเปลี่ยนชื่อเป็น `signed-in Settings syncs from the card and reopens Account`
 - `lib/features/auth/presentation/widgets/account_sheet.dart`
 - `test/features/auth/presentation/auth_widgets_test.dart`
 - `docs/done-tickets/syncrls-tickets/03-tracer-sync-now-projects-android-smoke.md`

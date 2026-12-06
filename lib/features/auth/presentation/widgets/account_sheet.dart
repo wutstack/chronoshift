@@ -1,16 +1,15 @@
 import 'dart:async';
 
-import 'package:chronoshifts/core/domain/day_time.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/haptics.dart';
-import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/settings_row.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/delete_account_sheet.dart';
+import 'package:chronoshifts/features/sync/presentation/last_sync_text.dart';
 import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -144,9 +143,6 @@ class _DeleteAccountRow extends StatelessWidget {
   }
 }
 
-String _clockOf(DateTime time) =>
-    formatDayTime(Duration(hours: time.hour, minutes: time.minute));
-
 class _SyncSection extends StatelessWidget {
   const _SyncSection();
 
@@ -156,11 +152,7 @@ class _SyncSection extends StatelessWidget {
       builder: (context, state) {
         final syncing = state.status == SyncStatus.syncing;
         final failed = state.status == SyncStatus.failed;
-        final last = state.lastSuccessAt?.toLocal();
-        // วันที่บนจอเป็น พ.ศ. ทุกที่ในแอป และประกอบผ่าน helper กลางเท่านั้น
-        final lastText = last == null
-            ? 'ซิงก์ล่าสุด ยังไม่เคย'
-            : 'ซิงก์ล่าสุด ${thaiFullDate(last)} ${_clockOf(last)}';
+        final lastText = 'ซิงก์ล่าสุด ${lastSyncText(state.lastSuccessAt)}';
         return Semantics(
           container: true,
           label: 'สถานะซิงก์',
@@ -465,20 +457,34 @@ class AccountAvatar extends StatelessWidget {
   const AccountAvatar({
     required this.name,
     required this.avatarUrl,
+    this.solid = false,
     super.key,
   });
 
   final String name;
   final String? avatarUrl;
 
+  /// ตัวอักษรแรกบนพื้นทึบสี Space แบบการ์ดบัญชีของหน้าตั้งค่า
+  /// ไม่ส่ง = พื้นอ่อนแบบแผงบัญชี
+  final bool solid;
+
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final url = avatarUrl;
+    final letter = name.trim().isEmpty ? 'บ' : name.trim().characters.first;
     final fallback = CircleAvatar(
       radius: 26,
-      backgroundColor: context.tokens.surfaceOf(spaceAccent),
-      foregroundColor: context.tokens.inkOf(spaceAccent),
-      child: Text(name.trim().isEmpty ? 'บ' : name.trim().characters.first),
+      backgroundColor: solid ? spaceAccent.hex : t.surfaceOf(spaceAccent),
+      foregroundColor: solid ? t.inkOnAccent : t.inkOf(spaceAccent),
+      child: Text(
+        letter,
+        style: solid
+            ? Theme.of(
+                context,
+              ).textTheme.headlineSmall!.copyWith(color: t.inkOnAccent)
+            : null,
+      ),
     );
     return Semantics(
       image: true,

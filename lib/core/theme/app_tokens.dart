@@ -18,6 +18,9 @@ const radiusStatusChip = 999.0;
 /// ช่องติ๊กว่าเสร็จ
 const radiusCheckbox = 10.0;
 
+/// กล่องไอคอนหน้าแถว เช่น แถวในหน้าตั้งค่า
+const radiusIconTile = 14.0;
+
 /// กล่อง bento การ์ดเด่น และการ์ดของโปรเจกต์
 const radiusTile = 28.0;
 

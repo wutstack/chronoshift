@@ -32,10 +32,15 @@
 
 ยังไม่ได้ลองกับตัวเลือกไฟล์ของระบบจริง
 
+## อัปเดต 2026-12-07: ตั้งค่าเป็นหน้าเต็ม
+
+notification ticket 03 เปลี่ยนแผงตั้งค่าเป็นหน้าเต็มที่ `/settings` cubit ทั้งสองยังเกิดและตายกับหน้า (`SettingsPage` สร้างเอง) `runAndReportOutsideSheet` ใช้ได้ต่อโดยไม่ต้องแก้ เพราะหน้าของ go_router เป็น `ModalRoute` เหมือนกัน ปิดหน้าแล้ว `isActive` เป็นเท็จ ผลไปขึ้นแถบลอยบน shell เทสต์ "ปิดหน้าตั้งค่าก่อนงานจบ ผลยังต้องถึงผู้ใช้" เปิดหน้าด้วย page route แล้วกดกลับระหว่างรอแทนการปิด sheet
+
 ## ไฟล์ที่เกี่ยวข้อง
 
 - [export_cubit.dart](../../lib/features/export/presentation/cubit/export_cubit.dart)
 - [import_cubit.dart](../../lib/features/import/presentation/cubit/import_cubit.dart)
+- [settings_page.dart](../../lib/features/settings/presentation/pages/settings_page.dart)
 
 ## การตรวจยืนยัน
 

@@ -1,6 +1,7 @@
 import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/widgets/rise_in.dart';
+import 'package:chronoshifts/features/settings/presentation/pages/settings_page.dart';
 import 'package:chronoshifts/features/shell/app_shell.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
@@ -18,6 +19,9 @@ import 'package:go_router/go_router.dart';
 ///
 /// `/splash` อยู่นอก shell เพราะมันไม่มีแถบล่าง และเพื่อให้ ticket ที่เพิ่ม
 /// การล็อกอินภายหลังแทรก redirect ตรงนี้ได้โดยไม่ต้องแตะหน้าอื่น
+///
+/// `/settings` ก็อยู่นอก shell เพราะเป็นหน้าเต็มที่ไม่มีแถบล่าง เปิดด้วย `push`
+/// ทับ Lens ปัจจุบัน ปุ่มย้อนกลับจึงพากลับมาที่เดิม (ADR-0010)
 GoRouter createAppRouter() => GoRouter(
   initialLocation: '/splash',
   routes: [
@@ -39,13 +43,18 @@ GoRouter createAppRouter() => GoRouter(
         _branch(Lens.sub, const SubPage()),
       ],
     ),
+    GoRoute(
+      path: SettingsPage.path,
+      pageBuilder: (context, state) =>
+          _enterPage(context, state, const SettingsPage()),
+    ),
   ],
 );
 
 /// หน้าที่จางเข้าและขยับขึ้นตาม `motionPage` แบบเดียวกับตอนเปลี่ยน Lens
 ///
-/// ใช้แทนการเปลี่ยนหน้าตั้งต้นของ Material (จาก splash เข้า shell) ซึ่งไม่สน
-/// การลดการเคลื่อนไหวของเครื่อง ลดแล้วหน้าใหม่ขึ้นทันที
+/// ใช้แทนการเปลี่ยนหน้าตั้งต้นของ Material (จาก splash เข้า shell และเปิด
+/// หน้าตั้งค่า) ซึ่งไม่สนการลดการเคลื่อนไหวของเครื่อง ลดแล้วหน้าใหม่ขึ้นทันที
 Page<void> _enterPage(BuildContext context, GoRouterState state, Widget child) {
   final duration = context.motion(motionPage);
   return CustomTransitionPage<void>(

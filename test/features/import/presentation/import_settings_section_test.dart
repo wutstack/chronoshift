@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
-import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/features/import/domain/import_file_picker.dart';
 import 'package:chronoshifts/features/import/domain/repositories/import_repository.dart';
 import 'package:chronoshifts/features/import/presentation/cubit/import_cubit.dart';
@@ -217,7 +215,7 @@ void main() {
     await expectLater(running, completes);
   });
 
-  group('ปิดแผงก่อนงานจบ ผลยังต้องถึงผู้ใช้', () {
+  group('ปิดหน้าตั้งค่าก่อนงานจบ ผลยังต้องถึงผู้ใช้', () {
     Future<void> runAndClose(
       WidgetTester tester,
       Completer<String?> gate,
@@ -228,16 +226,25 @@ void main() {
           theme: buildLightTheme(),
           home: Scaffold(
             body: Builder(
+              // หน้าตั้งค่าเป็นหน้าเต็ม cubit เกิดและตายกับหน้านั้น
               builder: (context) => TextButton(
-                onPressed: () => showAppSheet<void>(
-                  context: context,
-                  builder: (_) => BlocProvider(
-                    create: (_) => ImportCubit(repository, picker),
-                    child: const SheetShell(
-                      title: 'ตั้งค่า',
-                      accent: spaceAccent,
-                      bottomBar: SheetCloseBar(label: 'เสร็จสิ้น'),
-                      children: [ImportSettingsSection()],
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BlocProvider(
+                      create: (_) => ImportCubit(repository, picker),
+                      child: Scaffold(
+                        body: Builder(
+                          builder: (page) => Column(
+                            children: [
+                              TextButton(
+                                onPressed: () => Navigator.of(page).pop(),
+                                child: const Text('กลับ'),
+                              ),
+                              const ImportSettingsSection(),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -251,7 +258,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('นำเข้าข้อมูล'));
       await tester.pump();
-      await tester.tap(find.text('เสร็จสิ้น'));
+      await tester.tap(find.text('กลับ'));
       await tester.pumpAndSettle();
     }
 

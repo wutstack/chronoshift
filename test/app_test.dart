@@ -7,6 +7,7 @@ import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
+import 'package:chronoshifts/features/settings/presentation/pages/settings_page.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
@@ -309,11 +310,29 @@ void main() {
   });
 
   group('ตั้งค่า', () {
+    Future<void> openSettings(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+    }
+
+    /// แตะปุ่มกลับ ซึ่งเลื่อนหายไปด้านบนเมื่อเลื่อนหน้าลงไปแล้ว
+    Future<void> tapBack(WidgetTester tester) async {
+      await tester.ensureVisible(find.bySemanticsLabel('กลับ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('กลับ'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapOption(WidgetTester tester, Finder option) async {
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+
     appTestWidgets(
-      'ปุ่ม user มุมซ้ายบนเปิด settings sheet และมี breathing room',
-      (
-        tester,
-      ) async {
+      'ปุ่มมุมขวาบนเปิดหน้าตั้งค่าเต็มจอ ไม่มีแถบล่าง และมีครบทุกหมวด',
+      (tester) async {
         await pumpToSpace(tester);
 
         expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
@@ -325,32 +344,108 @@ void main() {
         await tester.tap(settingsTarget);
         await tester.pumpAndSettle();
 
+        expect(find.byType(SettingsPage), findsOneWidget);
+        expect(find.byType(LensNavBar), findsNothing);
+        expect(find.byType(SpacePage), findsNothing);
         expect(find.text('ตั้งค่า'), findsOneWidget);
+        expect(find.bySemanticsLabel('กลับ'), findsOneWidget);
+        expect(find.text('Guest'), findsOneWidget);
+        expect(find.text('เข้าสู่ระบบ'), findsOneWidget);
         expect(find.text('ตามระบบ'), findsOneWidget);
         expect(find.text('สว่าง'), findsOneWidget);
         expect(find.text('มืด'), findsOneWidget);
         expect(find.text('ส่งออกข้อมูล'), findsOneWidget);
         expect(find.bySemanticsLabel('ส่งออกข้อมูล'), findsOneWidget);
+        expect(find.text('นำเข้าข้อมูล'), findsOneWidget);
         expect(find.text('ซ่อนแท็บ Subscription'), findsOneWidget);
         expect(find.text('เวอร์ชันแอป'), findsOneWidget);
         expect(find.text('1.0.0'), findsOneWidget);
         expect(find.text('ออกจากระบบ'), findsNothing);
+        expect(find.text('ซิงก์ตอนนี้'), findsNothing);
         expect(find.textContaining('@'), findsNothing);
       },
     );
 
+    appTestWidgets('ปุ่มกลับพากลับมาที่ Lens เดิม', (tester) async {
+      await pumpToSpace(tester);
+      await openSettings(tester);
+
+      await tapBack(tester);
+
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(find.byType(SpacePage), findsOneWidget);
+      expect(find.byType(LensNavBar), findsOneWidget);
+    });
+
+    appTestWidgets('ปุ่มย้อนกลับของเครื่องปิดหน้าตั้งค่า', (tester) async {
+      await pumpToSpace(tester);
+      await openSettings(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(find.byType(SpacePage), findsOneWidget);
+    });
+
+    appTestWidgets('เข้าหน้าตั้งค่าแบบจางเข้าตาม motionPage', (tester) async {
+      await pumpToSpace(tester);
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pump();
+      await tester.pump(motionPage ~/ 2);
+
+      final fading = tester.widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.byType(SettingsPage),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(fading.opacity.value, inExclusiveRange(0, 1));
+
+      await tester.pump(motionPage);
+      expect(fading.opacity.value, 1);
+    });
+
+    appTestWidgets('ลดการเคลื่อนไหวแล้วหน้าตั้งค่าขึ้นทันที', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpToSpace(tester);
+
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+      final fading = tester.widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.byType(SettingsPage),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(fading.opacity.value, 1);
+    });
+
     appTestWidgets(
-      'หัวหมวดในแผงตั้งค่าเป็น heading ที่ TalkBack ประกาศได้',
+      'หัวข้อและหัวหมวดในหน้าตั้งค่าเป็น heading ที่ TalkBack ประกาศได้',
       (tester) async {
         final semantics = tester.ensureSemantics();
         await pumpToSpace(tester);
-        await tester.tap(find.byIcon(Icons.tune_rounded));
-        await tester.pumpAndSettle();
+        await openSettings(tester);
 
         // Android ตั้ง isHeading จาก headingLevel เท่านั้น ไม่ดู flag header
+        final title = tester.getSemantics(find.text('ตั้งค่า'));
+        expect(title.getSemanticsData().headingLevel, 1);
         for (final label in ['ข้อมูล', 'การแสดงผล', 'เกี่ยวกับแอป']) {
           final data = tester.getSemantics(find.text(label)).getSemanticsData();
-          expect(data.headingLevel, greaterThan(0), reason: label);
+          expect(data.headingLevel, 2, reason: label);
         }
         semantics.dispose();
       },
@@ -360,17 +455,14 @@ void main() {
       tester,
     ) async {
       await pumpToSpace(tester);
-      await tester.tap(find.byIcon(Icons.tune_rounded));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
 
-      final row = find.text('ซ่อนแท็บ Subscription');
-      await tester.ensureVisible(row);
-      await tester.pumpAndSettle();
-      await tester.tap(row);
-      await tester.pumpAndSettle();
+      await tapOption(tester, find.text('ซ่อนแท็บ Subscription'));
 
       expect(getIt<SubVisibilityCubit>().state, isTrue);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+      await tapBack(tester);
       expect(
         find.descendant(
           of: find.byType(LensNavBar),
@@ -381,23 +473,24 @@ void main() {
     });
 
     appTestWidgets(
-      'อยู่ที่ Sub แล้วซ่อนแท็บ ต้องกลับ Today และแถบล่างเหลือสาม Lens',
-      (
-        tester,
-      ) async {
+      'อยู่ที่ Sub แล้วซ่อนแท็บ หน้าตั้งค่ายังเปิดอยู่ กลับออกมาแล้วเป็น Today',
+      (tester) async {
         await pumpToSpace(tester);
 
         await tester.tap(find.text(Lens.sub.label));
         await tester.pumpAndSettle();
         expect(find.text(Lens.sub.title), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.tune_rounded));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byType(Switch));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byType(Switch));
-        await tester.pumpAndSettle();
+        await openSettings(tester);
+        await tapOption(tester, find.byType(Switch));
 
+        // เปลี่ยนสาขาของ go_router แทนที่ทั้งกอง เปลี่ยนตอนนี้หน้าตั้งค่าจะปิด
+        expect(find.byType(SettingsPage), findsOneWidget);
+        expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+        await tapBack(tester);
+
+        expect(find.byType(SettingsPage), findsNothing);
         expect(find.byType(TodayPage), findsOneWidget);
         for (final lens in [Lens.today, Lens.space, Lens.time]) {
           expect(
@@ -418,17 +511,32 @@ void main() {
       },
     );
 
+    appTestWidgets('ซ่อนแล้วเลิกซ่อนก่อนออก ยังอยู่ที่ Sub', (tester) async {
+      await pumpToSpace(tester);
+      await tester.tap(find.text(Lens.sub.label));
+      await tester.pumpAndSettle();
+
+      await openSettings(tester);
+      await tapOption(tester, find.byType(Switch));
+      await tapOption(tester, find.byType(Switch));
+      await tapBack(tester);
+
+      expect(find.byType(SubPage), findsOneWidget);
+      expect(find.text(Lens.sub.title), findsOneWidget);
+    });
+
     appTestWidgets('เลือกธีมมืดแล้วทั้งแอปเปลี่ยนทันที', (tester) async {
       await pumpToSpace(tester);
 
-      await tester.tap(find.byIcon(Icons.tune_rounded));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('มืด'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
+      await tapOption(tester, find.text('มืด'));
 
-      final t = tokensOf(tester, find.byType(SpacePage));
+      final t = tokensOf(tester, find.byType(SettingsPage));
       expect(t.dark, isTrue);
       expect(t.bg, const Color(0xFF0D0D12));
+
+      await tapBack(tester);
+      expect(tokensOf(tester, find.byType(SpacePage)).dark, isTrue);
     });
   });
 

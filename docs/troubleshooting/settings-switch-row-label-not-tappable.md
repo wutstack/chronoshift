@@ -39,7 +39,7 @@ Regression: `sub_widgets_test.dart` "แตะที่ชื่อหรือ�
 ## ไฟล์ที่เกี่ยวข้อง
 
 - `lib/core/widgets/settings_row.dart`
-- `lib/features/settings/presentation/widgets/settings_sheet.dart`
+- `lib/features/settings/presentation/pages/settings_page.dart` (แผงตั้งค่าแบบ bottom sheet ถูกแทนด้วยหน้าเต็ม `settings_page.dart` ใน notification ticket 03 (2026-12-07) แถวยังเป็น `SettingsRow.toggle`)
 - `test/core/widgets/settings_row_test.dart` (กลุ่ม "แถวสวิตช์")
 - `test/app_test.dart` ("แตะที่ชื่อแถว "ซ่อนแท็บ Subscription" ก็ซ่อน Sub")
 - `docs/done-tickets/pop-bento-tickets/02-today-and-shell-android-smoke.md` ข้อ 8

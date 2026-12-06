@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chronoshifts/core/ownership/active_owner.dart';
+import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/features/auth/domain/auth_session.dart';
 import 'package:chronoshifts/features/auth/domain/auth_user.dart';
@@ -8,8 +9,8 @@ import 'package:chronoshifts/features/auth/domain/repositories/auth_repository.d
 import 'package:chronoshifts/features/auth/domain/repositories/guest_claim_decision_store.dart';
 import 'package:chronoshifts/features/auth/domain/repositories/guest_data_claim_repository.dart';
 import 'package:chronoshifts/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:chronoshifts/features/auth/presentation/widgets/account_card.dart';
 import 'package:chronoshifts/features/auth/presentation/widgets/account_sheet.dart';
-import 'package:chronoshifts/features/auth/presentation/widgets/auth_settings_section.dart';
 import 'package:chronoshifts/features/sync/data/project_sync_service.dart';
 import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:flutter/material.dart';
@@ -132,6 +133,19 @@ class _FakeGuestDataClaims implements GuestDataClaimRepository {
   Future<void> claimAll(String userId) async {}
 }
 
+/// เข้าสู่ระบบค้างจนกว่า [gate] จะจบ
+class _SlowSignInRepository extends _FakeAuthRepository {
+  _SlowSignInRepository(this.gate);
+
+  final Future<void> gate;
+
+  @override
+  Future<AuthSignInOutcome> signInWithGoogle() async {
+    await gate;
+    return AuthSignInOutcome.cancelled;
+  }
+}
+
 class _SlowGuestDataClaims implements GuestDataClaimRepository {
   @override
   Future<GuestDataSummary> inspectGuestData() =>
@@ -145,6 +159,14 @@ const _signedInUser = AppAuthUser(
   id: 'user-a',
   email: 'user@example.com',
   displayName: 'ผู้ใช้ทดสอบ',
+);
+
+/// การ์ดบัญชีกับปุ่มออกจากระบบ แบบที่วางบนหน้าตั้งค่า
+const _accountSettings = SingleChildScrollView(
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [AccountCard(), SignOutButton()],
+  ),
 );
 
 Widget _host(
@@ -379,7 +401,7 @@ void main() {
         repository.emitUser(_signedInUser);
         await Future<void>.delayed(Duration.zero);
       });
-      await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+      await tester.pumpWidget(_host(cubit, _accountSettings));
 
       expect(find.text('เชื่อมข้อมูล Guest'), findsOneWidget);
       expect(owner.isGuest, isTrue);
@@ -445,7 +467,7 @@ void main() {
   ) async {
     repository.emitUser(_signedInUser);
     await tester.pump();
-    await _pumpAuthAtScale(tester, cubit, const AuthSettingsSection());
+    await _pumpAuthAtScale(tester, cubit, _accountSettings);
 
     expect(tester.takeException(), isNull);
     _expectAtLeast48(tester, find.bySemanticsLabel('ออกจากระบบ'));
@@ -464,7 +486,7 @@ void main() {
   testWidgets('Settings requires confirmation before sign out', (tester) async {
     repository.emitUser(_signedInUser);
     await tester.pump();
-    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+    await tester.pumpWidget(_host(cubit, _accountSettings));
 
     expect(find.text('ผู้ใช้ทดสอบ'), findsOneWidget);
     expect(find.text('user@example.com'), findsOneWidget);
@@ -484,12 +506,17 @@ void main() {
     expect(find.text('ผู้ใช้ทดสอบ'), findsOneWidget);
   });
 
-  testWidgets('signed-in Settings can reopen Account and manual sync', (
+  testWidgets('signed-in Settings syncs from the card and reopens Account', (
     tester,
   ) async {
     repository.emitUser(_signedInUser);
     await tester.pump();
-    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+    await tester.pumpWidget(_host(cubit, _accountSettings));
+
+    expect(find.text('ซิงก์ล่าสุด'), findsOneWidget);
+    expect(find.text('ยังไม่เคย'), findsOneWidget);
+    expect(find.text('ซิงก์ตอนนี้'), findsOneWidget);
+    _expectAtLeast48(tester, find.bySemanticsLabel('ซิงก์ตอนนี้'));
 
     expect(find.bySemanticsLabel('บัญชี'), findsOneWidget);
     _expectAtLeast48(tester, find.bySemanticsLabel('บัญชี'));
@@ -497,9 +524,9 @@ void main() {
     await tester.tap(find.bySemanticsLabel('บัญชี'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ซิงก์ล่าสุด ยังไม่เคย'), findsOneWidget);
-    expect(find.text('ซิงก์ตอนนี้'), findsOneWidget);
-    _expectAtLeast48(tester, find.bySemanticsLabel('ซิงก์ตอนนี้'));
+    // แผงบัญชีเดิมที่มีลบบัญชี
+    expect(find.byType(AccountSheet), findsOneWidget);
+    expect(find.text('ลบบัญชี'), findsOneWidget);
   });
 
   testWidgets('sign-out and confirmation controls expose 48px tap targets', (
@@ -507,7 +534,7 @@ void main() {
   ) async {
     repository.emitUser(_signedInUser);
     await tester.pump();
-    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+    await tester.pumpWidget(_host(cubit, _accountSettings));
 
     _expectAtLeast48(tester, find.bySemanticsLabel('ออกจากระบบ'));
     await tester.tap(find.text('ออกจากระบบ'));
@@ -536,7 +563,7 @@ void main() {
   testWidgets('confirmed sign out switches back to Guest', (tester) async {
     repository.emitUser(_signedInUser);
     await tester.pump();
-    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+    await tester.pumpWidget(_host(cubit, _accountSettings));
 
     await tester.tap(find.text('ออกจากระบบ'));
     await tester.pump();
@@ -556,7 +583,7 @@ void main() {
       ..emitUser(_signedInUser)
       ..signOutError = Exception('offline');
     await tester.pump();
-    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+    await tester.pumpWidget(_host(cubit, _accountSettings));
 
     await tester.tap(find.text('ออกจากระบบ'));
     await tester.pump();
@@ -575,7 +602,7 @@ void main() {
   ) async {
     repository.emitSession(const AppAuthSession.offline(_signedInUser));
     await tester.pump();
-    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+    await tester.pumpWidget(_host(cubit, _accountSettings));
 
     expect(owner.userId, 'user-a');
     expect(find.text('ผู้ใช้ทดสอบ'), findsOneWidget);
@@ -590,7 +617,7 @@ void main() {
   ) async {
     repository.emitSession(const AppAuthSession.revoked());
     await tester.pump();
-    await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+    await tester.pumpWidget(_host(cubit, _accountSettings));
 
     expect(owner.isGuest, isTrue);
     expect(
@@ -598,7 +625,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('บัญชี'));
+    await tester.tap(find.bySemanticsLabel('บัญชี'));
     await tester.pumpAndSettle();
     expect(find.text('เข้าสู่ระบบด้วย Google'), findsOneWidget);
     expect(find.textContaining('เซสชันของบัญชีนี้สิ้นสุดแล้ว'), findsOneWidget);
@@ -754,7 +781,7 @@ void main() {
       tester,
     ) async {
       await failInspection(tester);
-      await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+      await tester.pumpWidget(_host(cubit, _accountSettings));
       await tester.pump();
 
       expect(
@@ -863,7 +890,7 @@ void main() {
       final handle = tester.ensureSemantics();
       repository.emitUser(_signedInUser);
       await tester.pump();
-      await tester.pumpWidget(_host(cubit, const AuthSettingsSection()));
+      await tester.pumpWidget(_host(cubit, _accountSettings));
       await tester.tap(find.bySemanticsLabel('ออกจากระบบ'));
       await tester.pumpAndSettle();
 
@@ -1034,7 +1061,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           cubit,
-          const AuthSettingsSection(),
+          _accountSettings,
           textScaler: const TextScaler.linear(2),
         ),
       );
@@ -1094,6 +1121,255 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(longEmail), findsOneWidget);
+    });
+  });
+
+  group('การ์ดบัญชีบนหน้าตั้งค่า', () {
+    testWidgets('Guest มีปุ่มเข้าสู่ระบบ ไม่มีแถวซิงก์และปุ่มออกจากระบบ', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(cubit, _accountSettings));
+
+      expect(find.text('Guest'), findsOneWidget);
+      expect(find.text('เข้าสู่ระบบด้วย Google ได้ตามต้องการ'), findsOneWidget);
+      expect(find.text('เข้าสู่ระบบ'), findsOneWidget);
+      _expectAtLeast48(
+        tester,
+        find.widgetWithText(FilledButton, 'เข้าสู่ระบบ'),
+      );
+      expect(find.text('ซิงก์ตอนนี้'), findsNothing);
+      expect(find.text('ออกจากระบบ'), findsNothing);
+    });
+
+    testWidgets('แตะหัวการ์ดของ Guest เปิดแผงบัญชีเดิม', (tester) async {
+      await tester.pumpWidget(_host(cubit, _accountSettings));
+
+      await tester.tap(find.bySemanticsLabel('บัญชี'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AccountSheet), findsOneWidget);
+      expect(find.text('ใช้แบบ Guest ต่อได้เต็มรูปแบบ'), findsOneWidget);
+    });
+
+    testWidgets('ปุ่มเข้าสู่ระบบเริ่มเข้าสู่ระบบทันที ยกเลิกแล้วบอกในการ์ด', (
+      tester,
+    ) async {
+      repository.signInOutcome = AuthSignInOutcome.cancelled;
+      await tester.pumpWidget(_host(cubit, _accountSettings));
+
+      await tester.tap(find.text('เข้าสู่ระบบ'));
+      await tester.pump();
+
+      expect(find.byType(AccountSheet), findsNothing);
+      expect(find.text('ยกเลิกการเข้าสู่ระบบแล้ว'), findsOneWidget);
+      expect(owner.isGuest, isTrue);
+    });
+
+    testWidgets('เข้าสู่ระบบไม่สำเร็จ บอกเป็นข้อผิดพลาดและกดใหม่ได้', (
+      tester,
+    ) async {
+      repository.signInError = Exception('offline');
+      await tester.pumpWidget(_host(cubit, _accountSettings));
+
+      await tester.tap(find.text('เข้าสู่ระบบ'));
+      await tester.pump();
+
+      expect(
+        find.text('เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.ancestor(
+                of: find.text('เข้าสู่ระบบ'),
+                matching: find.byWidgetPredicate((w) => w is FilledButton),
+              ),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('ระหว่างเข้าสู่ระบบ ปุ่มกดซ้ำไม่ได้', (tester) async {
+      final pending = Completer<void>();
+      final slow = _SlowSignInRepository(pending.future);
+      addTearDown(slow.close);
+      final slowCubit = AuthCubit(slow, owner, claims, decisions);
+      addTearDown(slowCubit.close);
+      await slowCubit.initialize();
+      await tester.pumpWidget(_host(slowCubit, _accountSettings));
+
+      await tester.tap(find.text('เข้าสู่ระบบ'));
+      await tester.pump();
+
+      expect(find.text('กำลังเข้าสู่ระบบ…'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.ancestor(
+                of: find.text('กำลังเข้าสู่ระบบ…'),
+                matching: find.byWidgetPredicate((w) => w is FilledButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      pending.complete();
+      await tester.pump();
+    });
+
+    testWidgets('User: ตัวอักษรแรกบนพื้นทึบสี Space', (tester) async {
+      repository.emitUser(_signedInUser);
+      await tester.pump();
+      await tester.pumpWidget(_host(cubit, _accountSettings));
+
+      final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+      expect(avatar.backgroundColor, spaceAccent.hex);
+      // ตัวแรกนับเป็นกลุ่มอักขระ สระและวรรณยุกต์ติดมาด้วย
+      expect(find.text('ผู้'), findsOneWidget);
+      expect(find.text('ผู้ใช้ทดสอบ'), findsOneWidget);
+      expect(find.text('user@example.com'), findsOneWidget);
+    });
+
+    testWidgets('User ที่มีรูปจาก Google การ์ดยังเป็นตัวอักษรแรกบนสี Space', (
+      tester,
+    ) async {
+      repository.emitUser(
+        const AppAuthUser(
+          id: 'user-a',
+          email: 'user@example.com',
+          displayName: 'ผู้ใช้ทดสอบ',
+          avatarUrl: 'https://example.com/avatar.png',
+        ),
+      );
+      await tester.pump();
+      await tester.pumpWidget(_host(cubit, _accountSettings));
+
+      // รูปของ Google ยังอยู่ในแผงบัญชี การ์ดตามดีไซน์ใช้ตัวอักษรแรก
+      expect(find.byType(Image), findsNothing);
+      final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+      expect(avatar.backgroundColor, spaceAccent.hex);
+    });
+
+    testWidgets('แถวซิงก์บอกทุกสถานะของ SyncCubit', (tester) async {
+      repository.emitUser(_signedInUser);
+      await tester.pump();
+      final pending = Completer<ProjectSyncResult>();
+      final sync = SyncCubit.forTest(() => pending.future);
+      await tester.pumpWidget(
+        _host(cubit, _accountSettings, syncCubit: sync),
+      );
+
+      expect(find.text('ยังไม่เคย'), findsOneWidget);
+      await tester.tap(find.text('ซิงก์ตอนนี้'));
+      await tester.pump();
+      expect(find.text('กำลังซิงก์…'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.ancestor(
+                of: find.text('ซิงก์ตอนนี้'),
+                matching: find.byWidgetPredicate((w) => w is FilledButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      pending.complete(const ProjectSyncResult(rejected: 2, skippedOwner: 0));
+      await tester.pump();
+      final buddhistYear = DateTime.now().year + 543;
+      expect(find.textContaining('$buddhistYear'), findsOneWidget);
+      expect(find.text('กำลังซิงก์…'), findsNothing);
+      expect(find.text('ซิงก์ไม่สำเร็จบางรายการ · 2 รายการ'), findsOneWidget);
+
+      final failing = SyncCubit.forTest(() async => throw Exception('offline'));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _host(cubit, _accountSettings, syncCubit: failing),
+      );
+      await tester.tap(find.text('ซิงก์ตอนนี้'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('ซิงก์ไม่สำเร็จ · ลองอีกครั้ง'), findsOneWidget);
+    });
+
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 1.3)]) {
+      testWidgets('ปุ่มซิงก์อยู่ข้างข้อความเมื่อพอ ไม่พอลงไปข้างล่าง '
+          '$width × $scale', (tester) async {
+        await loadAppFonts();
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = Size(width, 900);
+        addTearDown(tester.view.reset);
+        repository.emitUser(_signedInUser);
+        await tester.pump();
+        final sync = SyncCubit.forTest(
+          () async => const ProjectSyncResult(rejected: 0, skippedOwner: 0),
+        );
+        await tester.pumpWidget(
+          _host(
+            cubit,
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: _accountSettings,
+            ),
+            syncCubit: sync,
+            textScaler: TextScaler.linear(scale),
+          ),
+        );
+        // ซิงก์สำเร็จแล้ววันที่ยาวที่สุด
+        await tester.tap(find.text('ซิงก์ตอนนี้'));
+        await tester.pump();
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        final button = tester.getRect(find.text('ซิงก์ตอนนี้'));
+        final when = tester.getRect(find.text('ซิงก์ล่าสุด'));
+        if (width == 390) {
+          expect(button.left, greaterThan(when.right));
+        } else {
+          expect(button.top, greaterThan(when.bottom));
+        }
+        // วันที่ไม่ถูกบีบจนขึ้นสองบรรทัด
+        final date = tester.renderObject<RenderParagraph>(
+          find.textContaining('${DateTime.now().year + 543}'),
+        );
+        expect(
+          date.getBoxesForSelection(
+            TextSelection(
+              baseOffset: 0,
+              extentOffset: date.text.toPlainText().length,
+            ),
+          ).map((box) => box.top).toSet(),
+          hasLength(1),
+        );
+      });
+    }
+
+    testWidgets('ออกจากระบบไม่สำเร็จ บอกใต้ปุ่ม ไม่ซ้ำในการ์ด', (
+      tester,
+    ) async {
+      repository
+        ..emitUser(_signedInUser)
+        ..signOutError = Exception('offline');
+      await tester.pump();
+      await tester.pumpWidget(_host(cubit, _accountSettings));
+
+      await tester.tap(find.text('ออกจากระบบ'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'ออกจากระบบ'));
+      await tester.pump();
+      await tester.pump();
+
+      final message = find.text('ออกจากระบบไม่สำเร็จ กรุณาลองใหม่');
+      expect(message, findsOneWidget);
+      expect(
+        tester.getRect(message).top,
+        greaterThan(tester.getRect(find.text('ออกจากระบบ')).bottom),
+      );
     });
   });
 }

@@ -27,7 +27,7 @@
 ## ไฟล์ที่เกี่ยวข้อง
 
 - [settings_row.dart](../../lib/core/widgets/settings_row.dart)
-- [auth_settings_section.dart](../../lib/features/auth/presentation/widgets/auth_settings_section.dart)
+- [account_card.dart](../../lib/features/auth/presentation/widgets/account_card.dart) — ปุ่มออกจากระบบท้ายหน้าตั้งค่าใช้คู่สีเดียวกัน (เดิมอยู่ใน `auth_settings_section.dart` ซึ่งถูกลบใน notification ticket 03)
 - [app_theme.dart](../../lib/core/theme/app_theme.dart)
 
 ## การตรวจยืนยัน

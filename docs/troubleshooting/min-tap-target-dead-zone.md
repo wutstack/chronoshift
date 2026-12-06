@@ -38,9 +38,18 @@ Expected: <1>, Actual: <0>
 
 pop-bento ticket 04 เปลี่ยนขอบช่องกรอกเป็น 1.5 แล้วเทสต์ "AppDateField สูงเท่ากันก่อนและหลังมีวันที่" ใน `accessibility_polish_test.dart` ล้ม ปุ่มล้างวันที่สูงเหลือ 47 สาเหตุ: `Container(height: 50, decoration: BoxDecoration(border: …))` นับความหนาของขอบเป็น padding ข้างใน `MinTapTarget` จึงได้พื้นที่ไม่ถึง 48 แก้โดยวาดขอบด้วย `foregroundDecoration` ซึ่งทับด้านบนไม่กินที่ข้างใน ช่องวันเริ่ม/วันจบของตัวเลือกวันที่ใหม่ให้ปุ่มล้างกว้าง 48 แทนระยะขอบขวาด้วยเหตุผลเดียวกัน
 
+## ภาคต่อ 2026-12-07: ช่องหดตามเนื้อเพราะ Align ปล่อยความกว้าง
+
+notification ticket 03 ตัวเลือกธีมสามช่องในหน้าตั้งค่า (`settings_page.dart` `_ThemeOption`) วางใน `Expanded` แต่บน Pixel AVD ช่อง "ตามระบบ" กว้างกว่า "สว่าง" และ "มืด" ทุกช่องหดเท่าชื่อของตัวเอง ทั้งที่ semantics ของแต่ละช่องยังกว้างหนึ่งในสามเท่ากัน (`uiautomator dump`) เทสต์ตอนนั้นไม่ได้วัดความกว้าง
+
+สาเหตุที่ยืนยัน: `MinTapTarget` ห่อลูกด้วย `Align(widthFactor: 1, heightFactor: 1)` ซึ่งส่งข้อจำกัดแบบหลวมให้ลูก `Container` ที่ข้างในเป็น `Column` (ไอคอนบนชื่อ) จึงกว้างเท่าเนื้อ แบบเดิมของแผงตั้งค่าไม่เจอเพราะข้างในเป็น `Row` ซึ่งยืดเต็มแนวนอนเอง
+
+แก้: ให้ `Container` ของช่องขอ `width: double.infinity` เอง ไม่ได้แก้ `MinTapTarget` เพราะปุ่มเล็กอื่นทั้งแอปพึ่งการจัดกลางของมัน Regression: `settings_page_test.dart` "สามช่องกว้างเท่ากันเต็มแถว ไม่หดตามความยาวชื่อ" ก่อนแก้แดง (50.4 กับ 76.1) หลังแก้ผ่าน ตรวจบน AVD build ใหม่แล้วสามช่องเท่ากัน
+
 ## ไฟล์ที่เกี่ยวข้อง
 
 - [min_tap_target.dart](../../lib/core/widgets/min_tap_target.dart)
+- [settings_page.dart](../../lib/features/settings/presentation/pages/settings_page.dart)
 - [app_date_field.dart](../../lib/core/widgets/app_date_field.dart)
 - [task_card.dart](../../lib/features/space/presentation/widgets/task_card.dart)
 - [accessibility_polish_test.dart](../../test/accessibility_polish_test.dart)

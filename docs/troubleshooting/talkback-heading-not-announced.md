@@ -69,7 +69,7 @@ Semantics(
 
 ## ไฟล์ที่เกี่ยวข้อง
 
-- [settings_sheet.dart](../../lib/features/settings/presentation/widgets/settings_sheet.dart)
+- [settings_page.dart](../../lib/features/settings/presentation/pages/settings_page.dart) — แผงตั้งค่าแบบ bottom sheet ถูกแทนด้วยหน้าเต็ม `settings_page.dart` ใน notification ticket 03 (2026-12-07) หัวข้อ "ตั้งค่า" เป็น `headingLevel: 1` หัวหมวดเป็น 2
 - [delete_account_sheet.dart](../../lib/features/auth/presentation/widgets/delete_account_sheet.dart)
 - [app_test.dart](../../test/app_test.dart)
 - [delete_account_widgets_test.dart](../../test/features/auth/presentation/delete_account_widgets_test.dart)

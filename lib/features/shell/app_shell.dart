@@ -11,7 +11,7 @@ import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/reminders/domain/reminder.dart';
 import 'package:chronoshifts/features/reminders/presentation/reminder_tap_cubit.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
-import 'package:chronoshifts/features/settings/presentation/widgets/settings_sheet.dart';
+import 'package:chronoshifts/features/settings/presentation/pages/settings_page.dart';
 import 'package:chronoshifts/features/shell/add_dispatch.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
@@ -83,6 +83,31 @@ class _AppShellState extends State<AppShell>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // isCurrentOf แจ้งทุกครั้งที่หน้านี้ขึ้นมาอยู่บนสุดหรือถูกทับ
+    _route = ModalRoute.of(context);
+    if (ModalRoute.isCurrentOf(context) ?? true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _leaveHiddenSub();
+      });
+    }
+  }
+
+  ModalRoute<Object?>? _route;
+
+  /// ซ่อน Sub ขณะอยู่ที่ Sub ต้องกลับ Today
+  ///
+  /// ถ้าหน้าตั้งค่าเปิดทับอยู่ รอจนปิดก่อน การเปลี่ยนสาขาของ go_router แทนที่
+  /// เส้นทางทั้งกอง หน้าตั้งค่าที่ผู้ใช้กำลังใช้จะถูกปิดไปด้วย
+  void _leaveHiddenSub() {
+    if (!(_route?.isCurrent ?? true)) return;
+    if (!context.read<SubVisibilityCubit>().state) return;
+    if (widget.navigationShell.currentIndex != Lens.sub.index) return;
+    widget.navigationShell.goBranch(Lens.today.index);
+  }
+
+  @override
   void didUpdateWidget(AppShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     // ดักที่นี่ ไม่ใช่ตอนแตะแถบล่าง เพราะ Lens เปลี่ยนได้จากที่อื่นด้วย เช่น
@@ -137,11 +162,7 @@ class _AppShellState extends State<AppShell>
       listeners: [
         BlocListener<SubVisibilityCubit, bool>(
           listenWhen: (previous, current) => !previous && current,
-          listener: (context, hidden) {
-            if (hidden && navigationShell.currentIndex == Lens.sub.index) {
-              navigationShell.goBranch(Lens.today.index);
-            }
-          },
+          listener: (context, hidden) => _leaveHiddenSub(),
         ),
         // นาฬิกาของ Today คือนาฬิกาตัวเดียวที่เดินทุกนาทีและอ่านใหม่ตอนแอป
         // กลับมา ข้ามวันเมื่อไหร่ มุมมองวันของ Time ต้องรู้ด้วย
@@ -427,7 +448,7 @@ class _AddProjectChip extends StatelessWidget {
   }
 }
 
-/// ปุ่มเปิดแผงตั้งค่าและบัญชี มุมขวาบนของทุก Lens
+/// ปุ่มเปิดหน้าตั้งค่า มุมขวาบนของทุก Lens
 class _SettingsButton extends StatelessWidget {
   const _SettingsButton();
 
@@ -443,7 +464,7 @@ class _SettingsButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () {
           hapticSelect(context);
-          unawaited(openSettingsSheet(context));
+          openSettings(context);
         },
         child: MinTapTarget(
           child: Container(

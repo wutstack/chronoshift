@@ -3,7 +3,7 @@ import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:flutter/material.dart';
 
-/// แถวในแผงตั้งค่า: ไอคอน ชื่อ คำอธิบาย และของท้ายแถว
+/// แถวในหน้าตั้งค่าและแผงบัญชี: ไอคอน ชื่อ คำอธิบาย และของท้ายแถว
 ///
 /// ไม่ส่ง [onTap] และไม่ [busy] = แถวเฉย ๆ ของท้ายแถวกดได้เอง
 /// แถวที่เป็นสวิตช์ใช้ [SettingsRow.toggle] ซึ่งแตะได้ทั้งแถว
@@ -69,6 +69,9 @@ class SettingsRow extends StatelessWidget {
 
   static const _iconWithTrailingMinWidth = 200.0;
 
+  /// กล่องไอคอนหน้าแถว
+  static const iconTileSize = 40.0;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -95,19 +98,19 @@ class SettingsRow extends StatelessWidget {
         children: [
           if (showIcon) ...[
             Container(
-              width: 36,
-              height: 36,
+              width: iconTileSize,
+              height: iconTileSize,
               decoration: BoxDecoration(
-                color: danger ? t.statusOverdueBg : t.inset,
-                borderRadius: BorderRadius.circular(radiusInput),
+                color: danger ? t.statusOverdueBg : t.sunk,
+                borderRadius: BorderRadius.circular(radiusIconTile),
               ),
               child: Icon(
                 icon,
-                size: 18,
-                color: danger ? t.statusOverdueFg : t.ink2,
+                size: 20,
+                color: danger ? t.statusOverdueFg : t.ink,
               ),
             ),
-            const SizedBox(width: 13),
+            const SizedBox(width: 14),
           ],
           Expanded(
             child: Column(
@@ -116,15 +119,15 @@ class SettingsRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: text.bodyMedium!.copyWith(
+                  style: text.bodyLarge!.copyWith(
                     color: danger ? t.statusOverdueFg : t.ink,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 1),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: text.labelSmall!.copyWith(color: t.ink2),
+                    style: text.bodySmall!.copyWith(color: t.ink2),
                   ),
                 ],
               ],
