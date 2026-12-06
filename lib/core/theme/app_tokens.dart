@@ -3,7 +3,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:flutter/material.dart';
 
 // ── Pop Bento (ADR-0009) ────────────────────────────────────────
-// ค่าทั้งหมดมาจาก `docs/pop-bento-tickets/spec.md` หัวข้อ Theme ดีไซน์อนุมัติแล้ว
+// ค่าทั้งหมดมาจาก `docs/done-tickets/pop-bento-tickets/spec.md` หัวข้อ Theme ดีไซน์อนุมัติแล้ว
 // แทนทิศทางชั่วคราวของ today-tickets/04 (ADR-0008) — แก้หน้าตาที่นี่และใน
 // app_theme.dart / app_palette.dart ไม่ใช่ในวิดเจ็ต
 

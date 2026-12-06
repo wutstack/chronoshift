@@ -4,7 +4,7 @@ import 'package:chronoshifts/features/time/domain/entities/event.dart';
 /// ช่วงที่ตารางรายชั่วโมงของมุมมองนัดหมายวาดเป็นอย่างน้อย
 ///
 /// วันที่นัดเช้ากว่าหรือดึกกว่านี้ ตารางขยายถึงชั่วโมงของนัดนั้น
-/// (`docs/pop-bento-tickets/spec.md` หัวข้อ Time)
+/// (`docs/done-tickets/pop-bento-tickets/spec.md` หัวข้อ Time)
 const BusySpan hourGridMinimum = (
   from: Duration(hours: 8),
   to: Duration(hours: 18),

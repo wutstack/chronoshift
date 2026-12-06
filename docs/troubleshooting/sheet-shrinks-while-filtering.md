@@ -14,7 +14,7 @@
 
 ## หลักฐาน
 
-`uiautomator dump` ก่อนแก้: หัว "เลือกไอคอน" ย้ายจากด้านบนของจอลงมาเกือบครึ่งจอหลังพิมพ์ (ภาพหน้าจอใน smoke ข้อ 4 ของ `docs/pop-bento-tickets/11-service-icon-ui-and-sub-form-android-smoke.md`) หลังแก้หัวอยู่ `[54,382][1082,472]` ทั้งก่อนและหลังพิมพ์
+`uiautomator dump` ก่อนแก้: หัว "เลือกไอคอน" ย้ายจากด้านบนของจอลงมาเกือบครึ่งจอหลังพิมพ์ (ภาพหน้าจอใน smoke ข้อ 4 ของ `docs/done-tickets/pop-bento-tickets/11-service-icon-ui-and-sub-form-android-smoke.md`) หลังแก้หัวอยู่ `[54,382][1082,472]` ทั้งก่อนและหลังพิมพ์
 
 ## สาเหตุ
 

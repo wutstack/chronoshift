@@ -64,7 +64,7 @@ grep -n "SeekBars only announce" ~/fvm/versions/<version>/engine/src/flutter/she
 ## ไฟล์ที่เกี่ยวข้อง
 
 - `lib/features/space/presentation/widgets/project_color_picker.dart` (`_HueSlider`)
-- [04-forms-and-date-picker-android-smoke.md](../pop-bento-tickets/04-forms-and-date-picker-android-smoke.md) ข้อ 10 และข้อสังเกตท้ายผล
+- [04-forms-and-date-picker-android-smoke.md](../done-tickets/pop-bento-tickets/04-forms-and-date-picker-android-smoke.md) ข้อ 10 และข้อสังเกตท้ายผล
 - [Screen reader ไม่เห็นปุ่ม](screen-reader-misses-buttons.md) — เรื่อง semantics ซ้อนกันที่ทำให้อ่านผิด ซึ่งไม่ใช่สาเหตุของเคสนี้
 
 ## การตรวจยืนยัน

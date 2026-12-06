@@ -42,7 +42,7 @@ Regression: `sub_widgets_test.dart` "แตะที่ชื่อหรือ�
 - `lib/features/settings/presentation/widgets/settings_sheet.dart`
 - `test/core/widgets/settings_row_test.dart` (กลุ่ม "แถวสวิตช์")
 - `test/app_test.dart` ("แตะที่ชื่อแถว "ซ่อนแท็บ Subscription" ก็ซ่อน Sub")
-- `docs/pop-bento-tickets/02-today-and-shell-android-smoke.md` ข้อ 8
+- `docs/done-tickets/pop-bento-tickets/02-today-and-shell-android-smoke.md` ข้อ 8
 
 ## การตรวจยืนยัน
 

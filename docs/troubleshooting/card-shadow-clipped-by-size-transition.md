@@ -37,7 +37,7 @@
 ## ไฟล์ที่เกี่ยวข้อง
 
 - `lib/features/today/presentation/widgets/today_sections.dart` (`_CollapsingRow`, `TodayChargeList`)
-- `docs/pop-bento-tickets/02-today-and-shell-android-smoke.md`
+- `docs/done-tickets/pop-bento-tickets/02-today-and-shell-android-smoke.md`
 
 ## การตรวจยืนยัน
 

@@ -8,7 +8,7 @@
 
 - Automated verification: ผ่าน (ดูหลักฐานใน ticket)
 - Manual Android smoke: **PASS — 2026-12-06**
-- **ข้อมูลในแอปบน AVD หายระหว่างรอบนี้** (ไม่เกี่ยวกับโค้ดของ ticket): `flutter run --profile` ที่ใช้วัดเฟรมถอนแอป release เดิมทิ้งเองเพราะ version code ต่ำกว่า ข้อมูล Guest ของ smoke รอบก่อน ๆ หายหมด ไม่มีสำเนา ([ข้อ 4 ของข้อจำกัด AVD](../troubleshooting/avd-smoke-device-quirks.md)) ในเครื่องยังมี `Download/today-seed.json` (รุ่น 1 จาก 2026-12-04: 2 โปรเจกต์ 4 งาน 3 นัด 3 บริการ) ถ้าต้องการนำเข้ากลับ
+- **ข้อมูลในแอปบน AVD หายระหว่างรอบนี้** (ไม่เกี่ยวกับโค้ดของ ticket): `flutter run --profile` ที่ใช้วัดเฟรมถอนแอป release เดิมทิ้งเองเพราะ version code ต่ำกว่า ข้อมูล Guest ของ smoke รอบก่อน ๆ หายหมด ไม่มีสำเนา ([ข้อ 4 ของข้อจำกัด AVD](../../troubleshooting/avd-smoke-device-quirks.md)) ในเครื่องยังมี `Download/today-seed.json` (รุ่น 1 จาก 2026-12-04: 2 โปรเจกต์ 4 งาน 3 นัด 3 บริการ) ถ้าต้องการนำเข้ากลับ
 
 ## สรุปผลรอบ 2026-12-06
 

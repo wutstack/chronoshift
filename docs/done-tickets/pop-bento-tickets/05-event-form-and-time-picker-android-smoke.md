@@ -2,7 +2,7 @@
 
 ใช้ตรวจ ticket 05 บน Android หลัง automated verification ผ่านแล้ว สิ่งที่เทสต์อัตโนมัติพิสูจน์แทนไม่ได้คือการลากวงล้อด้วยนิ้วจริง การสั่นของเครื่อง หน้าตาที่วาดจริงจาก APK (แถบตาราง กล่องเตือน การสั่นของกล่อง) ตัวอักษรขยายแบบไม่เป็นเส้นตรงของ Android 14+ และเสียงที่ TalkBack อ่านจริง
 
-> Source of truth: [05-event-form-and-time-picker.md](05-event-form-and-time-picker.md), [spec.md](spec.md) หัวข้อฟอร์มและตัวเลือก, [ADR-0009](../adr/0009-pop-bento-design.md)
+> Source of truth: [05-event-form-and-time-picker.md](05-event-form-and-time-picker.md), [spec.md](spec.md) หัวข้อฟอร์มและตัวเลือก, [ADR-0009](../../adr/0009-pop-bento-design.md)
 
 ## สถานะ
 
@@ -13,7 +13,7 @@
 
 - อุปกรณ์: AVD `Pixel_10_Pro` (`sdk_gphone64_x86_64`) Android 16, 1280×2856 density 480, TalkBack 16.0.0 เป็น Guest ข้อมูลทดสอบชุดเดิม (โปรเจกต์ ChronoShift, Pitch Q1, DoD Project) วันที่ในเครื่องคืออาทิตย์ 6 ธ.ค. 2569 สร้างนัดทดสอบ "Standup" 09:00–10:00 (ChronoShift ออนไลน์) แล้วลบทิ้งหลังตรวจ
 - build: working tree บน branch `pop-bento` (ต่อจาก `bd0c942`) `flutter build apk --release --split-per-abi --target-platform android-x64 --dart-define-from-file=dart_defines.local.json` (24.3MB) build ใหม่สองรอบหลังแก้จุดที่เจอ
-- ขับด้วย `adb shell input tap` / `input swipe` (ลากวงล้อด้วย swipe ช้า 900–1200ms) อ่านค่าจาก `uiautomator dump` และภาพหน้าจอ พิมพ์ชื่อด้วย `input text` (ภาษาอังกฤษ) การสั่นของเครื่องอ่านจาก `dumpsys vibrator_manager` (Recent vibrations: `performHapticFeedback(constant=4)` = selectionClick, `constant=3` = mediumImpact) TalkBack ใช้วิธีใน [ขับ TalkBack ผ่าน adb](../troubleshooting/driving-talkback-over-adb.md)
+- ขับด้วย `adb shell input tap` / `input swipe` (ลากวงล้อด้วย swipe ช้า 900–1200ms) อ่านค่าจาก `uiautomator dump` และภาพหน้าจอ พิมพ์ชื่อด้วย `input text` (ภาษาอังกฤษ) การสั่นของเครื่องอ่านจาก `dumpsys vibrator_manager` (Recent vibrations: `performHapticFeedback(constant=4)` = selectionClick, `constant=3` = mediumImpact) TalkBack ใช้วิธีใน [ขับ TalkBack ผ่าน adb](../../troubleshooting/driving-talkback-over-adb.md)
 
 | # | ผล | หลักฐาน |
 | --- | --- | --- |
@@ -25,8 +25,8 @@
 | 6 | FAIL → PASS | แก้ Standup ที่ชนอยู่แล้ว: เปิดมามีกล่องเตือน ไม่มีการสั่นใหม่ใน `vibrator_manager` มีปุ่มลบ แถวปุ่ม ลบ + "ปรับเวลา" + "บันทึกซ้อน" ไม่ถูกย่อ · รอบแรกข้อความเป็น "ชนกับ “Client” 10:00–11:00 ทับกัน 30 นาที" ซึ่งอ่านไม่ออกว่า 09:00–10:00 ทับ 10:00–11:00 ตรงไหน (ทับเพราะเวลาเดินทางของ Client) ภาพบนแถบบอกได้แต่ screen reader ได้แค่ข้อความ แก้ให้ต่อท้าย "รวมเวลาเดินทาง" เมื่อเวลาเดินทางทำให้ทับเพิ่ม ทั้งในกล่องเตือนและในตัวเลือก (`overlapIncludesTravel` ชั้น domain) |
 | 7 | PASS | ออนไลน์มีช่องลิงก์ประชุม ออนไซต์มี "ล็อกเวลาเดินทาง · นาทีก่อนนัด" ปุ่ม ไม่เผื่อ / 15 / 30 (เลือกอยู่) / 45 / 60 ช่องกรอก "30 นาที" และ "ต้องออกเดินทาง 08:30" |
 | 8 | PASS | ธีมมืด (แอปตั้ง "มืด"): ฟอร์มตอนชน กล่องเตือน แถบเวลาเดินทางเส้นประ ตัวเลือกเวลา ตรง artboard "เพิ่มนัดหมาย · ตอนเวลาชน" และ "เลือกเวลา" ข้อความเตือนตัดบรรทัดที่รอยต่อคำ "รวม / เวลาเดินทาง" |
-| 9 | FAIL → PASS | `font_scale 1.3` + `wm density 640` (320dp) ธีมมืด: ฟอร์มไม่ล้น แถบปุ่มตอนชนซ้อน ลบ + "ปรับเวลา" แถวบน "บันทึกซ้อน" เต็มความกว้างแถวล่าง คำไม่ถูกย่อ ตัวเลือกเวลา วงล้อ ปุ่มความยาวขึ้นบรรทัดใหม่ทั้งปุ่ม แถบตาราง ไม่ล้น · รอบแรกช่องเวลาเริ่มหักเป็น "09:0" / "0" เพราะตอนวัดว่าพอวางคู่ไม่ได้นับขอบหนา 2 ([เคส](../troubleshooting/fit-check-ignores-border.md)) build ใหม่แล้วช่องซ้อนกัน "เวลาจบ · 1 ชม." เวลาอยู่บรรทัดเดียว |
-| 10 | PASS | TalkBack: ช่องเวลา "เวลาเริ่ม 11:00 · Button" ในตัวเลือก "selected. เวลาเริ่ม 11:00 · Button" วงล้อ "11, ชั่วโมง · 11, ชั่วโมง · Slider · "Swipe up" or "Swipe down" to adjust" และ "00, นาที" (อ่านซ้ำตามข้อจำกัดของ engine ใน [เคส](../troubleshooting/talkback-slider-announced-twice.md)) ปุ่ม "selected. ระยะเวลา 1 ชม. · Button" ข้อความ "ชนกับ “Client” 30 นาที รวมเวลาเดินทาง" ปุ่มยืนยัน "ใช้ 11:00–12:00 · Button" สลับเป็นออนไซต์จนชน TalkBack อ่านกล่องเตือนเองทันที "เวลานี้ทับกับนัดเดิม / ชนกับ “Client” 10:00–11:00 ทับกัน 30 นาที รวมเวลาเดินทาง" |
+| 9 | FAIL → PASS | `font_scale 1.3` + `wm density 640` (320dp) ธีมมืด: ฟอร์มไม่ล้น แถบปุ่มตอนชนซ้อน ลบ + "ปรับเวลา" แถวบน "บันทึกซ้อน" เต็มความกว้างแถวล่าง คำไม่ถูกย่อ ตัวเลือกเวลา วงล้อ ปุ่มความยาวขึ้นบรรทัดใหม่ทั้งปุ่ม แถบตาราง ไม่ล้น · รอบแรกช่องเวลาเริ่มหักเป็น "09:0" / "0" เพราะตอนวัดว่าพอวางคู่ไม่ได้นับขอบหนา 2 ([เคส](../../troubleshooting/fit-check-ignores-border.md)) build ใหม่แล้วช่องซ้อนกัน "เวลาจบ · 1 ชม." เวลาอยู่บรรทัดเดียว |
+| 10 | PASS | TalkBack: ช่องเวลา "เวลาเริ่ม 11:00 · Button" ในตัวเลือก "selected. เวลาเริ่ม 11:00 · Button" วงล้อ "11, ชั่วโมง · 11, ชั่วโมง · Slider · "Swipe up" or "Swipe down" to adjust" และ "00, นาที" (อ่านซ้ำตามข้อจำกัดของ engine ใน [เคส](../../troubleshooting/talkback-slider-announced-twice.md)) ปุ่ม "selected. ระยะเวลา 1 ชม. · Button" ข้อความ "ชนกับ “Client” 30 นาที รวมเวลาเดินทาง" ปุ่มยืนยัน "ใช้ 11:00–12:00 · Button" สลับเป็นออนไซต์จนชน TalkBack อ่านกล่องเตือนเองทันที "เวลานี้ทับกับนัดเดิม / ชนกับ “Client” 10:00–11:00 ทับกัน 30 นาที รวมเวลาเดินทาง" |
 | 11 | PASS | ภาพเคลื่อนไหวทั้งสามค่าเป็น 0 สลับให้ชน ภาพที่จับทันทีกล่องอยู่ตำแหน่งปกติ จำนวนการสั่นของแอปใน `vibrator_manager` ก่อนและหลังเท่ากัน (39 = 39) |
 
 ## คืนค่าเครื่องหลังตรวจ

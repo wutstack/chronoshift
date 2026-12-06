@@ -40,7 +40,7 @@
 
 - `lib/core/widgets/app_time_picker.dart` (`TimeRangeTiles`, `_TimeTile`)
 - `test/ui_regression_test.dart` กลุ่ม "ฟอร์มงาน โปรเจกต์ และตัวเลือกวันที่ด้วยฟอนต์จริง"
-- [05-event-form-and-time-picker-android-smoke.md](../pop-bento-tickets/05-event-form-and-time-picker-android-smoke.md)
+- [05-event-form-and-time-picker-android-smoke.md](../done-tickets/pop-bento-tickets/05-event-form-and-time-picker-android-smoke.md)
 - [เกณฑ์จอกว้างพอไหมไม่ทำงานเมื่อตัวอักษรขยายไม่เป็นเส้นตรง](nonlinear-font-scale-layout-thresholds.md)
 
 ## การตรวจยืนยัน

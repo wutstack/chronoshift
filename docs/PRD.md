@@ -105,7 +105,7 @@ ChronoShift รวมสามอย่างนี้ในแอปเดี�
 | Time (ไทม์ไลน์ / วันนี้ / นัดหมาย) | มี | รวม Conflict, Travel block |
 | Sub (บริการรายรอบ + สรุป) | มี | ซ่อน/แสดงได้จากตั้งค่า |
 | Shell + Lens nav + splash | มี | go_router StatefulShell |
-| Today (หน้าแรก) + ปรับหน้าตา | มีครบแล้ว (ticket 01–04) | หน้าตาที่ใช้อยู่เป็นทิศทางชั่วคราว ดีไซน์ใหม่ Pop Bento อนุมัติแล้ว รอทำตาม `docs/pop-bento-tickets/` — ADR-0008, ADR-0009 |
+| Today (หน้าแรก) + ปรับหน้าตา | มีครบแล้ว (ticket 01–04) | หน้าตาเป็นดีไซน์ Pop Bento แล้ว ทำครบตาม `docs/done-tickets/pop-bento-tickets/` (13 ใบ merge เข้า `main` 2026-12-06) — ADR-0008, ADR-0009 |
 | Theme สว่าง/มืด | มี | shared_preferences |
 | Auth Google + Guest/User | มี | Supabase Auth |
 | Sync | มีในโค้ด | ต้องยืนยันขอบเขตกับสเปกเฟส 2 |
@@ -150,7 +150,7 @@ ChronoShift รวมสามอย่างนี้ในแอปเดี�
 
 ### 6.3 Time
 
-1. มุมมองย่อย: **ไทม์ไลน์ | วันนี้ | นัดหมาย** (ค่าเริ่มต้น: นัดหมาย) และ **ปฏิทิน** ที่จะเพิ่มใน `docs/pop-bento-tickets/` ticket 08  
+1. มุมมองย่อย: **ไทม์ไลน์ | วันนี้ | นัดหมาย** (ค่าเริ่มต้น: นัดหมาย) และ **ปฏิทิน** ที่เพิ่มแล้วใน `docs/done-tickets/pop-bento-tickets/` ticket 08  
 2. วันนี้ / นัดหมาย ใช้วันที่เลือกชุดเดียวกัน; แตะ “วันนี้” กลับวันที่ปัจจุบันได้แล้วยังเลื่อนวันได้  
 3. สร้าง/แก้ Event; เตือน Conflict; เปิดลิงก์ประชุมด้วย url_launcher  
 4. Travel block นับเป็นเวลาไม่ว่างตอนตรวจ Conflict  
