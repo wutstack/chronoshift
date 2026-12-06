@@ -18,6 +18,56 @@ void main() {
     });
   });
 
+  group('fitsInDay', () {
+    test('จบก่อนหรือตรง 23:59 ได้', () {
+      expect(
+        fitsInDay(const Duration(hours: 22), const Duration(hours: 1)),
+        isTrue,
+      );
+      expect(
+        fitsInDay(
+          const Duration(hours: 23, minutes: 29),
+          const Duration(minutes: 30),
+        ),
+        isTrue,
+      );
+    });
+
+    test('ข้ามเที่ยงคืนไม่ได้ ไม่ตัดให้สั้นลงเงียบ ๆ', () {
+      expect(
+        fitsInDay(
+          const Duration(hours: 23, minutes: 30),
+          const Duration(minutes: 30),
+        ),
+        isFalse,
+      );
+      expect(
+        fitsInDay(const Duration(hours: 23), const Duration(hours: 2)),
+        isFalse,
+      );
+    });
+  });
+
+  group('wheelMinutes', () {
+    test('ทีละ 5 นาที 12 ค่า', () {
+      expect(wheelMinutes(const []), [
+        0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, //
+      ]);
+    });
+
+    test('นาทีเดิมที่ไม่ลงทีละ 5 อยู่ในรายการ ไม่ถูกปัด เรียงตามลำดับ', () {
+      final minutes = wheelMinutes(const [7, 59]);
+
+      expect(minutes, containsAllInOrder([5, 7, 10]));
+      expect(minutes.last, 59);
+      expect(minutes, hasLength(14));
+    });
+
+    test('นาทีที่ลงทีละ 5 อยู่แล้วไม่ซ้ำ และค่านอกช่วงถูกทิ้ง', () {
+      expect(wheelMinutes(const [10, 10, 60, -5]), hasLength(12));
+    });
+  });
+
   group('formatDayLength', () {
     test('ใช้คำที่สั้นที่สุดที่ยังอ่านรู้เรื่อง', () {
       expect(formatDayLength(const Duration(minutes: 30)), '30 นาที');

@@ -129,6 +129,146 @@ void main() {
     });
   });
 
+  group('overlapMinutes', () {
+    test('นับเฉพาะช่วงที่ทับกัน', () {
+      expect(
+        overlapMinutes(
+          (from: at(10, 30), to: at(12)),
+          (from: at(11, 30), to: at(12, 30)),
+        ),
+        30,
+      );
+    });
+
+    test('ช่วงหนึ่งอยู่ในอีกช่วงทั้งอัน ได้ความยาวของช่วงที่สั้นกว่า', () {
+      expect(
+        overlapMinutes((from: at(9), to: at(12)), (from: at(10), to: at(11))),
+        60,
+      );
+    });
+
+    test('ต่อกันพอดีหรือห่างกันได้ศูนย์', () {
+      expect(
+        overlapMinutes((from: at(9), to: at(10)), (from: at(10), to: at(11))),
+        0,
+      );
+      expect(
+        overlapMinutes((from: at(9), to: at(10)), (from: at(13), to: at(14))),
+        0,
+      );
+    });
+
+    test('นับเวลาเดินทางด้วย เพราะรับช่วงไม่ว่างมา', () {
+      final onsite = event(
+        id: 'a',
+        start: at(10),
+        end: at(11),
+        kind: EventKind.onsite,
+      );
+      expect(overlapMinutes((from: at(9), to: at(9, 45)), onsite.busy), 15);
+    });
+  });
+
+  group('overlapIncludesTravel', () {
+    test('เวลานัดจริงทับกันเท่ากับช่วงไม่ว่าง ไม่ต้องบอกเรื่องเวลาเดินทาง', () {
+      final other = event(id: 'a', start: at(9), end: at(10));
+      expect(
+        overlapIncludesTravel(
+          start: at(9, 30),
+          end: at(10, 30),
+          busy: (from: at(9, 30), to: at(10, 30)),
+          other: other,
+        ),
+        isFalse,
+      );
+    });
+
+    test('ทับเพราะเวลาเดินทางของนัดเดิม', () {
+      final other = event(
+        id: 'a',
+        start: at(10),
+        end: at(11),
+        kind: EventKind.onsite,
+      );
+      expect(
+        overlapIncludesTravel(
+          start: at(9),
+          end: at(10),
+          busy: (from: at(9), to: at(10)),
+          other: other,
+        ),
+        isTrue,
+      );
+    });
+
+    test('ทับเพราะเวลาเดินทางของนัดนี้ บางส่วนก็นับ', () {
+      final other = event(id: 'a', start: at(8), end: at(9, 15));
+      expect(
+        overlapIncludesTravel(
+          start: at(9),
+          end: at(10),
+          busy: (from: at(8, 30), to: at(10)),
+          other: other,
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('scheduleWindow', () {
+    test('วันที่นัดอยู่ในช่วงขั้นต่ำ วาด 08:00–16:00', () {
+      expect(
+        scheduleWindow([(from: at(10), to: at(11))], atLeast: scheduleMinimum),
+        (from: at(8), to: at(16)),
+      );
+    });
+
+    test('ขยายเป็นเต็มชั่วโมงให้ครอบนัดที่เช้ากว่าหรือดึกกว่า', () {
+      expect(
+        scheduleWindow([
+          (from: at(6, 30), to: at(7)),
+          (from: at(17), to: at(18, 15)),
+        ], atLeast: scheduleMinimum),
+        (from: at(6), to: at(19)),
+      );
+    });
+
+    test('ไม่มีขั้นต่ำ วาดแค่ชั่วโมงที่ครอบช่วงทั้งหมด', () {
+      expect(
+        scheduleWindow([
+          (from: at(10, 30), to: at(12)),
+          (from: at(11, 30), to: at(12, 30)),
+        ]),
+        (from: at(10), to: at(13)),
+      );
+    });
+
+    test('ไม่เลยขอบของวัน แม้เวลาเดินทางเริ่มก่อนเที่ยงคืน', () {
+      expect(
+        scheduleWindow([
+          (from: const Duration(minutes: -30), to: at(0, 30)),
+          (from: at(23), to: at(23, 59)),
+        ]),
+        (from: Duration.zero, to: at(24)),
+      );
+    });
+
+    test('นัดยาวศูนย์นาทีก็ยังได้ช่วงหนึ่งชั่วโมง', () {
+      expect(
+        scheduleWindow([(from: at(10), to: at(10))]),
+        (from: at(10), to: at(11)),
+      );
+      expect(
+        scheduleWindow([(from: at(23, 59), to: at(23, 59))]),
+        (from: at(23), to: at(24)),
+      );
+    });
+
+    test('ไม่มีช่วงอะไรเลยโยน', () {
+      expect(() => scheduleWindow(const []), throwsArgumentError);
+    });
+  });
+
   group('findConflict', () {
     test('เวลาว่าง คืน null', () {
       expect(

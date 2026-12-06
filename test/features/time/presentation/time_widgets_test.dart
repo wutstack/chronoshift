@@ -25,6 +25,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../helpers/app_widget_fixture.dart';
 import '../../../helpers/date_picker_helpers.dart';
+import '../../../helpers/time_picker_helpers.dart';
 
 /// เปิดแอปแล้วสลับไป Lens Time
 Future<void> pumpToTime(
@@ -96,9 +97,9 @@ Future<void> openEventForm(WidgetTester tester, String title) async {
 
 /// กดบันทึกแล้วรอจนสุดทาง
 ///
-/// การบันทึกนัดต้องอ่านฐานข้อมูลเพื่อตรวจนัดชนก่อน ซึ่งเป็น future ที่ไม่ได้
-/// ผูกกับเฟรม — `pumpAndSettle` จบทันทีเมื่อไม่มีเฟรมค้าง จึงกลับมาตั้งแต่ยัง
-/// ไม่ได้คำตอบและฟอร์มยังไม่ทันปิด ต้องหมุนคิวเพิ่มให้มันเดินจนจบ
+/// การเขียนนัดลงฐานข้อมูลเป็น future ที่ไม่ได้ผูกกับเฟรม — `pumpAndSettle`
+/// จบทันทีเมื่อไม่มีเฟรมค้าง จึงกลับมาตั้งแต่นัดยังไม่ถูกเขียน ต้องหมุนคิว
+/// เพิ่มให้มันเดินจนจบ
 Future<void> tapSave(WidgetTester tester, [String label = 'บันทึก']) async {
   await tester.tap(find.text(label));
   // runAsync ปล่อยให้ future ของจริงเดินในโซนปกติ ไม่ใช่โซนเวลาปลอมของเทสต์
@@ -817,8 +818,8 @@ void main() {
     });
   });
 
-  group('เตือนนัดชนตอนบันทึก', () {
-    appTestWidgets('บันทึกนัดที่ทับเวลาเดิม เจอกล่องยืนยันก่อน', (
+  group('เตือนนัดชนในฟอร์ม', () {
+    appTestWidgets('ทับเวลาเดิมเตือนทันที บันทึกซ้อนแล้วเตือนทั้งคู่', (
       tester,
     ) async {
       await pumpToTime(tester);
@@ -826,35 +827,53 @@ void main() {
       await addEvent(tester, 'สแตนด์อัพทีม');
 
       // นัดใหม่ใช้ค่าตั้งต้น 09:00–10:00 เหมือนกัน จึงทับกันเต็ม ๆ
+      // คำเตือนขึ้นตั้งแต่ยังไม่กดอะไร
       await openEventForm(tester, 'พบลูกค้า');
-      await tapSave(tester);
+      expect(find.text('เวลานี้ทับกับนัดเดิม'), findsOneWidget);
+      expect(
+        find.text('ชนกับ “สแตนด์อัพทีม” 09:00–10:00 ทับกัน 60 นาที'),
+        findsOneWidget,
+      );
+      expect(find.text('บันทึก'), findsNothing);
 
-      expect(find.text('ชนกับ "สแตนด์อัพทีม"'), findsOneWidget);
-      expect(find.text('พบลูกค้า'), findsOneWidget, reason: 'ฟอร์มยังเปิดอยู่');
-
-      await tester.tap(find.text('บันทึกซ้อน'));
-      await tester.pumpAndSettle();
+      await tapSave(tester, 'บันทึกซ้อน');
 
       // บันทึกซ้อนได้จริง และรายการวันขึ้นคำเตือนที่การ์ดทั้งสองใบ
       expect(find.text('ชนกับ "สแตนด์อัพทีม"'), findsOneWidget);
       expect(find.text('ชนกับ "พบลูกค้า"'), findsOneWidget);
     });
 
-    appTestWidgets('กดยกเลิกในกล่องยืนยันแล้วนัดใหม่ไม่ถูกบันทึก', (
+    appTestWidgets('ปรับเวลาไปช่วงที่ว่างแล้วบันทึกได้โดยไม่ซ้อน', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
       await pumpToTime(tester);
       await openDay(tester);
       await addEvent(tester, 'สแตนด์อัพทีม');
 
       await openEventForm(tester, 'พบลูกค้า');
-      await tapSave(tester);
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.text('ปรับเวลา'));
+      await tester.pumpAndSettle();
+      await stepWheel(tester, 'ชั่วโมง', 1);
+      await tester.tap(find.text('ใช้ 10:00–11:00'));
       await tester.pumpAndSettle();
 
-      // ฟอร์มยังเปิดให้แก้เวลาต่อ ยังไม่มีนัดใหม่เข้ารายการ
-      expect(find.text('นัดหมายใหม่'), findsOneWidget);
-      Navigator.of(tester.element(find.text('นัดหมายใหม่'))).pop();
+      expect(find.text('เวลานี้ทับกับนัดเดิม'), findsNothing);
+      await tapSave(tester);
+
+      expect(find.text('พบลูกค้า'), findsOneWidget);
+      expect(find.textContaining('ชนกับ'), findsNothing);
+      handle.dispose();
+    });
+
+    appTestWidgets('ปิดฟอร์มตอนชนอยู่ นัดใหม่ไม่ถูกบันทึก', (tester) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      await addEvent(tester, 'สแตนด์อัพทีม');
+
+      await openEventForm(tester, 'พบลูกค้า');
+      expect(find.text('บันทึกซ้อน'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('ชนกับ'), findsNothing);
@@ -870,6 +889,7 @@ void main() {
 
       await tester.tap(find.text('สแตนด์อัพทีม'));
       await tester.pumpAndSettle();
+      expect(find.text('เวลานี้ทับกับนัดเดิม'), findsNothing);
       await tester.enterText(find.byType(TextField).first, 'ชื่อใหม่');
       await tester.pump();
       await tapSave(tester, 'บันทึกการแก้ไข');
@@ -887,11 +907,47 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('วันถัดไป'));
       await tester.pumpAndSettle();
-      await addEvent(tester, 'นัดพรุ่งนี้');
+      await openEventForm(tester, 'นัดพรุ่งนี้');
+      expect(find.text('เวลานี้ทับกับนัดเดิม'), findsNothing);
+      await tapSave(tester);
 
-      expect(find.text('บันทึกซ้อน'), findsNothing);
       expect(find.text('นัดพรุ่งนี้'), findsOneWidget);
       expect(find.textContaining('ชนกับ'), findsNothing);
+    });
+
+    appTestWidgets('เปลี่ยนวันในฟอร์มไปวันที่มีนัด ตรวจกับวันในฟอร์ม', (
+      tester,
+    ) async {
+      await pumpToTime(tester);
+      await openDay(tester);
+      final shown = getIt<DayCubit>().state.date;
+      await addEvent(tester, 'สแตนด์อัพทีม');
+
+      // เปิดฟอร์มจากวันถัดไป แล้วเปลี่ยนวันในฟอร์มกลับมาวันที่มีนัด
+      await tester.tap(find.bySemanticsLabel('วันถัดไป'));
+      await tester.pumpAndSettle();
+      await openEventForm(tester, 'พบลูกค้า');
+      expect(find.text('เวลานี้ทับกับนัดเดิม'), findsNothing);
+
+      final next = getIt<DayCubit>().state.date;
+      await tester.tap(
+        find.bySemanticsLabel('เลือกวันที่ ปัจจุบันคือ ${thaiFullDate(next)}'),
+      );
+      await tester.pumpAndSettle();
+      if (shown.month != next.month) {
+        await tester.tap(find.bySemanticsLabel('เดือนก่อนหน้า'));
+        await tester.pumpAndSettle();
+      }
+      await pickDayAndConfirm(tester, '${shown.day}');
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(find.text('เวลานี้ทับกับนัดเดิม'), findsOneWidget);
+      expect(
+        getIt<DayCubit>().state.date,
+        next,
+        reason: 'วันที่มุมมองวันเปิดอยู่ต้องไม่ขยับตามฟอร์ม',
+      );
     });
   });
 

@@ -15,6 +15,13 @@ void hapticSelect(BuildContext context) {
   unawaited(HapticFeedback.selectionClick());
 }
 
+/// สั่นตอนเวลาที่เลือกเพิ่งชนกับนัดอื่น คู่กับกล่องเตือนที่สั่น
+/// (`motionShake` ใน `docs/pop-bento-tickets/spec.md`)
+void hapticWarn(BuildContext context) {
+  if (MediaQuery.disableAnimationsOf(context)) return;
+  unawaited(HapticFeedback.mediumImpact());
+}
+
 /// สั่นตอนติ๊กงานว่าเสร็จ หนักกว่า [hapticSelect] นิดหนึ่ง
 /// คู่กับช่องติ๊กที่เด้ง (`motionTick` ใน `docs/pop-bento-tickets/spec.md`)
 void hapticTick(BuildContext context) {

@@ -264,9 +264,6 @@ void configureDependencies({
     ..registerLazySingleton<DeleteEvent>(
       () => DeleteEvent(getIt<EventRepository>()),
     )
-    ..registerLazySingleton<FindEventConflict>(
-      () => FindEventConflict(getIt<EventRepository>()),
-    )
     // ระดับ shell ไม่ใช่ของหน้า Time เพราะปุ่ม + ที่เปิดฟอร์มนัดหมายอยู่บน
     // แถบล่างของ shell ซึ่งอยู่เหนือหน้าของ Lens — และฟอร์มต้องรู้ว่ามุมมองวัน
     // เปิดวันไหนค้างอยู่เพื่อใช้เป็นค่าตั้งต้น
@@ -276,7 +273,6 @@ void configureDependencies({
         createEvent: getIt<CreateEvent>(),
         updateEvent: getIt<UpdateEvent>(),
         deleteEvent: getIt<DeleteEvent>(),
-        findEventConflict: getIt<FindEventConflict>(),
       ),
       dispose: (cubit) => cubit.close(),
     )

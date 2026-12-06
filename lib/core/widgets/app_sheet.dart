@@ -778,6 +778,36 @@ class SheetCloseBar extends StatelessWidget {
   }
 }
 
+/// ปุ่มลบสีแดงในแถบล่างของฟอร์มตอนแก้ไข
+class SheetDeleteButton extends StatelessWidget {
+  const SheetDeleteButton({required this.onTap, super.key});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+
+    return Semantics(
+      button: true,
+      label: 'ลบ',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 54,
+          height: 54,
+          decoration: BoxDecoration(
+            color: t.statusOverdueBg,
+            border: Border.all(color: t.statusOverdueBorder),
+            borderRadius: BorderRadius.circular(radiusButton),
+          ),
+          child: Icon(Icons.delete_outline_rounded, color: t.statusOverdueFg),
+        ),
+      ),
+    );
+  }
+}
+
 /// แถบล่างของ sheet: ปุ่มบันทึก และปุ่มลบเฉพาะตอนแก้ไข
 class SheetSaveBar extends StatelessWidget {
   const SheetSaveBar({
@@ -820,27 +850,8 @@ class SheetSaveBar extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(18, 8, 18, sheetBarBottomInset(context)),
         child: Row(
           children: [
-            if (onDelete != null) ...[
-              Semantics(
-                button: true,
-                label: 'ลบ',
-                child: GestureDetector(
-                  onTap: onDelete,
-                  child: Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: t.statusOverdueBg,
-                      border: Border.all(color: t.statusOverdueBorder),
-                      borderRadius: BorderRadius.circular(radiusButton),
-                    ),
-                    child: Icon(
-                      Icons.delete_outline_rounded,
-                      color: t.statusOverdueFg,
-                    ),
-                  ),
-                ),
-              ),
+            if (onDelete case final delete?) ...[
+              SheetDeleteButton(onTap: delete),
               const SizedBox(width: 10),
             ],
             if (onCancel != null) ...[

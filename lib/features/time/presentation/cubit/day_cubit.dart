@@ -33,7 +33,6 @@ class DayCubit extends Cubit<DayState> {
     required this.createEvent,
     required this.updateEvent,
     required this.deleteEvent,
-    required this.findEventConflict,
     DateTime? initialDate,
   }) : super(DayState(date: dateOnly(initialDate ?? DateTime.now()))) {
     _today = state.date;
@@ -43,7 +42,6 @@ class DayCubit extends Cubit<DayState> {
   final CreateEvent createEvent;
   final UpdateEvent updateEvent;
   final DeleteEvent deleteEvent;
-  final FindEventConflict findEventConflict;
 
   StreamSubscription<List<Event>>? _subscription;
   int _listenGeneration = 0;
@@ -122,19 +120,6 @@ class DayCubit extends Cubit<DayState> {
     meetingLink: meetingLink,
     travelMinutes: travelMinutes,
   );
-
-  /// ถามว่านัดที่กำลังจะบันทึกชนกับนัดไหนไหม โดยยังไม่บันทึกอะไรทั้งนั้น
-  ///
-  /// คำเตือนเป็นแบบไม่บล็อก: ฟอร์มเอาคำตอบนี้ไปถามผู้ใช้ว่าจะบันทึกซ้อนไหม
-  /// แล้วค่อยเรียก [create] หรือ [update] ตามปกติ cubit จึงไม่ต้องถือสถานะ
-  /// "รอยืนยัน" ไว้เอง — กล่องยืนยันเป็นเรื่องของจอที่เปิดค้างอยู่
-  ///
-  /// [excludeId] คือนัดที่กำลังแก้อยู่ ต้องไม่นับว่าชนกับตัวเอง
-  Future<Event?> conflictFor({
-    required DateTime date,
-    required BusySpan busy,
-    String? excludeId,
-  }) => findEventConflict(date: date, busy: busy, excludeId: excludeId);
 
   Future<void> update(Event event) => updateEvent(event);
 

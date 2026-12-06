@@ -65,6 +65,72 @@ extension EventBusy on Event {
 /// สองช่วงทับกันไหม (half-open ทั้งคู่)
 bool busyOverlaps(BusySpan a, BusySpan b) => a.from < b.to && b.from < a.to;
 
+/// ช่วงที่สองช่วงทับกัน `null` เมื่อไม่ทับ (ต่อกันพอดีก็ไม่ทับ)
+BusySpan? overlapOf(BusySpan a, BusySpan b) {
+  final from = a.from > b.from ? a.from : b.from;
+  final to = a.to < b.to ? a.to : b.to;
+  return to > from ? (from: from, to: to) : null;
+}
+
+/// จำนวนนาทีที่สองช่วงทับกัน ศูนย์เมื่อไม่ทับ
+int overlapMinutes(BusySpan a, BusySpan b) {
+  final overlap = overlapOf(a, b);
+  return overlap == null ? 0 : (overlap.to - overlap.from).inMinutes;
+}
+
+/// เวลาเดินทางของฝั่งไหนก็ตามทำให้นาทีที่ทับมากกว่าเวลานัดจริงทับกันไหม
+///
+/// ข้อความเตือนต้องบอก ไม่งั้นนัด 09:00–10:00 กับนัดออนไซต์ 10:00–11:00
+/// ที่ "ทับกัน 30 นาที" จะอ่านไม่รู้เรื่องว่าทับตรงไหน
+bool overlapIncludesTravel({
+  required Duration start,
+  required Duration end,
+  required BusySpan busy,
+  required Event other,
+}) =>
+    overlapMinutes(busy, other.busy) >
+    overlapMinutes(
+      (from: start, to: end),
+      (from: other.start, to: other.end),
+    );
+
+/// ช่วงที่แถบตารางของวันวาดเป็นอย่างน้อย ถึงวันนั้นจะว่างหรือมีนัดน้อย
+const BusySpan scheduleMinimum = (
+  from: Duration(hours: 8),
+  to: Duration(hours: 16),
+);
+
+/// ช่วงเวลาที่แถบตารางต้องวาด: เต็มชั่วโมงที่ครอบทุกช่วงใน [spans]
+/// และ [atLeast] ถ้าส่งมา ไม่เลยขอบของวัน (00:00–24:00)
+///
+/// นัดที่อยู่นอกช่วงที่วาดจะหายไปจากแถบเงียบ ๆ ผู้ใช้จะเข้าใจว่าเวลานั้นว่าง
+BusySpan scheduleWindow(Iterable<BusySpan> spans, {BusySpan? atLeast}) {
+  final all = [?atLeast, ...spans];
+  if (all.isEmpty) {
+    throw ArgumentError.value(spans, 'spans', 'ต้องมีอย่างน้อยหนึ่งช่วง');
+  }
+
+  const hour = Duration(hours: 1);
+  const dayEnd = Duration(hours: 24);
+  final earliest = all.map((span) => span.from).reduce((a, b) => a < b ? a : b);
+  final latest = all.map((span) => span.to).reduce((a, b) => a > b ? a : b);
+
+  // เวลาเดินทางของนัดเช้ามืดทำให้ช่วงเริ่มก่อนเที่ยงคืนได้ วาดจากต้นวันพอ
+  var from = earliest <= Duration.zero
+      ? Duration.zero
+      : Duration(hours: earliest.inHours);
+  var to = Duration(hours: latest.inHours);
+  if (to < latest) to += hour;
+  if (to > dayEnd) to = dayEnd;
+
+  // นัดยาวศูนย์นาทีก็ยังต้องมีที่ให้วาด
+  if (to <= from) {
+    to = from + hour > dayEnd ? dayEnd : from + hour;
+    from = to - hour;
+  }
+  return (from: from, to: to);
+}
+
 /// นัดตัวแรกใน [others] ที่อยู่วันเดียวกับ [date] และเวลาไม่ว่างทับกับ [busy]
 /// คืน `null` ถ้าเวลาว่าง
 ///

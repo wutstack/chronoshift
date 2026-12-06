@@ -321,6 +321,66 @@ void main() {
         expectMark(t.controlBorder, t.inset, 'ขอบตัวเลือกความเข้ม');
         expectText(t.solidFg, t.solid, 'ระดับความเข้มที่เลือก');
       });
+
+      // ticket 05: ฟอร์มนัด ตัวเลือกเวลา และคำเตือนนัดชน
+      test('ช่องเวลา วงล้อ และปุ่มความยาวอ่านออก', () {
+        final time = t.accentInk(timeAccent);
+        expectText(t.ink, t.inset, 'เวลาในช่อง');
+        expectText(t.ink2, t.inset, 'ชื่อช่องเวลา');
+        expectText(time, t.inset, 'ชื่อช่องที่วงล้อกำลังตั้ง');
+        expectText(t.statusOverdueFg, t.inset, 'ชื่อช่องเวลาตอนชน');
+        expectMark(t.statusOverdueFg, t.surface, 'ขอบช่องเวลาตอนชน');
+        expectText(t.ink2, t.sunk, 'ความยาวคั่นกลางช่องเวลา');
+        expectMark(t.ink3, t.surface, 'ลูกศรคั่นกลางช่องเวลา');
+        expectText(t.ink, t.sunk, 'ค่าที่เลือกบนแถบกลางวงล้อ');
+        expectMark(time, t.bg, 'ขอบแถบกลางวงล้อ');
+        expectText(time, t.bg, 'ทวิภาคระหว่างวงล้อ');
+        expectText(t.ink2, t.bg, 'ค่าข้างเคียงในวงล้อ');
+        expectText(t.ink3, t.bg, 'ค่าที่ห่างออกไปในวงล้อ');
+        expectText(t.ink, t.sunk, 'ปุ่มความยาวที่ไม่ได้เลือก');
+        expectText(t.inkOnAccent, timeAccent.hex, 'ปุ่มความยาวที่เลือก');
+      });
+
+      test('แถบตารางของวันและกล่องเตือนนัดชนอ่านออก', () {
+        expectText(t.ink2, t.bg, 'ป้ายชั่วโมงใต้แถบในตัวเลือก');
+        expectText(t.ink2, t.statusOverdueBg, 'ป้ายชั่วโมงในกล่องเตือน');
+        expectText(t.statusOverdueFg, t.surface, 'ข้อความชนในตัวเลือก');
+        expectText(t.statusOverdueFg, t.statusOverdueBg, 'หัวกล่องเตือน');
+        expectText(t.ink, t.statusOverdueBg, 'รายละเอียดกล่องเตือน');
+        expectMark(t.inkOnAccent, t.statusOverdueFill, 'ไอคอนเตือน');
+        expectMark(t.statusOverdueFg, t.bg, 'ขอบช่วงที่ทับบนราง');
+        expectMark(
+          t.statusOverdueFg,
+          t.statusOverdueBg,
+          'ขอบช่วงที่ทับในกล่อง',
+        );
+        for (final color in [...projectColors, inboxColor, timeAccent]) {
+          expectText(
+            t.inkOnFill(color.hex),
+            color.hex,
+            'ป้ายในบล็อกนัด ${color.id}',
+          );
+          final edge = t.swatchBorderOf(color) ?? color.hex;
+          expectMark(edge, t.bg, 'บล็อกนัดบนราง ${color.id}');
+          expectMark(
+            edge,
+            t.statusOverdueBg,
+            'บล็อกนัดในกล่องเตือน ${color.id}',
+          );
+        }
+      });
+
+      test('ประเภทนัด เวลาเดินทาง และแถบปุ่มตอนชนอ่านออก', () {
+        expectText(t.inkOnAccent, timeAccent.hex, 'ประเภทที่เลือก');
+        expectText(t.ink2, t.inset, 'ประเภทที่ไม่ได้เลือก');
+        expectText(
+          t.accentInk(timeAccent),
+          t.surface,
+          'เวลาที่ต้องออกเดินทาง',
+        );
+        expectText(t.ink, t.sunk, 'ปุ่มปรับเวลา');
+        expectText(t.inkOnAccent, t.statusOverdueFill, 'ปุ่มบันทึกซ้อน');
+      });
     });
   }
 }

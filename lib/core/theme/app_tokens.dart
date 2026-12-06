@@ -292,6 +292,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// พื้นทึบของปุ่มอันตรายและชิปเวลาชน ใช้คู่กับ [inkOnAccent] ทั้งสองธีม
   Color get statusOverdueFill => _overdue;
 
+  /// พื้นโปร่งของช่วงที่นัดทับกันบนแถบตาราง ขอบเป็น [statusOverdueFg]
+  /// ต้องโปร่งพอให้เห็นบล็อกนัดที่อยู่ข้างใต้
+  Color get conflictBand => _overdue.withValues(alpha: dark ? 0.35 : 0.25);
+
   /// สีพื้นชิปสถานะอนาคต
   Color get statusFutureBg =>
       dark ? const Color(0xFF3A3115) : const Color(0xFFFFF3C4);

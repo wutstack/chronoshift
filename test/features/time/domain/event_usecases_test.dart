@@ -150,62 +150,6 @@ void main() {
     });
   });
 
-  group('FindEventConflict', () {
-    test('อ่านนัดของวันที่ขอแล้วคืนใบที่ชน', () async {
-      final existing = _event(start: _nine, end: _ten);
-      when(
-        () => repository.watchByDate(DateTime(2026, 6, 9)),
-      ).thenAnswer((_) => Stream.value([existing]));
-
-      final hit = await FindEventConflict(repository)(
-        date: DateTime(2026, 6, 9),
-        busy: (from: const Duration(hours: 9, minutes: 30), to: _ten),
-      );
-
-      expect(hit, existing);
-    });
-
-    test('เวลาว่าง คืน null', () async {
-      when(
-        () => repository.watchByDate(DateTime(2026, 6, 9)),
-      ).thenAnswer((_) => Stream.value([_event(start: _nine, end: _ten)]));
-
-      final hit = await FindEventConflict(repository)(
-        date: DateTime(2026, 6, 9),
-        busy: (from: const Duration(hours: 14), to: const Duration(hours: 15)),
-      );
-
-      expect(hit, isNull);
-    });
-
-    test('ข้ามนัดที่กำลังแก้อยู่', () async {
-      when(
-        () => repository.watchByDate(DateTime(2026, 6, 9)),
-      ).thenAnswer((_) => Stream.value([_event(start: _nine, end: _ten)]));
-
-      final hit = await FindEventConflict(repository)(
-        date: DateTime(2026, 6, 9),
-        busy: (from: _nine, to: _ten),
-        excludeId: 'e1',
-      );
-
-      expect(hit, isNull);
-    });
-
-    test('ถามวันไหนก็อ่านนัดของวันนั้น ไม่ใช่วันอื่น', () async {
-      when(
-        () => repository.watchByDate(any()),
-      ).thenAnswer((_) => Stream.value(const <Event>[]));
-
-      await FindEventConflict(repository)(
-        date: DateTime(2026, 7, 20),
-        busy: (from: _nine, to: _ten),
-      );
-
-      verify(() => repository.watchByDate(DateTime(2026, 7, 20))).called(1);
-    });
-  });
-
   group('เวลาเดินทางติดลบ', () {
     test('CreateEvent โยนและไม่แตะ repository', () {
       expect(

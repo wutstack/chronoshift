@@ -12,7 +12,7 @@ import 'package:chronoshifts/core/utils/thai_money_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_date_picker.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
-import 'package:chronoshifts/core/widgets/app_time_field.dart';
+import 'package:chronoshifts/core/widgets/app_time_picker.dart';
 import 'package:chronoshifts/core/widgets/settings_row.dart';
 import 'package:chronoshifts/features/settings/domain/theme_preference.dart';
 import 'package:chronoshifts/features/settings/presentation/cubit/theme_cubit.dart';
@@ -38,7 +38,9 @@ import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/event_time_sheet.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/schedule_bar.dart';
 import 'package:chronoshifts/features/today/domain/today_digest.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
 import 'package:drift/native.dart';
@@ -169,8 +171,8 @@ Subscription _sub({
   updatedAt: _utc,
 );
 
-Event _event(String title) => Event(
-  id: 'e1',
+Event _event(String title, {String id = 'e1'}) => Event(
+  id: id,
   title: title,
   date: _day,
   start: const Duration(hours: 9),
@@ -179,6 +181,13 @@ Event _event(String title) => Event(
   createdAt: _utc,
   updatedAt: _utc,
 );
+
+/// นัดอีกใบในวันเดียวกัน เวลาเดียวกับ [_event] จึงชนกัน
+Event _other(String title) => _event(title, id: 'e2');
+
+/// นัดของวันสำหรับฟอร์มนัด
+Stream<List<Event>> Function(DateTime) _dayOf(List<Event> events) =>
+    (_) => Stream.value(events);
 
 class _FixedSubscriptions implements SubscriptionRepository {
   _FixedSubscriptions(this.items);
@@ -291,22 +300,18 @@ void main() {
       );
     });
 
-    testWidgets('กล่องยืนยันนัดชนอยู่พ้นขอบล่างของระบบ', (tester) async {
+    testWidgets('ปุ่มตอนนัดชนอยู่พ้นขอบล่างของระบบ', (tester) async {
       _setView(tester, width: 390, height: 844, bottomInset: 34);
       await _pumpInSheet(
         tester,
         (_) => EventFormSheet(
           projects: const [],
           defaultDate: _day,
-          findConflict: (_) async => _event('ประชุม'),
+          watchDay: _dayOf([_other('ประชุม')]),
           onSave: (_) {},
         ),
       );
-      await tester.enterText(find.byType(TextField).first, 'พบลูกค้า');
-      await tester.pump();
       FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
-      await tester.tap(find.text('บันทึก'));
       await _settle(tester);
 
       expect(
@@ -420,7 +425,9 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('ชิปตั้งระยะเวลาของนัด', (tester) async {
+    testWidgets('ช่องเวลา ปุ่มความยาว และปุ่มยืนยันของตัวเลือกเวลา', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       final saved = <EventDraft>[];
       await tester.pumpWidget(
@@ -429,14 +436,18 @@ void main() {
             projects: const [],
             defaultDate: _day,
             event: _event('ประชุม'),
-            findConflict: (_) async => null,
+            watchDay: _dayOf(const []),
             onSave: saved.add,
           ),
         ),
       );
 
+      _activate(tester, find.bySemanticsLabel('เวลาเริ่ม 09:00'));
+      await _settle(tester);
       _activate(tester, find.bySemanticsLabel('ระยะเวลา 30 นาที'));
       await tester.pump();
+      _activate(tester, find.bySemanticsLabel('ใช้ 09:00–09:30'));
+      await _settle(tester);
       await tester.tap(find.text('บันทึกการแก้ไข'));
       await tester.pump();
       expect(saved.single.end, const Duration(hours: 9, minutes: 30));
@@ -732,7 +743,7 @@ void main() {
       );
     });
 
-    testWidgets('กล่องชนยาวสุดไม่ล้นตอนคีย์บอร์ดเปิด', (tester) async {
+    testWidgets('คำเตือนนัดชนยาวสุดไม่ล้นตอนคีย์บอร์ดเปิด', (tester) async {
       _setView(tester, width: 320, height: 640, scale: 2, keyboard: 260);
       await _pumpInSheet(
         tester,
@@ -740,11 +751,11 @@ void main() {
           projects: const [],
           defaultDate: _day,
           event: _event('ชื่อนัดยาวมาก' * 8),
-          findConflict: (_) async => _event('ชื่อนัดที่ชนยาวมาก' * 8),
+          watchDay: _dayOf([_other('ชื่อนัดที่ชนยาวมาก' * 8)]),
           onSave: (_) {},
+          onDelete: () {},
         ),
       );
-      await tester.tap(find.text('บันทึกการแก้ไข'));
       await _settle(tester);
 
       expect(find.text('บันทึกซ้อน'), findsOneWidget);
@@ -771,47 +782,51 @@ void main() {
     });
   });
 
-  group('picker ของ Material', () {
-    testWidgets('นาฬิกาที่ตัวอักษร 200% เลขไม่ทับกัน', (tester) async {
+  group('ตัวเลือกเวลาของแอป', () {
+    testWidgets('ตัวอักษร 200% วงล้อจำกัดที่ 130% ไม่ล้น', (tester) async {
       _setView(tester, width: 320, height: 640, scale: 2);
-      await tester.pumpWidget(
-        _app(AppTimeField(value: const Duration(hours: 9), onChanged: (_) {})),
-      );
-      await tester.tap(find.byType(AppTimeField));
-      await _settle(tester);
-
-      expect(
-        MediaQuery.textScalerOf(
-          tester.element(find.byType(TimePickerDialog)),
-        ).scale(10),
-        lessThanOrEqualTo(13),
-      );
-    });
-
-    testWidgets('ป้อนเวลาบนจอเตี้ยตอนคีย์บอร์ดเปิดไม่พัง', (tester) async {
-      _setView(tester, width: 780, height: 360);
-      // เปิดจากในฟอร์มจริง เพราะ dialog รับธีมของฟอร์มไปด้วย
       await _pumpInSheet(
         tester,
         (_) => EventFormSheet(
           projects: const [],
           defaultDate: _day,
           event: _event('ประชุม'),
-          findConflict: (_) async => null,
+          watchDay: _dayOf([_other('ชื่อนัดที่ชนยาวมาก' * 8)]),
           onSave: (_) {},
         ),
       );
-      await tester.ensureVisible(find.byType(AppTimeField).first);
-      await tester.pump();
-      await tester.tap(find.byType(AppTimeField).first);
+      await tester.tap(find.bySemanticsLabel('เวลาเริ่ม 09:00'));
       await _settle(tester);
-      await tester.tap(find.byIcon(Icons.keyboard_outlined));
-      await _settle(tester);
-      expect(tester.takeException(), isNull);
 
-      tester.view.viewInsets = const FakeViewPadding(bottom: 170);
-      await _settle(tester);
+      expect(find.byType(TimeWheel), findsOneWidget);
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.text('09').last)).scale(10),
+        lessThanOrEqualTo(13),
+      );
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('จอเตี้ยแนวนอน วงล้อและปุ่มยืนยันอยู่ในจอ', (tester) async {
+      _setView(tester, width: 780, height: 360);
+      await _pumpInSheet(
+        tester,
+        (_) => EventFormSheet(
+          projects: const [],
+          defaultDate: _day,
+          event: _event('ประชุม'),
+          watchDay: _dayOf(const []),
+          onSave: (_) {},
+        ),
+      );
+      await tester.ensureVisible(find.bySemanticsLabel('เวลาเริ่ม 09:00'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('เวลาเริ่ม 09:00'));
+      await _settle(tester);
+
+      expect(tester.takeException(), isNull);
+      final confirm = tester.getRect(find.text('ใช้ 09:00–10:00'));
+      expect(confirm.top, greaterThanOrEqualTo(0));
+      expect(confirm.bottom, lessThanOrEqualTo(360));
     });
   });
 
@@ -1960,6 +1975,48 @@ void main() {
       }
     }
 
+    // smoke ของ ticket 05 เห็นเวลาในช่องหักเป็น "09:0" / "0" ที่ 320 × 1.3
+    // เพราะตอนวัดไม่ได้นับขอบหนา 2 ของช่องที่กำลังตั้ง ตัวอักษรขยายของเครื่อง
+    // จริงต่างจากเทสต์นิดหน่อย จุดที่หักจึงเลื่อนไป ตรวจทุกความกว้างแทน
+    for (final (scaleName, scaler) in [
+      ('100%', TextScaler.noScaling),
+      ('130%', const TextScaler.linear(1.3)),
+    ]) {
+      testWidgets('ช่องเวลาวางคู่เมื่อพอจริง ทุกความกว้าง $scaleName', (
+        tester,
+      ) async {
+        for (var width = 220.0; width <= 340; width += 2) {
+          await pump(
+            tester,
+            Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: width,
+                child: TimeRangeTiles(
+                  start: const Duration(hours: 9),
+                  end: const Duration(hours: 10),
+                  accent: timeAccent,
+                  active: TimeRangeField.start,
+                  note: '1 ชม.',
+                  onTap: (_) {},
+                ),
+              ),
+            ),
+            width: 400,
+            scaler: scaler,
+            theme: buildDarkTheme(),
+          );
+          for (final text in ['09:00', '10:00']) {
+            expect(
+              fitsOneLine(tester, find.text(text)),
+              isTrue,
+              reason: '$text ที่กว้าง $width',
+            );
+          }
+        }
+      });
+    }
+
     for (final width in [320.0, 360.0]) {
       for (final (scaleName, scaler) in [
         ('100%', TextScaler.noScaling),
@@ -2067,6 +2124,143 @@ void main() {
             expect(name.left, greaterThanOrEqualTo(swatch.left - 0.5));
             expect(name.right, lessThanOrEqualTo(swatch.right + 0.5));
             expect(shrinkOf(tester, find.text('บันทึกการแก้ไข')), 1);
+          });
+
+          testWidgets('ฟอร์มนัดตอนชน $variant', (tester) async {
+            final mine = Event(
+              id: 'mine',
+              title: 'พบลูกค้าที่สยามพารากอน',
+              projectId: 'p2',
+              date: DateTime(2026, 12, 4),
+              start: const Duration(hours: 11, minutes: 30),
+              end: const Duration(hours: 12, minutes: 30),
+              kind: EventKind.onsite,
+              createdAt: _utc,
+              updatedAt: _utc,
+            );
+            final other = Event(
+              id: 'other',
+              title: 'กินข้าวกับทีม',
+              projectId: 'p1',
+              date: DateTime(2026, 12, 4),
+              start: const Duration(hours: 10, minutes: 30),
+              end: const Duration(hours: 12),
+              kind: EventKind.online,
+              createdAt: _utc,
+              updatedAt: _utc,
+            );
+            await pump(
+              tester,
+              EventFormSheet(
+                projects: projects,
+                defaultDate: DateTime(2026, 12, 4),
+                event: mine,
+                watchDay: _dayOf([mine, other]),
+                onSave: (_) {},
+                onDelete: () {},
+              ),
+              width: width,
+              scaler: scaler,
+              theme: theme,
+            );
+            await tester.pump();
+
+            expect(tester.takeException(), isNull);
+            expect(find.text('เวลานี้ทับกับนัดเดิม'), findsOneWidget);
+            for (final text in [
+              'แก้ไขนัดหมาย',
+              'เวลาเริ่ม',
+              'เวลาจบ',
+              '11:30',
+              '12:30',
+              'เวลานี้ทับกับนัดเดิม',
+              'ออนไลน์',
+              'ออนไซต์',
+              'ล็อกเวลาเดินทาง',
+              'ไม่เผื่อ',
+              'ต้องออกเดินทาง 11:00',
+            ]) {
+              expect(
+                fitsOneLine(tester, find.text(text)),
+                isTrue,
+                reason: text,
+              );
+            }
+            for (final label in ['ปรับเวลา', 'บันทึกซ้อน']) {
+              expect(
+                shrinkOf(tester, find.text(label)),
+                closeTo(1, 1e-9),
+                reason: label,
+              );
+            }
+            expect(_truncated(tester), isEmpty);
+          });
+
+          testWidgets('ตัวเลือกเวลาของนัด $variant', (tester) async {
+            await pump(
+              tester,
+              EventTimeSheet(
+                value: (
+                  start: const Duration(hours: 11, minutes: 30),
+                  end: const Duration(hours: 12, minutes: 30),
+                ),
+                field: TimeRangeField.start,
+                kind: EventKind.onsite,
+                travelMinutes: 30,
+                day: DayEvents(
+                  date: DateTime(2026, 12, 4),
+                  projects: projects,
+                  others: [
+                    Event(
+                      id: 'other',
+                      title: 'กินข้าวกับทีม',
+                      projectId: 'p1',
+                      date: DateTime(2026, 12, 4),
+                      start: const Duration(hours: 10, minutes: 30),
+                      end: const Duration(hours: 12),
+                      kind: EventKind.online,
+                      createdAt: _utc,
+                      updatedAt: _utc,
+                    ),
+                  ],
+                ),
+              ),
+              width: width,
+              scaler: scaler,
+              theme: theme,
+            );
+
+            expect(tester.takeException(), isNull);
+            final day = DateTime(2026, 12, 4);
+            final heading =
+                'ตาราง${thaiWeekday(day)} ${thaiDayOfYear(day, today: now)}';
+            for (final text in [
+              'เวลาของนัด',
+              // เวลาในช่องต้องไม่หักเป็น "09:0" / "0" (smoke ของ ticket 05)
+              '11:30',
+              '12:30',
+              'ระยะเวลา',
+              for (final (_, label) in eventLengthPresets) label,
+              heading,
+            ]) {
+              // "1 ชม." มีทั้งป้ายกลางช่องเวลาและปุ่มความยาว ตรวจทุกตัว
+              for (final match in find.text(text).evaluate()) {
+                expect(
+                  fitsOneLine(tester, find.byWidget(match.widget)),
+                  isTrue,
+                  reason: text,
+                );
+              }
+            }
+            expect(
+              find.text('ชนกับ “กินข้าวกับทีม” 60 นาที รวมเวลาเดินทาง'),
+              findsOneWidget,
+            );
+            expect(
+              shrinkOf(tester, find.text('ใช้ 11:30–12:30')),
+              closeTo(1, 1e-9),
+            );
+            expect(_truncated(tester), isEmpty);
           });
 
           for (final mode in AppDatePickerMode.values) {

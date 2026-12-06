@@ -61,30 +61,6 @@ class UpdateEvent {
   }
 }
 
-/// หานัดที่เวลาไม่ว่างทับกับนัดที่กำลังจะบันทึก คืน `null` ถ้าเวลาว่าง
-///
-/// อ่านนัดของวันนั้นมาหนึ่งครั้งด้วย `.first` ไม่ได้ subscribe ค้างไว้ เพราะนี่
-/// คือคำถามที่ถามตอนกดบันทึกครั้งเดียว ไม่ใช่ข้อมูลที่ต้องอัปเดตตามบนจอ
-class FindEventConflict {
-  const FindEventConflict(this._repository);
-
-  final EventRepository _repository;
-
-  Future<Event?> call({
-    required DateTime date,
-    required BusySpan busy,
-    String? excludeId,
-  }) async {
-    final sameDay = await _repository.watchByDate(date).first;
-    return findConflict(
-      date: date,
-      busy: busy,
-      excludeId: excludeId,
-      others: sameDay,
-    );
-  }
-}
-
 /// ลบนัดทิ้ง
 class DeleteEvent {
   const DeleteEvent(this._repository);

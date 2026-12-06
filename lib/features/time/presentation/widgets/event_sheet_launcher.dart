@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.dart';
-import 'package:chronoshifts/features/time/domain/conflict.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
@@ -21,21 +20,6 @@ Future<void> openEventSheet(
   final day = context.read<DayCubit>();
   final timeView = context.read<TimeViewCubit>();
   final projects = context.read<ProjectsCubit>().projectsOrEmpty;
-
-  /// นัดที่กำลังจะบันทึกทับเวลาที่ไม่ว่างของนัดไหนในวันเดียวกันไหม
-  ///
-  /// ใช้ `draft.date` ไม่ใช่วันที่ที่มุมมองวันเปิดอยู่ — ผู้ใช้เปลี่ยนวันใน
-  /// ฟอร์มได้ ถ้าเทียบกับวันที่เปิดค้างไว้จะไปตรวจชนผิดวันทั้งกอง
-  Future<Event?> findConflict(EventDraft draft) => day.conflictFor(
-    date: draft.date,
-    busy: busySpan(
-      start: draft.start,
-      end: draft.end,
-      kind: draft.kind,
-      travelMinutes: draft.travelMinutes,
-    ),
-    excludeId: event?.id,
-  );
 
   Future<void> save(EventDraft draft) async {
     if (event == null) {
@@ -79,7 +63,9 @@ Future<void> openEventSheet(
       event: event,
       // จาก Time นัดใหม่เกิดในวันที่ผู้ใช้เปิดดูอยู่ ไม่ใช่วันนี้เสมอ
       defaultDate: defaultDate ?? day.state.date,
-      findConflict: findConflict,
+      // ฟอร์มฟังนัดของวันในฟอร์มเอง ไม่ใช่วันที่มุมมองวันเปิดอยู่ — ผู้ใช้
+      // เปลี่ยนวันในฟอร์มได้ ถ้าเทียบกับวันที่เปิดค้างไว้จะตรวจชนผิดวัน
+      watchDay: day.watchEventsByDate.call,
       onSave: (draft) {
         Navigator.of(sheetContext).pop();
         unawaited(save(draft));

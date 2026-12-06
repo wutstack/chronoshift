@@ -40,6 +40,24 @@ Duration endWithinDay(Duration start, Duration length) {
   return end > lastDayTime ? lastDayTime : end;
 }
 
+/// ระยะ [length] ที่เริ่มตอน [start] จบในวันเดียวกันได้ไหม
+///
+/// ปุ่มความยาวนัดที่ไม่ผ่านข้อนี้กดไม่ได้ ไม่ใช่ตัดเวลาจบเหลือ 23:59 ให้เงียบ ๆ
+/// เพราะผู้ใช้กด "2 ชม." แล้วได้นัดที่สั้นกว่านั้นจะไม่รู้ตัว
+bool fitsInDay(Duration start, Duration length) =>
+    start + length <= lastDayTime;
+
+/// นาทีที่วงล้อเลือกเวลามีให้เลือก: ทีละ 5 นาที บวกนาทีใน [keep]
+/// ที่ไม่ลงทีละ 5 เรียงจากน้อยไปมาก
+///
+/// เวลาที่บันทึกไว้อย่าง 09:07 ต้องคงไว้ได้ตามเดิม ห้ามปัดเป็น 09:05 เงียบ ๆ
+/// แค่เพราะเปิดตัวเลือกขึ้นมาดู
+List<int> wheelMinutes(Iterable<int> keep) => {
+  for (var minute = 0; minute < Duration.minutesPerHour; minute += 5) minute,
+  for (final minute in keep)
+    if (minute >= 0 && minute < Duration.minutesPerHour) minute,
+}.toList()..sort();
+
 /// ระยะเวลาเป็นคำไทย เช่น `1 ชม. 30 นาที`
 String formatDayLength(Duration value) {
   final hours = value.inHours;

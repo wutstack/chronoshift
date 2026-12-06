@@ -10,6 +10,7 @@ import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/dashed_border.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
+import 'package:chronoshifts/core/widgets/pill_chip.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:flutter/material.dart';
 
@@ -288,7 +289,7 @@ class DateShortcutChips extends StatelessWidget {
             builder: (context) {
               final range = shortcutRange(shortcut, today: today);
               final label = dateShortcutLabel(shortcut);
-              return _Chip(
+              return PillChip(
                 label: label,
                 // บอกวันที่ที่จะได้ ไม่ต้องเดาว่าสุดสัปดาห์คือวันไหน
                 semanticsLabel: '$label ${thaiRange(range.start, range.end)}',
@@ -299,63 +300,13 @@ class DateShortcutChips extends StatelessWidget {
             },
           ),
         if (clear != null)
-          _Chip(
+          PillChip(
             label: _noDate,
-            semanticsLabel: _noDate,
             selected: value.start == null && value.end == null,
             accent: accent,
             onTap: clear,
           ),
       ],
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.semanticsLabel,
-    required this.selected,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final String label;
-  final String semanticsLabel;
-  final bool selected;
-  final PaletteColor accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final style = Theme.of(context).textTheme.labelLarge!.copyWith(
-      color: selected ? t.inkOnAccent : t.ink,
-      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-    );
-
-    return Semantics(
-      container: true,
-      button: true,
-      selected: selected,
-      label: semanticsLabel,
-      child: GestureDetector(
-        onTap: () {
-          hapticSelect(context);
-          onTap();
-        },
-        child: MinTapTarget(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? accent.hex : t.sunk,
-              borderRadius: BorderRadius.circular(radiusChip),
-            ),
-            child: ExcludeSemantics(child: Text(label, style: style)),
-          ),
-        ),
-      ),
     );
   }
 }
