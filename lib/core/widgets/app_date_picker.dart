@@ -9,8 +9,8 @@ import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
 import 'package:chronoshifts/core/widgets/dashed_border.dart';
-import 'package:chronoshifts/core/widgets/min_tap_target.dart';
 import 'package:chronoshifts/core/widgets/pill_chip.dart';
+import 'package:chronoshifts/core/widgets/round_icon_button.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:flutter/material.dart';
 
@@ -676,52 +676,18 @@ class _MonthHeader extends StatelessWidget {
             ),
           ),
         ),
-        _RoundButton(
+        RoundIconButton(
           icon: Icons.chevron_left_rounded,
           label: 'เดือนก่อนหน้า',
           onTap: onPrevious,
         ),
         const SizedBox(width: 4),
-        _RoundButton(
+        RoundIconButton(
           icon: Icons.chevron_right_rounded,
           label: 'เดือนถัดไป',
           onTap: onNext,
         ),
       ],
-    );
-  }
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-
-    return Semantics(
-      container: true,
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: onTap,
-        child: MinTapTarget(
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: t.sunk),
-            child: ExcludeSemantics(child: Icon(icon, size: 22, color: t.ink)),
-          ),
-        ),
-      ),
     );
   }
 }

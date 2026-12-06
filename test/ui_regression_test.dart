@@ -37,6 +37,7 @@ import 'package:chronoshifts/features/sub/presentation/widgets/subscription_form
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_summary_card.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/calendar_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_form_sheet.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_time_sheet.dart';
@@ -2832,6 +2833,183 @@ void main() {
               expect(button.overlaps(title), isFalse);
               expect(button.right, lessThanOrEqualTo(width));
               expect(tester.getTopLeft(grid).dy, gridTop);
+            },
+          );
+        }
+      }
+    }
+  });
+
+  group('ปฏิทินของ Time ด้วยฟอนต์จริง (pop-bento ticket 08)', () {
+    // วันพฤหัสบดีที่ 31 ธันวาคม ชื่อวันกับชื่อเดือนยาวที่สุดในปี และเป็นแถว
+    // สุดท้ายที่ป้าย "!" ของสองช่องติดกันอยู่ข้างกัน
+    final thursday = DateTime(2026, 12, 31);
+    final wednesday = DateTime(2026, 12, 30);
+    final project = Project(
+      id: 'p1',
+      name: 'รีแบรนด์เว็บไซต์บริษัทและแอปพลิเคชัน',
+      color: 'purple',
+      createdAt: _utc,
+      updatedAt: _utc,
+    );
+    const longTitle = 'ประชุมวางแผนงานไตรมาสกับทีมออกแบบและการตลาด';
+    Event event(String id, String title, DateTime date, int start, int end) =>
+        Event(
+          id: id,
+          title: title,
+          date: date,
+          start: Duration(hours: start),
+          end: Duration(hours: end),
+          kind: EventKind.onsite,
+          projectId: 'p1',
+          createdAt: _utc,
+          updatedAt: _utc,
+        );
+    final events = [
+      event('a', longTitle, thursday, 9, 12),
+      event('b', 'พบลูกค้าที่สยามพารากอน', thursday, 10, 11),
+      event('c', 'คุยงานสั้น', thursday, 11, 13),
+      event('d', 'ก', wednesday, 9, 10),
+      event('e', 'ข', wednesday, 9, 10),
+    ];
+    final tasks = [
+      _task(end: thursday).copyWith(
+        title: 'ส่งแบบร่างหน้าแรกให้ลูกค้าตรวจ',
+        projectId: 'p1',
+      ),
+    ];
+    final subscriptions = [
+      Subscription(
+        id: 's1',
+        name: 'Microsoft 365 Family สำหรับทั้งบ้าน',
+        category: SubCategory.work,
+        billingCycle: BillingCycle.yearly,
+        price: 12345,
+        nextBillingDate: DateTime(2025, 12, 31),
+        createdAt: _utc,
+        updatedAt: _utc,
+      ),
+    ];
+
+    int lineCount(WidgetTester tester, Finder finder) => tester
+        .renderObject<RenderParagraph>(finder)
+        .getBoxesForSelection(
+          TextSelection(
+            baseOffset: 0,
+            extentOffset: tester
+                .renderObject<RenderParagraph>(finder)
+                .text
+                .toPlainText()
+                .length,
+          ),
+        )
+        .map((box) => box.top.round())
+        .toSet()
+        .length;
+
+    Finder inCalendar(String text) => find.descendant(
+      of: find.byType(CalendarView),
+      matching: find.text(text),
+    );
+
+    for (final (themeName, theme) in [
+      ('สว่าง', buildLightTheme()),
+      ('มืด', buildDarkTheme()),
+    ]) {
+      for (final width in [320.0, 360.0]) {
+        for (final (scaleName, scaler) in [
+          ('1.0', TextScaler.noScaling),
+          ('1.3', const TextScaler.linear(1.3)),
+          ('แบบ Android 14', const NonlinearScaler()),
+        ]) {
+          testWidgets(
+            'ธีม$themeName $width × $scaleName '
+            'ไม่ล้น ไม่หักคำ ป้ายไม่บังเลขวัน',
+            (tester) async {
+              _setView(tester, width: width, height: 2200);
+              await tester.pumpWidget(
+                _app(
+                  Builder(
+                    builder: (context) => MediaQuery(
+                      data: MediaQuery.of(
+                        context,
+                      ).copyWith(textScaler: scaler),
+                      child: CalendarView(
+                        month: DateTime(2026, 12),
+                        monthEvents: events,
+                        date: thursday,
+                        dayEvents: events,
+                        projects: [project],
+                        tasks: tasks,
+                        subscriptions: subscriptions,
+                        showCharges: true,
+                        now: DateTime(2026, 12, 31, 10),
+                        onShiftMonth: (_) {},
+                        onSelectDate: (_) {},
+                        onOpenEvent: (_) {},
+                        onOpenTask: (_) {},
+                        onOpenSubscription: (_) {},
+                      ),
+                    ),
+                  ),
+                  theme: theme,
+                ),
+              );
+              await tester.pump();
+
+              expect(tester.takeException(), isNull);
+              // ชื่อนัด/บริการที่ยาวเกินสองบรรทัดตัดด้วย … ได้ตามตั้งใจ
+              // (แบบเดียวกับรายการของ Today) ที่เหลือต้องไม่ถูกตัด
+              final cut = _truncated(tester);
+              expect(
+                cut.difference({
+                  longTitle,
+                  'Microsoft 365 Family สำหรับทั้งบ้าน',
+                }),
+                isEmpty,
+              );
+              for (final whole in [
+                'พฤหัสบดี 31 ธ.ค. · วันนี้',
+                'งานครบกำหนด',
+                'นัดหมาย',
+                'ตัดเงิน',
+                'นัดชนกัน',
+                'ตัดเงินวันนี้ · รายปี',
+                formatBaht(12345),
+                '09:00',
+              ]) {
+                expect(
+                  lineCount(tester, inCalendar(whole).first),
+                  1,
+                  reason: whole,
+                );
+              }
+              for (final day in ['30', '31']) {
+                expect(
+                  lineCount(tester, inCalendar(day).first),
+                  1,
+                  reason: day,
+                );
+              }
+
+              // ป้าย "!" ยื่นออกมุมช่อง ไม่บังเลขวัน — กล่องของข้อความสูงกว่า
+              // ตัวอักษรจริง ยอมให้ชนมุมกล่องได้นิดเดียว
+              final marks = find.descendant(
+                of: find.byType(CalendarView),
+                matching: find.byType(ConflictMark),
+              );
+              // สองช่องในตาราง กับอีกหนึ่งในคำอธิบายสัญลักษณ์
+              expect(marks, findsNWidgets(3));
+              for (final (index, day) in [(0, '30'), (1, '31')]) {
+                final mark = tester.getRect(marks.at(index));
+                final number = tester.getRect(inCalendar(day).first);
+                expect(
+                  mark.bottom <= number.top + 2 ||
+                      mark.left >= number.right - 4,
+                  isTrue,
+                  reason: '$mark ทับ $number',
+                );
+              }
             },
           );
         }

@@ -11,6 +11,7 @@ import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart'
 import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
 import 'package:chronoshifts/features/sync/application/auto_sync_coordinator.dart';
 import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/calendar_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
@@ -71,6 +72,7 @@ class _ChronoShiftAppState extends State<ChronoShiftApp>
         BlocProvider.value(value: getIt<ProjectsCubit>()..start()),
         BlocProvider.value(value: getIt<TasksCubit>()..start()),
         BlocProvider.value(value: getIt<DayCubit>()..start()),
+        BlocProvider.value(value: getIt<CalendarCubit>()),
         BlocProvider.value(value: getIt<SubscriptionsCubit>()..start()),
         BlocProvider.value(value: getIt<ProjectFilterCubit>()),
         BlocProvider.value(value: getIt<TimeViewCubit>()),

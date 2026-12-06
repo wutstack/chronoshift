@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chronoshifts/app.dart';
 import 'package:chronoshifts/core/database/app_database.dart';
 import 'package:chronoshifts/core/di/injection.dart';
@@ -6,16 +8,21 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/shell/widgets/lens_nav_bar.dart';
 import 'package:chronoshifts/features/space/domain/repositories/project_repository.dart';
 import 'package:chronoshifts/features/space/domain/repositories/task_repository.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/pages/space_page.dart';
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/calendar_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/calendar_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/time_view_toggle.dart';
@@ -24,6 +31,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/app_widget_fixture.dart';
 import '../../../helpers/date_picker_helpers.dart';
@@ -1061,6 +1069,188 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('เปิดลิงก์ประชุมไม่ได้'), findsOneWidget);
+    });
+  });
+
+  group('ปฏิทิน', () {
+    setUp(() {
+      // ค่าซ่อน Sub ถูกบันทึกลงที่เก็บของเครื่อง ไม่ตั้งไว้จะวิ่งไปหา platform
+      // channel จริงแล้ว MissingPluginException โผล่หลังเทสต์จบ
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    /// จอสูงพอให้รายการใต้ตารางไม่อยู่ใต้แถบล่างที่ลอยทับก้นจอ
+    void tall(WidgetTester tester) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(800, 1800);
+      addTearDown(tester.view.reset);
+    }
+
+    /// ช่องของวัน [date] บนตารางเดือน
+    Finder dayCell(DateTime date) =>
+        find.bySemanticsLabel(RegExp('^${thaiSpokenDate(date)}'));
+
+    /// วันในเดือนนี้ที่ไม่ใช่วันนี้ แตะแล้ววันที่ที่เลือกเปลี่ยนแน่ ๆ
+    DateTime otherDayThisMonth() {
+      final now = today();
+      return DateTime(now.year, now.month, now.day == 1 ? 2 : 1);
+    }
+
+    appTestWidgets('เปิดเดือนของวันที่ที่เลือก แตะวันแล้วนัดหมายเห็นวันนั้น', (
+      tester,
+    ) async {
+      final next = addMonths(today(), 1);
+      final target = DateTime(next.year, next.month, 15);
+      await getIt<EventRepository>().create(
+        title: 'นัดเดือนหน้า',
+        date: target,
+        start: const Duration(hours: 9),
+        end: const Duration(hours: 10),
+        kind: EventKind.online,
+      );
+
+      await pumpToTime(tester, view: TimeView.calendar);
+      expect(find.byType(CalendarView), findsOneWidget);
+      expect(find.text(thaiMonthYear(today())), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('เดือนถัดไป'));
+      await tester.pumpAndSettle();
+      expect(find.text(thaiMonthYear(next)), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('^${thaiSpokenDate(target)} มีนัดหมาย')),
+        findsOneWidget,
+        reason: 'เปลี่ยนเดือนแล้วฟังนัดของเดือนใหม่',
+      );
+      // เปลี่ยนเดือนไม่เปลี่ยนวันที่ที่เลือก
+      expect(getIt<DayCubit>().state.date, today());
+
+      await tester.tap(dayCell(target));
+      await tester.pumpAndSettle();
+      expect(getIt<DayCubit>().state.date, target);
+      expect(find.text('นัดเดือนหน้า'), findsOneWidget);
+
+      await openAgenda(tester);
+      expect(find.text(thaiWeekdayDay(target)), findsOneWidget);
+      expect(find.text('นัดเดือนหน้า'), findsOneWidget);
+    });
+
+    appTestWidgets('วันที่ที่เลือกเปลี่ยนจากที่อื่น ปฏิทินเปิดเดือนนั้นตาม', (
+      tester,
+    ) async {
+      // เช่น บันทึกนัดวันอื่นจากฟอร์ม หรือข้ามเที่ยงคืนตอนเปิดดูวันนี้อยู่
+      final later = addMonths(today(), 2);
+      await pumpToTime(tester, view: TimeView.calendar);
+
+      getIt<DayCubit>().selectDate(later);
+      await tester.pumpAndSettle();
+
+      expect(find.text(thaiMonthYear(later)), findsOneWidget);
+      expect(getIt<CalendarCubit>().state.month, later);
+    });
+
+    appTestWidgets('นัดที่เพิ่มทีหลังขึ้นเครื่องหมายเองโดยไม่ต้องเปิดใหม่', (
+      tester,
+    ) async {
+      final day = otherDayThisMonth();
+      await pumpToTime(tester, view: TimeView.calendar);
+      expect(
+        find.bySemanticsLabel(RegExp('^${thaiSpokenDate(day)} มีนัดชนกัน')),
+        findsNothing,
+      );
+
+      for (final (title, start) in [('ก', 9), ('ข', 9)]) {
+        await getIt<EventRepository>().create(
+          title: title,
+          date: day,
+          start: Duration(hours: start),
+          end: Duration(hours: start + 1),
+          kind: EventKind.online,
+        );
+      }
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel('${thaiSpokenDate(day)} มีนัดหมาย มีนัดชนกัน'),
+        findsOneWidget,
+      );
+    });
+
+    appTestWidgets('ปุ่ม + สร้างนัดวันที่เลือก แล้วยังอยู่ปฏิทิน', (
+      tester,
+    ) async {
+      final day = otherDayThisMonth();
+      tall(tester);
+      await pumpToTime(tester, view: TimeView.calendar);
+      await tester.tap(dayCell(day));
+      await tester.pumpAndSettle();
+
+      await addEvent(tester, 'นัดจากปฏิทิน');
+
+      expect(getIt<TimeViewCubit>().state, TimeView.calendar);
+      expect(find.byType(CalendarView), findsOneWidget);
+      // รายการใต้ตารางเป็นของวันที่เลือก นัดขึ้นตรงนี้คือถูกบันทึกวันนั้น
+      expect(getIt<DayCubit>().state.date, day);
+      expect(find.text('นัดจากปฏิทิน'), findsOneWidget);
+    });
+
+    appTestWidgets('แตะนัด งาน และบริการแล้วเปิดฟอร์มแก้ไขของชนิดนั้น', (
+      tester,
+    ) async {
+      await getIt<EventRepository>().create(
+        title: 'ประชุมทีม',
+        date: today(),
+        start: const Duration(hours: 9),
+        end: const Duration(hours: 10),
+        kind: EventKind.online,
+      );
+      await tasks.create(title: 'ส่งสไลด์', endDate: today());
+      await getIt<SubscriptionRepository>().create(
+        name: 'Netflix',
+        category: SubCategory.entertain,
+        billingCycle: BillingCycle.monthly,
+        price: 419,
+        nextBillingDate: today(),
+      );
+
+      tall(tester);
+      await pumpToTime(tester, view: TimeView.calendar);
+      await tester.tap(find.text('ประชุมทีม'));
+      await tester.pumpAndSettle();
+      expect(find.text('แก้ไขนัดหมาย'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('ปิด'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ส่งสไลด์'));
+      await tester.pumpAndSettle();
+      expect(find.text('แก้ไขงาน'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('ปิด'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Netflix'));
+      await tester.pumpAndSettle();
+      expect(find.text('แก้ไข Subscription'), findsOneWidget);
+    });
+
+    appTestWidgets('ซ่อน Sub แล้วไม่มีวันตัดเงินในปฏิทิน', (tester) async {
+      await getIt<SubscriptionRepository>().create(
+        name: 'Netflix',
+        category: SubCategory.entertain,
+        billingCycle: BillingCycle.monthly,
+        price: 419,
+        nextBillingDate: today(),
+      );
+
+      await pumpToTime(tester, view: TimeView.calendar);
+      expect(find.text('Netflix'), findsOneWidget);
+      expect(find.text('ตัดเงิน'), findsOneWidget);
+
+      unawaited(getIt<SubVisibilityCubit>().setHidden(hidden: true));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Netflix'), findsNothing);
+      expect(find.text('ตัดเงิน'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('มีวันตัดเงิน')), findsNothing);
     });
   });
 }

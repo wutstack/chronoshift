@@ -79,6 +79,8 @@ Flow: เข้า Lens Time → เปิดวันนี้ → เลื่
 
 เคสนี้พบซ้ำใน `offline_session_app_test.dart` ระหว่าง Auth Ticket 05: test พิสูจน์ offline UI อยู่แล้ว แต่มี repository `watchAll().first` ก่อน pump ซึ่งทำให้ full suite ค้างโดยไม่มี assertion fail
 
+พบซ้ำอีกครั้งระหว่าง pop-bento ticket 08 (2026-12-06): เทสต์แอปเต็มใน `time_widgets_test.dart` ที่ `await getIt<EventRepository>().watchBetween(day, day).first` หลังบันทึกนัด ค้างจน `flutter test` จบเองเมื่อครบ 10 นาที (`--timeout 120s` ไม่ช่วย) แก้โดยตรวจจากสิ่งที่จอแสดงและ `DayCubit.state.date` แทนการอ่านสตรีมในเทสต์
+
 ## Windows: sqlite3.dll ถูกล็อก
 
 อาจเจอ `PathAccessException: Deletion failed, build/native_assets/windows/sqlite3.dll (Access is denied, errno = 5)` เมื่อ `flutter_tester.exe` ยังโหลด DLL อยู่ ให้ตรวจ process และ command line ว่าเป็น test ที่ค้างของโปรเจกต์นี้ แล้วหยุดเฉพาะ process นั้นก่อนรันใหม่

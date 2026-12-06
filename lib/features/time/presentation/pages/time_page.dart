@@ -5,6 +5,7 @@ import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/widgets/empty_state.dart';
 import 'package:chronoshifts/core/widgets/page_enter.dart';
+import 'package:chronoshifts/features/settings/presentation/cubit/sub_visibility_cubit.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/space/presentation/cubit/project_filter_cubit.dart';
@@ -12,8 +13,13 @@ import 'package:chronoshifts/features/space/presentation/cubit/projects_cubit.da
 import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/project_sheet_launcher.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
+import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/subscription_sheet_launcher.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/calendar_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
+import 'package:chronoshifts/features/time/presentation/widgets/calendar_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/day_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/event_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/gantt_view.dart';
@@ -87,8 +93,12 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
         TimeViewToggle(
           current: view,
           onSelect: (value) {
-            if (value == TimeView.today) {
-              context.read<DayCubit>().selectDate(dateOnly(now));
+            final day = context.read<DayCubit>();
+            if (value == TimeView.today) day.selectDate(dateOnly(now));
+            // เปิดเดือนของวันที่ที่เลือกก่อนสลับ เฟรมแรกจะได้ไม่เป็นเดือนที่
+            // เปิดค้างไว้ครั้งก่อน
+            if (value == TimeView.calendar) {
+              context.read<CalendarCubit>().show(day.state.date);
             }
             context.read<TimeViewCubit>().select(value);
           },
@@ -112,6 +122,11 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
                 projectsState.projects,
                 tasksState.tasks,
                 DayViewSection.events,
+                now,
+              ),
+              TimeView.calendar => _calendar(
+                projectsState.projects,
+                tasksState.tasks,
                 now,
               ),
             },
@@ -182,6 +197,80 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
       onAddTask: () =>
           unawaited(openTaskSheet(context, defaultDate: day.state.date)),
       onJoinMeeting: (uri) => unawaited(joinMeeting(context, uri)),
+    );
+  }
+
+  Widget _calendar(List<Project> projects, List<Task> tasks, DateTime now) {
+    final day = context.watch<DayCubit>();
+    final calendar = context.watch<CalendarCubit>();
+    final hideSub = context.watch<SubVisibilityCubit>().state;
+    final subscriptions = switch (context.watch<SubscriptionsCubit>().state) {
+      SubscriptionsLoaded(:final subscriptions) => subscriptions,
+      SubscriptionsLoading() => const <Subscription>[],
+    };
+    final date = day.state.date;
+
+    return _FollowSelectedDate(
+      child: CalendarView(
+        month: calendar.state.month,
+        monthEvents: calendar.state.events,
+        date: date,
+        // วันในเดือนที่เปิดอยู่ใช้นัดของทั้งเดือนที่มีอยู่แล้ว แตะวันในสัปดาห์
+        // อื่นจะได้ไม่ต้องรอ DayCubit ฟังสัปดาห์ใหม่ แล้วรายการว่างไปแวบหนึ่ง
+        dayEvents: calendar.state.covers(date)
+            ? calendar.state.events
+            : day.state.weekEvents,
+        projects: projects,
+        tasks: tasks,
+        subscriptions: subscriptions,
+        showCharges: !hideSub,
+        now: now,
+        onShiftMonth: calendar.shift,
+        onSelectDate: day.selectDate,
+        onOpenEvent: (event) =>
+            unawaited(openEventSheet(context, event: event)),
+        onOpenTask: (task) => unawaited(openTaskSheet(context, task: task)),
+        onOpenSubscription: (subscription) => unawaited(
+          openSubscriptionSheet(context, subscription: subscription),
+        ),
+      ),
+    );
+  }
+}
+
+/// ปฏิทินเปิดเดือนของวันที่ที่เลือกตอนเข้ามุมมองนี้ และตามไปเมื่อวันที่ที่
+/// เลือกเปลี่ยนจากที่อื่น เช่น บันทึกนัดวันอื่น หรือข้ามเที่ยงคืน
+///
+/// ปุ่ม ‹ › เปลี่ยนแค่เดือนที่ดู ไม่เปลี่ยนวันที่ที่เลือก ซึ่งใช้ร่วมกับ
+/// วันนี้/นัดหมาย
+class _FollowSelectedDate extends StatefulWidget {
+  const _FollowSelectedDate({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FollowSelectedDate> createState() => _FollowSelectedDateState();
+}
+
+class _FollowSelectedDateState extends State<_FollowSelectedDate> {
+  @override
+  void initState() {
+    super.initState();
+    // ตัวสลับมุมมองสั่งไว้แล้วในเคสปกติ ตรงนี้กันเคสที่มุมมองปฏิทินถูกวาด
+    // ขึ้นมาใหม่โดยไม่ผ่านตัวสลับ หลังเฟรมแรกเพราะ emit ระหว่าง build ไม่ได้
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<CalendarCubit>().show(context.read<DayCubit>().state.date);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<DayCubit, DayState>(
+      listenWhen: (previous, current) => previous.date != current.date,
+      listener: (context, state) =>
+          context.read<CalendarCubit>().show(state.date),
+      child: widget.child,
     );
   }
 }

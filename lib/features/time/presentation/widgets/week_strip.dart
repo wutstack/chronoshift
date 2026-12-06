@@ -426,7 +426,11 @@ class _DayCell extends StatelessWidget {
 ///
 /// ขนาดคงที่ไม่ขยายตามตัวอักษร ป้ายใหญ่ขึ้นแล้วบังชื่อวันในช่องที่แคบ
 class ConflictMark extends StatelessWidget {
-  const ConflictMark({super.key});
+  const ConflictMark({this.ring, super.key});
+
+  /// สีขอบรอบป้าย ไม่ส่ง = พื้นหลังของจอ ใช้สีของพื้นที่ป้ายวางทับ ป้ายจะได้
+  /// แยกจากช่องที่เลือกซึ่งเป็นสีสดเหมือนกัน
+  final Color? ring;
 
   @override
   Widget build(BuildContext context) {
@@ -446,8 +450,7 @@ class ConflictMark extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: t.conflictBadgeFill,
-          // ขอบสีพื้นหลังแยกป้ายออกจากช่องที่เลือกซึ่งเป็นสีสดเหมือนกัน
-          border: Border.all(color: t.bg, width: 2),
+          border: Border.all(color: ring ?? t.bg, width: 2),
         ),
         child: Text('!', style: style),
       ),

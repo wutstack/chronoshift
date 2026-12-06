@@ -35,9 +35,17 @@ List<DayTask> tasksOnDate({
 
   return [
     for (final task in sortTasks(matched))
-      (
-        task: task,
-        due: dateOnly(task.endDate ?? task.startDate!) == day,
-      ),
+      (task: task, due: dueDateOf(task) == day),
   ];
+}
+
+/// วันครบกำหนดของงาน (ตัดเวลาออกแล้ว) — วันจบ หรือวันเริ่มถ้าไม่มีวันจบ
+/// `null` เมื่องานไม่มีวันที่เลย
+///
+/// งานที่มีแค่วันเริ่มเป็นงานวันเดียว (กติกาเดียวกับ `dateStatus`) วันนั้นจึง
+/// เป็นวันครบกำหนดด้วย มุมมองวันนี้ขึ้นป้าย "ครบกำหนด" และปฏิทินทำเครื่องหมาย
+/// งานที่วันเดียวกัน
+DateTime? dueDateOf(Task task) {
+  final due = task.endDate ?? task.startDate;
+  return due == null ? null : dateOnly(due);
 }

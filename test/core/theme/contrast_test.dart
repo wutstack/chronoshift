@@ -469,6 +469,43 @@ void main() {
         }
       });
 
+      test('ปฏิทิน: เลขวัน เครื่องหมาย วงวันนี้ และป้าย "!" เห็นชัด', () {
+        expectText(t.ink3, t.surface, 'หัวคอลัมน์และวันนอกเดือน');
+        expectText(t.ink, t.surface, 'เลขวัน');
+        expectText(t.inkOnAccent, timeAccent.hex, 'เลขวันที่เลือก');
+        expectMark(t.ink, t.raised, 'ลูกศรเปลี่ยนเดือน');
+        expectMark(t.accentInk(todayAccent), t.surface, 'วงวันนี้');
+        for (final accent in [spaceAccent, timeAccent, subAccent]) {
+          expectMark(
+            t.accentInk(accent),
+            t.surface,
+            'เครื่องหมาย ${accent.id}',
+          );
+          expectMark(t.accentInk(accent), t.bg, 'คำอธิบาย ${accent.id}');
+        }
+        expectMark(t.inkOnAccent, timeAccent.hex, 'เครื่องหมายบนช่องที่เลือก');
+        // ป้ายมีขอบสีพื้นตาราง ขอบของป้ายจึงติดกับ surface เสมอ ถึงจะวางทับ
+        // ช่องที่เลือกซึ่งเป็นสี Time
+        expectMark(t.conflictBadgeFill, t.surface, 'ป้าย "!" บนตาราง');
+        expectText(t.ink2, t.bg, 'คำอธิบายสัญลักษณ์');
+      });
+
+      test('ปฏิทิน: รายการของวันที่เลือกอ่านออก', () {
+        expectText(t.ink2, t.surface, 'บรรทัดรองและข้อความว่าง');
+        expectText(t.statusOverdueFg, t.surface, 'ชนกับ …');
+        for (final color in [...projectColors, inboxColor]) {
+          expectMark(t.inkOf(color), t.surface, 'แถบนัด ${color.id}');
+          expectMark(
+            t.inkOf(color),
+            over(t.surfaceOf(color), t.surface),
+            'ธงของงาน ${color.id}',
+          );
+        }
+        for (final color in subCategories) {
+          expectText(t.inkOnFill(color.hex), color.hex, 'ตัวอักษรบริการ');
+        }
+      });
+
       test('ไทม์ไลน์: แถบ เส้นประ และชิปทุกสีเห็นชัดบนพื้นของราง', () {
         for (final color in [
           ...projectColors,

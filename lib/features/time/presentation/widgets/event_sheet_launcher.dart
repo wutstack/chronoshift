@@ -48,12 +48,12 @@ Future<void> openEventSheet(
       );
     }
 
-    // Event แสดงในมุมมองนัดหมายรายวัน ไม่ใช่ Gantt/งานรายวัน และผู้ใช้
-    // เปลี่ยนวันที่ในฟอร์มได้ หลัง persist สำเร็จจึงพาไปยังวันของ Event
+    // Event แสดงในมุมมองนัดหมายรายวันและปฏิทิน ไม่ใช่ Gantt/งานรายวัน และ
+    // ผู้ใช้เปลี่ยนวันที่ในฟอร์มได้ หลัง persist สำเร็จจึงพาไปยังวันของ Event
     // เพื่อให้สิ่งที่เพิ่งบันทึกปรากฏทันที แทนที่จะดูเหมือนข้อมูลหาย
-    // เพราะอยู่คนละ view.
+    // เพราะอยู่คนละ view. ปฏิทินเห็นนัดอยู่แล้วจึงไม่ต้องสลับ
     day.selectDate(draft.date);
-    timeView.select(TimeView.agenda);
+    if (timeView.state != TimeView.calendar) timeView.select(TimeView.agenda);
   }
 
   return showAppSheet<void>(

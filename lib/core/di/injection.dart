@@ -47,6 +47,7 @@ import 'package:chronoshifts/features/sync/presentation/sync_cubit.dart';
 import 'package:chronoshifts/features/time/data/repositories/event_repository_impl.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
 import 'package:chronoshifts/features/time/domain/usecases/event_usecases.dart';
+import 'package:chronoshifts/features/time/presentation/cubit/calendar_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/day_cubit.dart';
 import 'package:chronoshifts/features/time/presentation/cubit/time_view_cubit.dart';
 import 'package:chronoshifts/features/today/presentation/cubit/today_cubit.dart';
@@ -277,6 +278,11 @@ void configureDependencies({
         updateEvent: getIt<UpdateEvent>(),
         deleteEvent: getIt<DeleteEvent>(),
       ),
+      dispose: (cubit) => cubit.close(),
+    )
+    // ระดับ shell ด้วยเหตุผลเดียวกัน ดูคำอธิบายใน CalendarCubit
+    ..registerLazySingleton<CalendarCubit>(
+      () => CalendarCubit(watchEventsBetween: getIt<WatchEventsBetween>()),
       dispose: (cubit) => cubit.close(),
     )
     ..registerLazySingleton<ProjectFilterCubit>(
