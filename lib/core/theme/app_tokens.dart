@@ -288,6 +288,31 @@ class AppTokens extends ThemeExtension<AppTokens> {
         : white;
   }
 
+  /// ตัวอักษรของไอคอนบริการบนสีแบรนด์
+  ///
+  /// สีตัวอักษรของ catalog ผ่านแค่เกณฑ์ตัวอักษรใหญ่ (3:1 เช่น ขาวบนฟ้าของ
+  /// iCloud+ ได้ 3.17:1) ไอคอนเล็กที่ตัวอักษรเล็กกว่า [minLargeBoldTextSize]
+  /// ต้องถึง 4.5:1 ถ้าสีของ catalog ไม่ถึงใช้ [inkOnFill] แทน
+  Color brandLetterInk({
+    required Color fill,
+    required Color letter,
+    required bool largeText,
+  }) {
+    final needed = largeText ? minLargeTextContrast : minTextContrast;
+    return contrastRatio(letter, fill) >= needed ? letter : inkOnFill(fill);
+  }
+
+  /// เส้นขอบของพื้นทึบสีข้อมูลที่แทบเป็นสีเดียวกับการ์ด เช่น ไอคอนพื้นขาว
+  /// ของ Notion บนการ์ดขาวในธีมสว่าง `null` = ไม่ต้องมีขอบ
+  ///
+  /// สีสดอื่นแยกจากการ์ดได้ด้วยเฉดสีแม้ contrast ต่ำ (เขียวมะนาวของหมวดเพลง
+  /// ได้ 1.28:1 บนพื้นขาวแต่ยังเห็นเป็นก้อนชัด) จึงมีขอบเฉพาะสีที่ต่างจากการ์ด
+  /// ไม่ถึง [_minFillSeparation]
+  Color? blendingFillEdgeOf(Color fill) =>
+      contrastRatio(fill, surface) < _minFillSeparation ? line : null;
+
+  static const _minFillSeparation = 1.2;
+
   // ── ไทม์ไลน์ (artboard "Time · ไทม์ไลน์") ──────────────────────
 
   /// พื้นของคอลัมน์ชื่อและคอลัมน์วันธรรมดาบนไทม์ไลน์

@@ -154,6 +154,12 @@ const minTextContrast = 4.5;
 /// contrast ขั้นต่ำของเส้นขอบและเครื่องหมายที่สื่อความหมายตาม WCAG AA
 const minMarkContrast = 3.0;
 
+/// contrast ขั้นต่ำของตัวอักษรใหญ่ตาม WCAG AA เท่ากับของเครื่องหมาย
+const minLargeTextContrast = 3.0;
+
+/// ตัวอักษรหนาตั้งแต่ขนาดนี้นับเป็นตัวอักษรใหญ่ตาม WCAG (14pt = 18.67px)
+const double minLargeBoldTextSize = 14 * 4 / 3;
+
 final _customColorPattern = RegExp(r'^#[0-9a-fA-F]{6}$');
 
 /// ค่าใน `projects.color` เป็นสีที่เลือกเองในรูปแบบ `#RRGGBB` ไหม

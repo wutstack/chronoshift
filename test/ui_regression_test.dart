@@ -28,10 +28,12 @@ import 'package:chronoshifts/features/space/presentation/widgets/task_group_card
 import 'package:chronoshifts/features/splash/presentation/pages/splash_page.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
+import 'package:chronoshifts/features/sub/domain/service_icon.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:chronoshifts/features/sub/domain/usecases/subscription_usecases.dart';
 import 'package:chronoshifts/features/sub/presentation/cubit/subscriptions_cubit.dart';
 import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_picker.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_form_sheet.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_summary_card.dart';
@@ -3027,6 +3029,7 @@ void main() {
       bool autoRenew = true,
       double price = 12345,
       SubscriptionStatus status = SubscriptionStatus.active,
+      String? icon,
     }) => Subscription(
       id: name,
       name: name,
@@ -3038,6 +3041,7 @@ void main() {
       status: status,
       createdAt: _utc,
       updatedAt: _utc,
+      icon: icon,
     );
     final services = [
       service(
@@ -3046,8 +3050,15 @@ void main() {
         category: SubCategory.learn,
         autoRenew: false,
       ),
-      service('Netflix', today, category: SubCategory.entertain, price: 419),
-      service('iCloud+', DateTime(2026, 12, 31)),
+      // ไอคอนบริการ (ticket 11) ปนกับตัวอักษรตัวแรก
+      service(
+        'Netflix',
+        today,
+        category: SubCategory.entertain,
+        price: 419,
+        icon: 'netflix',
+      ),
+      service('iCloud+', DateTime(2026, 12, 31), icon: 'icloud_plus'),
       service(longName, DateTime(2027), category: SubCategory.work),
       service(
         'Canva Pro',
@@ -3068,6 +3079,7 @@ void main() {
         DateTime(2026, 12, 20),
         category: SubCategory.entertain,
         status: SubscriptionStatus.cancelled,
+        icon: 'disney_plus_hotstar',
       ),
     ];
 
@@ -3149,5 +3161,220 @@ void main() {
         }
       }
     }
+  });
+
+  group('ฟอร์ม Subscription และไอคอนด้วยฟอนต์จริง (ticket 11)', () {
+    /// อยู่บรรทัดเดียวเต็มคำ ไม่ถูกตัด ไม่หักลงบรรทัดใหม่
+    bool fitsOneLine(WidgetTester tester, Finder finder) {
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
+      final length = paragraph.text.toPlainText().length;
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: length),
+          )
+          .map((box) => box.top.round())
+          .toSet();
+      return lines.length == 1 &&
+          !paragraph.didExceedMaxLines &&
+          paragraph.getMaxIntrinsicWidth(double.infinity) <=
+              paragraph.size.width + 0.5;
+    }
+
+    /// ทุกคำของ [text] อยู่บรรทัดเดียว ขึ้นบรรทัดใหม่ได้แค่ตรงช่องว่าง
+    void expectWordsWhole(WidgetTester tester, String text) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+      var at = 0;
+      for (final word in text.split(RegExp(r'\s'))) {
+        final lines = paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: at, extentOffset: at + word.length),
+            )
+            .map((box) => box.top.round())
+            .toSet();
+        expect(lines, hasLength(1), reason: '"$word" ใน "$text"');
+        at += word.length + 1;
+      }
+    }
+
+    double shrinkOf(WidgetTester tester, Finder finder) =>
+        tester.getRect(finder).width / tester.getSize(finder).width;
+
+    final existing = Subscription(
+      id: 's',
+      name: 'Disney+ Hotstar',
+      category: SubCategory.entertain,
+      billingCycle: BillingCycle.yearly,
+      price: 1234567.89,
+      nextBillingDate: DateTime(2027, 1, 31),
+      payment: 'บัตรเครดิต ••4242',
+      account: 'someone.with.a.long.address@example.com',
+      note: 'แชร์กับเพื่อน 4 คน',
+      createdAt: _utc,
+      updatedAt: _utc,
+      icon: 'disney_plus_hotstar',
+    );
+
+    for (final width in [320.0, 360.0]) {
+      for (final (scaleName, scaler) in [
+        ('100%', TextScaler.noScaling),
+        ('130%', const TextScaler.linear(1.3)),
+        ('แบบ Android 14', const NonlinearScaler()),
+      ]) {
+        for (final (themeName, theme) in [
+          ('สว่าง', buildLightTheme()),
+          ('มืด', buildDarkTheme()),
+        ]) {
+          final variant = '$width $scaleName ธีม$themeName';
+
+          Future<void> pump(WidgetTester tester, Widget child) async {
+            _setView(tester, width: width, height: 3000);
+            await tester.pumpWidget(
+              _app(
+                Builder(
+                  builder: (context) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(textScaler: scaler),
+                    child: child,
+                  ),
+                ),
+                theme: theme,
+              ),
+            );
+            await tester.pump();
+          }
+
+          testWidgets('ฟอร์มแก้ไข $variant', (tester) async {
+            await pump(
+              tester,
+              SubscriptionFormSheet(
+                subscription: existing,
+                onSave: (_) {},
+                onDelete: () {},
+              ),
+            );
+
+            expect(tester.takeException(), isNull);
+            // หัวข้อขึ้นบรรทัดใหม่ตรงช่องว่างได้ แต่ Subscription ต้องไม่หัก
+            expectWordsWhole(tester, 'แก้ไข Subscription');
+            for (final text in [
+              'ชื่อบริการ',
+              'ราคา (บาท)',
+              'รายวัน',
+              'รายเดือน',
+              'รายปี',
+              'ต่ออายุอัตโนมัติ',
+              'กำลังใช้งาน',
+              'ยกเลิกแล้ว',
+              for (final category in SubCategory.values) category.label,
+            ]) {
+              expect(
+                fitsOneLine(tester, find.text(text)),
+                isTrue,
+                reason: text,
+              );
+            }
+            expect(shrinkOf(tester, find.text('บันทึกการแก้ไข')), 1);
+            // ไอคอนใหญ่ข้างช่องชื่อ ช่องชื่อยังกว้างพอให้ชื่ออ่านได้
+            expect(
+              tester.getSize(find.byType(TextField).first).width,
+              greaterThan(150),
+            );
+          });
+
+          testWidgets('ฟอร์มใหม่ตอนแอปใส่ไอคอนให้ $variant', (tester) async {
+            await pump(tester, SubscriptionFormSheet(onSave: (_) {}));
+            await tester.enterText(
+              find.byType(TextField).first,
+              'PlayStation Plus',
+            );
+            await tester.pump();
+
+            expect(tester.takeException(), isNull);
+            // ข้อความไทยขึ้นบรรทัดใหม่ตรงรอยต่อคำได้ แต่คำต้องไม่ถูกหัก
+            const note =
+                'ชื่อตรงกับ PlayStation Plus แอปใส่ไอคอนและหมวดหมู่ให้เอง';
+            for (final word in ['PlayStation', 'ไอคอน', 'หมวดหมู่']) {
+              final paragraph = tester.renderObject<RenderParagraph>(
+                find.text(note),
+              );
+              final at = note.indexOf(word);
+              final lines = paragraph
+                  .getBoxesForSelection(
+                    TextSelection(
+                      baseOffset: at,
+                      extentOffset: at + word.length,
+                    ),
+                  )
+                  .map((box) => box.top.round())
+                  .toSet();
+              expect(lines, hasLength(1), reason: word);
+            }
+            expectWordsWhole(tester, 'Subscription ใหม่');
+          });
+
+          testWidgets('ตัวเลือกไอคอน $variant', (tester) async {
+            await pump(
+              tester,
+              const ServiceIconPicker(
+                name: 'PlayStation Plus',
+                category: SubCategory.entertain,
+                selected: 'playstation_plus',
+              ),
+            );
+
+            expect(tester.takeException(), isNull);
+            for (final name in [
+              ServiceIconPicker.letterText,
+              for (final icon in serviceIconCatalog) icon.name,
+            ]) {
+              expectWordsWhole(tester, name);
+            }
+            for (final text in [
+              'เลือกไอคอน',
+              'ไม่มีในรายการ',
+              for (final group in ServiceIconGroup.values) group.label,
+            ]) {
+              expect(
+                fitsOneLine(tester, find.text(text)),
+                isTrue,
+                reason: text,
+              );
+            }
+            expect(
+              shrinkOf(tester, find.text('ใช้ไอคอน PlayStation Plus')),
+              1,
+            );
+          });
+        }
+      }
+    }
+
+    testWidgets('ตัวเลือกไอคอนที่ 390 × 100% เรียงสี่คอลัมน์ตามภาพ', (
+      tester,
+    ) async {
+      _setView(tester, width: 390, height: 3000);
+      await tester.pumpWidget(
+        _app(
+          const ServiceIconPicker(
+            name: 'Netflix',
+            category: SubCategory.entertain,
+            selected: 'netflix',
+          ),
+          theme: buildDarkTheme(),
+        ),
+      );
+      await tester.pump();
+
+      final tops = [
+        for (final name in [
+          'Netflix',
+          'YouTube Premium',
+          'Disney+ Hotstar',
+          'Prime Video',
+          'Max',
+        ])
+          tester.getTopLeft(find.text(name)).dy.round(),
+      ];
+      expect(tops.where((top) => top == tops.first), hasLength(4));
+    });
   });
 }

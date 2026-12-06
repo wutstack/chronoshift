@@ -52,6 +52,7 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
     bool autoRenew = true,
     String note = '',
     SubscriptionStatus status = SubscriptionStatus.active,
+    String? icon,
   }) => createSubscription(
     name: name,
     category: category,
@@ -63,6 +64,7 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
     autoRenew: autoRenew,
     note: note,
     status: status,
+    icon: icon,
   );
 
   Future<void> update(Subscription subscription) =>

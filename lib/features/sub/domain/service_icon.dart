@@ -369,6 +369,28 @@ ServiceIcon? serviceIconOf(String? key) => key == null ? null : _byKey[key];
 ServiceIcon? matchServiceIcon(String name) =>
     _byName[normalizeServiceName(name)];
 
+/// บริการที่ชื่อหรือชื่อเรียกอื่นมี [query] อยู่ เรียงตาม [serviceIconCatalog]
+///
+/// ช่องค้นหาของตัวเลือกไอคอน ทำให้อยู่ในรูปเดียวกับ [matchServiceIcon] แต่
+/// เทียบแบบ "มีอยู่ในชื่อ" เพราะคนค้นพิมพ์ทีละตัว คำค้นที่ว่าง (หรือเหลือว่าง
+/// หลังตัดช่องว่างและเครื่องหมาย) ได้ทุกบริการ
+List<ServiceIcon> searchServiceIcons(String query) {
+  final needle = normalizeServiceName(query);
+  if (needle.isEmpty) return serviceIconCatalog;
+  return [
+    for (final icon in serviceIconCatalog)
+      if (_namesOf[icon.key]!.any((name) => name.contains(needle))) icon,
+  ];
+}
+
+final Map<String, List<String>> _namesOf = {
+  for (final icon in serviceIconCatalog)
+    icon.key: [
+      for (final name in [icon.name, ...icon.aliases])
+        normalizeServiceName(name),
+    ],
+};
+
 final Map<String, ServiceIcon> _byKey = {
   for (final icon in serviceIconCatalog) icon.key: icon,
 };

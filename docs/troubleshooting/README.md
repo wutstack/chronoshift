@@ -4,7 +4,7 @@
 
 | อาการ / คำค้น | เคส | สถานะ |
 | --- | --- | --- |
-| widget test ค้างหลัง assertion ผ่าน, ค้างกลางเทสต์, เรนเดอร์ภาพทั้งแอปค้าง, `--timeout` ไม่ทำงาน, `watchAll().first`, `watchBetween().first`, `DayCubit.close`, `getIt.reset`, `ActiveOwner.bind`, Drift, fake async, `sqlite3.dll`, `PathAccessException` | [Widget test ค้างตอน teardown](flutter-widget-test-teardown-hang.md) | แก้และตรวจผ่าน 2026-09-14 |
+| widget test ค้างหลัง assertion ผ่าน, ค้างกลางเทสต์, เรนเดอร์ภาพทั้งแอปค้าง, `--timeout` ไม่ทำงาน, `watchAll().first`, `watchBetween().first`, `DayCubit.close`, `getIt.reset`, `ActiveOwner.bind`, Drift, fake async, `sqlite3.dll`, `PathAccessException` | [Widget test ค้างตอน teardown](flutter-widget-test-teardown-hang.md) | แก้และตรวจผ่าน 2026-09-14 · พบซ้ำ 2026-12-06 |
 | เลือก Google account แล้ว login ล้มเหลว, Supabase session, `authorizationForScopes`, missing access token, `serverClientId` | [Google → Supabase token exchange](google-sign-in-token-exchange.md) | ผู้ใช้ยืนยัน Android login ผ่าน 2026-09-15 |
 | signed-in แล้วปิด Account sheet, กลับมากด `ซิงก์ตอนนี้` ไม่ได้, Settings ไม่มีทางเปิด Account | [Signed-in Settings เปิด Account/Sync ซ้ำไม่ได้](signed-in-settings-account-entry.md) | แก้และตรวจผ่าน 2026-09-29 |
 | สองเครื่อง, ลบ Project + child, อีกเครื่องเหลือ Task/Event ghost ใน Inbox, child tombstone ไม่ชนะ | [Sync ghost Inbox หลัง Project + child delete](sync-ghost-inbox-after-project-child-delete.md) | แก้ + automated regression + Android rerun ผ่าน 2026-09-30 |
@@ -22,7 +22,7 @@
 | `Cannot emit new states after calling close`, ปิดแผงตั้งค่าระหว่างนำเข้า/ส่งออก, `isClosed` | [ปิดแผงตั้งค่าระหว่างนำเข้าหรือส่งออก](settings-closed-during-import-export.md) | แก้ + automated regression 2026-11-07 |
 | วงวันที่เลือกในปฏิทินเล็กกว่าตัวเลข, จอ 320×480, แถววันเตี้ย, `DatePickerDialog`, `_dayPickerRowHeight`, `AppDatePickerSheet`, ชื่อเดือนถูกตัด | [ปฏิทินบนจอเตี้ย](date-picker-short-screen.md) | แก้ + automated regression 2026-11-07 · ย้ายไปตัวเลือกของแอป 2026-12-05 |
 | อีเมลหักกลางคำ, `SelectableText` ลากไม่เลื่อน, `SelectionArea` | [อีเมลในแผงบัญชี](account-email-breaks-mid-word.md) | แก้ + automated regression 2026-11-07 |
-| คำไทยหักกลางคำ, `โปร/เจกต์`, `ราย/เดือน`, `100/%`, `กล่อง/เข้า`, ตัวอักษรใหญ่จอแคบ, `singleLineWidth`, ปุ่ม toolbar เป็นกล่องสี่เหลี่ยมในภาพเทสต์ | [คำไทยหักกลางคำในช่องแคบ](thai-text-squeezed-beside-controls.md) | แก้ + automated regression 2026-11-07 |
+| คำไทยหักกลางคำ, `โปร/เจกต์`, `ราย/เดือน`, `100/%`, `กล่อง/เข้า`, `(ค่า/เริ่มต้น)`, ตัวอักษรใหญ่จอแคบ, `singleLineWidth`, ปุ่ม toolbar เป็นกล่องสี่เหลี่ยมในภาพเทสต์ | [คำไทยหักกลางคำในช่องแคบ](thai-text-squeezed-beside-controls.md) | แก้ + automated regression 2026-11-07 · ภาคต่อ 2026-12-06 |
 | exit code 0 ทั้งที่เทสต์ล้ม, `$LASTEXITCODE`, `fvm.bat`, สคริปต์รายงานว่าเทสต์ผ่าน | [`fvm flutter test` กลืน exit code](fvm-exit-code-hides-test-failure.md) | ยืนยันอาการ + วิธีเลี่ยง 2026-11-06 |
 | widget test จอไม่เปลี่ยนหลัง emit session, `cubit.state` เปลี่ยนแล้วแต่หน้ายังเป็น Guest, `initialize()` ใน `setUp`, `emitSession` หลัง `pumpWidget` | [เปลี่ยน session หลัง pumpWidget แล้วจอไม่เปลี่ยน](widget-test-state-after-pump-not-shown.md) | วิธีเลี่ยงยืนยันแล้ว กลไกยังสันนิษฐาน 2026-12-03 |
 | ลดการเคลื่อนไหวแล้วเนื้อหาเดิมค้าง, สองขั้นซ้อนกัน, `AnimatedSwitcher`, `Duration.zero`, `disableAnimations` | [AnimatedSwitcher ค้างเนื้อหาเดิมหนึ่งเฟรม](animated-switcher-zero-duration-overlap.md) | แก้ในขั้นตอนลบบัญชี + automated regression 2026-12-03 |
@@ -42,6 +42,7 @@
 | ป้ายนับยืดเป็นแถบเต็มบรรทัด, ป้ายตกไปบรรทัดใหม่, `Container` `alignment` ใน `Wrap` ขยายเต็มความกว้าง | [ป้ายเล็กยืดเพราะ Container มี alignment](container-alignment-stretches-in-wrap.md) | แก้ + automated regression 2026-12-06 |
 | แตะตัวสลับมุมมองแล้วไม่ติด, `onSelect` ไม่ถูกเรียก, `animateTo` ตอนเปิดจอ, `DrivenScrollActivity` `shouldIgnorePointer`, แถบเลื่อนแนวนอน | [แตะช่องในแถบที่กำลังเลื่อนเองแล้วไม่ติด](tap-ignored-during-scroll-animation.md) | แก้ + automated regression 2026-12-06 |
 | regenerate `generated_migrations` แล้ว diff หลายพันบรรทัด, `schema_v1.dart`–`schema_vN.dart` เปลี่ยนทั้งที่ schema เดิมไม่เปลี่ยน, `drift_dev schema generate`, `--data-classes --companions`, `TableInfo` ไม่มี type argument | [regenerate helper ของ migration แล้วไฟล์เดิมถูกเขียนใหม่](drift-schema-generate-rewrites-helpers.md) | ยืนยันสาเหตุ + วิธีเลี่ยง 2026-12-06 |
+| ตัวเลือกไอคอนหดตามรายการระหว่างค้นหา, sheet กระตุกขึ้นลงตอนพิมพ์, `SheetShell` สูงตามเนื้อหา, `Flexible`, `fill` | [sheet หดตามรายการระหว่างค้นหา](sheet-shrinks-while-filtering.md) | แก้ + automated regression + ตรวจบน Pixel AVD 2026-12-06 |
 | TalkBack อ่าน Slider สองรอบ, "เขียว, เฉดสี · เขียว, เฉดสี · Slider", แถบเฉดสี, `TYPE_VIEW_SELECTED` ตอนได้โฟกัส, "SeekBars only announce themselves", `MergeSemantics` ไม่ใช่สาเหตุ | [TalkBack อ่าน Slider สองรอบ](talkback-slider-announced-twice.md) | ยืนยันสาเหตุใน engine ตรวจบน Pixel AVD 2026-12-06 · เลือกไม่แก้ |
 
 ## วิธีใช้และบันทึกเคสใหม่

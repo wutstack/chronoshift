@@ -28,6 +28,7 @@ Future<void> openSubscriptionSheet(
           autoRenew: draft.autoRenew,
           note: draft.note,
           status: draft.status,
+          icon: draft.icon,
         ),
       );
       return;
@@ -46,6 +47,7 @@ Future<void> openSubscriptionSheet(
           autoRenew: draft.autoRenew,
           note: draft.note,
           status: draft.status,
+          icon: draft.icon,
         ),
       ),
     );

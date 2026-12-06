@@ -16,8 +16,8 @@ import 'package:chronoshifts/features/space/presentation/cubit/tasks_cubit.dart'
 import 'package:chronoshifts/features/space/presentation/widgets/task_card.dart';
 import 'package:chronoshifts/features/space/presentation/widgets/task_sheet_launcher.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
-import 'package:chronoshifts/features/sub/presentation/sub_category_style.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/billing_countdown_chip.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_tile.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_sheet_launcher.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/event_kind_style.dart';
@@ -848,12 +848,8 @@ class _ChargeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final text = Theme.of(context).textTheme;
     final subscription = charge.subscription;
-    final color = categoryColorOf(subscription.category);
-    // ตัดตามตัวที่ตาเห็น ไม่ใช่ UTF-16 เหมือน SubscriptionCard
-    final initial = subscription.name.characters.first.toUpperCase();
 
     return _RowCard(
       child: Semantics(
@@ -867,25 +863,7 @@ class _ChargeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ตัวอักษรแรกซ้ำกับชื่อ screen reader ไม่ต้องอ่าน
-                ExcludeSemantics(
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: color.hex,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(
-                      initial,
-                      style: text.headlineSmall!.copyWith(
-                        color: t.inkOnFill(color.hex),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
+                ServiceIconTile.of(subscription, size: ServiceIconTile.compact),
                 const SizedBox(height: 10),
                 Text(
                   subscription.name,

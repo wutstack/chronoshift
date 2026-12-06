@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_theme.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/features/sub/domain/service_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -586,6 +587,50 @@ void main() {
             'ตัวอักษรบนไอคอนหมวด ${color.id}',
           );
         }
+      });
+
+      // ticket 11: ไอคอนบริการ ตัวเลือกไอคอน และฟอร์ม Subscription
+      test('ตัวอักษรของไอคอนบริการบนสีแบรนด์ทุกบริการทุกขนาด', () {
+        for (final icon in serviceIconCatalog) {
+          final fill = Color(icon.brandColor);
+          final letter = Color(icon.letterColor);
+          expect(
+            contrastRatio(
+              t.brandLetterInk(fill: fill, letter: letter, largeText: true),
+              fill,
+            ),
+            greaterThanOrEqualTo(minLargeTextContrast),
+            reason: '$name: ไอคอนใหญ่ ${icon.key}',
+          );
+          expectText(
+            t.brandLetterInk(fill: fill, letter: letter, largeText: false),
+            fill,
+            'ไอคอนเล็ก ${icon.key}',
+          );
+        }
+      });
+
+      test('ตัวเลือกไอคอน: วงและเครื่องหมายถูกของตัวที่เลือก', () {
+        final ring = t.accentInk(subAccent);
+        expectMark(ring, t.surface, 'วงของตัวที่เลือก');
+        expectMark(t.inkOnFill(ring), ring, 'เครื่องหมายถูก');
+        expectText(t.ink, t.surface, 'ชื่อของตัวที่เลือก');
+        expectText(t.ink2, t.surface, 'ชื่อและหัวกลุ่ม');
+      });
+
+      test('ฟอร์ม Subscription: ไอคอน ราคา รอบบิล และบรรทัดใส่ให้เอง', () {
+        expectMark(t.solid, t.surface, 'ป้ายดินสอบนไอคอน');
+        expectMark(t.solidFg, t.solid, 'ดินสอบนป้าย');
+        expectText(t.accentInk(subAccent), t.inset, '฿ หน้าราคา');
+        expectText(t.ink, t.inset, 'ราคา');
+        expectText(t.inkOnAccent, subAccent.hex, 'รอบบิลและสถานะที่เลือก');
+        expectText(t.ink2, t.inset, 'รอบบิลและสถานะที่ไม่ได้เลือก');
+        expectMark(t.accentInk(subAccent), t.surface, 'เครื่องหมายใส่ให้เอง');
+        expectText(t.ink2, t.surface, 'บรรทัดใส่ให้เอง');
+        for (final color in subCategories) {
+          expectText(t.inkOnFill(color.hex), color.hex, 'ชิป ${color.id}');
+        }
+        expectText(t.ink, t.surface, 'ชิปที่ไม่ได้เลือก');
       });
     });
   }

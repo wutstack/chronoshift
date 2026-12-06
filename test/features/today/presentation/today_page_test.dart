@@ -21,6 +21,7 @@ import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/sub/domain/usecases/subscription_usecases.dart';
 import 'package:chronoshifts/features/sub/presentation/pages/sub_page.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_tile.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_form_sheet.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/domain/repositories/event_repository.dart';
@@ -194,6 +195,7 @@ Future<void> _seedDay() async {
     billingCycle: BillingCycle.monthly,
     price: 419,
     nextBillingDate: _day(0),
+    icon: 'netflix',
   );
   await subscriptions.create(
     name: 'ไกลออกไป',
@@ -1157,6 +1159,35 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('ยอดตัดเงินเดือนนี้'), findsOneWidget);
+    });
+
+    appTestWidgets('การ์ดเล็กใช้ไอคอนบริการ ไม่มีไอคอนเป็นตัวอักษรแรก', (
+      tester,
+    ) async {
+      _tallView(tester);
+      await _seedDay();
+      await getIt<SubscriptionRepository>().create(
+        name: 'ยิมใกล้บ้าน',
+        category: SubCategory.fitness,
+        billingCycle: BillingCycle.monthly,
+        price: 990,
+        nextBillingDate: _day(2),
+      );
+      await _pumpApp(tester);
+
+      ServiceIconTile tileOf(String name) => tester.widget(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text(name),
+            matching: find.byType(InkWell),
+          ),
+          matching: find.byType(ServiceIconTile),
+        ),
+      );
+      expect(tileOf('Netflix').icon, 'netflix');
+      expect(tileOf('Netflix').size, ServiceIconTile.compact);
+      expect(tileOf('ยิมใกล้บ้าน').icon, isNull);
+      expect(find.text('ยิ'), findsOneWidget);
     });
 
     appTestWidgets('ป้ายบริบทของ Space และ Sub บอกจำนวนจริง', (tester) async {

@@ -1,19 +1,23 @@
 import 'dart:async';
 
 import 'package:chronoshifts/core/domain/name_rules.dart';
+import 'package:chronoshifts/core/lens.dart';
 import 'package:chronoshifts/core/theme/app_palette.dart';
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/utils/thai_date_format.dart';
 import 'package:chronoshifts/core/utils/thai_money_format.dart';
 import 'package:chronoshifts/core/widgets/app_date_field.dart';
 import 'package:chronoshifts/core/widgets/app_sheet.dart';
-import 'package:chronoshifts/core/widgets/min_tap_target.dart';
-import 'package:chronoshifts/core/widgets/text_width.dart';
+import 'package:chronoshifts/core/widgets/choice_rail.dart';
 import 'package:chronoshifts/features/sub/domain/billing_countdown.dart';
 import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/domain/service_icon_fill.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/category_picker.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_picker.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -29,12 +33,17 @@ typedef SubscriptionDraft = ({
   bool autoRenew,
   String note,
   SubscriptionStatus status,
+
+  /// key ของ `serviceIconCatalog` หรือ `null` = ตัวอักษรตัวแรกของชื่อ
+  String? icon,
 });
 
-/// ฟอร์มสร้าง/แก้ไขบริการ
+/// ฟอร์มสร้าง/แก้ไขบริการบนโครงฟอร์มร่วม (artboard "เพิ่ม Subscription")
 ///
 /// ไม่รู้จัก cubit หรือฐานข้อมูล เหมือนฟอร์มโปรเจกต์/งาน/นัดหมาย — ไม่มีช่อง
 /// เลือกสกุลเงินตามต้นแบบ เพราะ v1 เก็บบาทอย่างเดียว (`docs/spec-v1.md`)
+/// ไอคอนข้างช่องชื่อแตะเพื่อเปิดตัวเลือกไอคอน และพิมพ์ชื่อที่ตรง catalog แล้ว
+/// ฟอร์มใส่ไอคอนกับหมวดให้เองตามกติกาใน [ServiceIconFill]
 class SubscriptionFormSheet extends StatefulWidget {
   const SubscriptionFormSheet({
     required this.onSave,
@@ -73,8 +82,11 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     text: widget.subscription?.note ?? '',
   );
 
-  late SubCategory _category =
-      widget.subscription?.category ?? SubCategory.entertain;
+  /// ไอคอนกับหมวดหมู่ พร้อมที่มาว่าผู้ใช้เลือกเองหรือแอปใส่ให้จากชื่อ
+  late ServiceIconFill _fill = switch (widget.subscription) {
+    final subscription? => ServiceIconFill.edit(subscription),
+    null => ServiceIconFill.create(),
+  };
   late BillingCycle _billingCycle =
       widget.subscription?.billingCycle ?? BillingCycle.monthly;
   /// วันที่ที่ช่องวันที่ขึ้นตอนเปิดฟอร์ม — ใช้ดูว่าผู้ใช้แก้วันที่หรือไม่
@@ -198,12 +210,29 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     _nameFocus.requestFocus();
   }
 
-  void _clearName() {
+  void _rename(String name) {
     setState(() {
-      _name.clear();
       _nameTouched = true;
+      _fill = _fill.renamed(name);
     });
+  }
+
+  void _clearName() {
+    _name.clear();
+    _rename('');
     _nameFocus.requestFocus();
+  }
+
+  Future<void> _pickIcon() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final choice = await showServiceIconPicker(
+      context,
+      name: _name.text,
+      category: _fill.category,
+      selected: _fill.icon,
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _fill = _fill.pickIcon(choice.icon));
   }
 
   Future<void> _confirmDelete() async {
@@ -219,7 +248,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   void _submit() {
     widget.onSave((
       name: _name.text.trim(),
-      category: _category,
+      category: _fill.category,
       billingCycle: _billingCycle,
       price: _priceValue,
       nextBillingDate: _nextBillingDateToSave,
@@ -228,23 +257,30 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
       autoRenew: _autoRenew,
       note: _note.text.trim(),
       status: _status,
+      icon: _fill.icon,
     ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final fieldStyle = Theme.of(context).textTheme.bodyMedium;
+    final t = context.tokens;
+    final text = Theme.of(context).textTheme;
+    final fieldStyle = text.bodyMedium;
+    final priceStyle = text.titleLarge!;
 
     return Theme(
       data: sheetFieldTheme(context, accent: subAccent),
       child: SheetShell(
         title: _isEditing ? 'แก้ไข Subscription' : 'Subscription ใหม่',
         accent: subAccent,
+        icon: Lens.sub.icon,
+        closable: true,
+        onClose: widget.onCancel,
         bottomBar: SheetSaveBar(
           label: _isEditing ? 'บันทึกการแก้ไข' : 'บันทึก',
+          accent: subAccent,
           onSave: _canSave ? _submit : null,
           onDisabledTap: _revealErrors,
-          onCancel: widget.onCancel,
           onDelete: widget.onDelete == null
               ? null
               : () => unawaited(_confirmDelete()),
@@ -252,35 +288,35 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
         children: [
           SheetField(
             label: 'ชื่อบริการ',
-            child: SheetNameField(
-              controller: _name,
-              focusNode: _nameFocus,
-              autofocus: !_isEditing,
-              hintText: 'เช่น สตรีมมิ่งหนัง',
-              maxLength: subscriptionNameMaxLength,
-              errorText: _nameError,
-              clearLabel: 'ล้างชื่อบริการ',
-              onChanged: (_) => setState(() => _nameTouched = true),
-              onClear: _clearName,
-            ),
-          ),
-          SheetField(
-            label: 'หมวดหมู่',
-            child: CategoryPicker(
-              selected: _category,
-              onSelect: (value) => setState(() => _category = value),
-            ),
-          ),
-          SheetField(
-            label: 'รอบบิล',
-            child: _PillGroup(
-              options: [
-                for (final cycle in BillingCycle.values)
-                  _PillOption(
-                    label: cycle.label,
-                    selected: _billingCycle == cycle,
-                    onTap: () => setState(() => _billingCycle = cycle),
-                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _IconButton(
+                      name: _name.text,
+                      category: _fill.category,
+                      icon: _fill.icon,
+                      onTap: () => unawaited(_pickIcon()),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SheetNameField(
+                        controller: _name,
+                        focusNode: _nameFocus,
+                        autofocus: !_isEditing,
+                        hintText: 'เช่น สตรีมมิ่งหนัง',
+                        maxLength: subscriptionNameMaxLength,
+                        errorText: _nameError,
+                        clearLabel: 'ล้างชื่อบริการ',
+                        onChanged: _rename,
+                        onClear: _clearName,
+                      ),
+                    ),
+                  ],
+                ),
+                _AutoFillNote(fill: _fill),
               ],
             ),
           ),
@@ -289,7 +325,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
             hint: _monthlyHint,
             child: TextField(
               controller: _price,
-              style: fieldStyle,
+              style: priceStyle,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -299,7 +335,37 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
               // ราคาติดลบพิมพ์ไม่ได้ตั้งแต่แป้นพิมพ์ ชั้น domain กันซ้ำอีกชั้น
               // เพราะกติกาข้อมูลห้ามอยู่แค่ใน widget
               inputFormatters: [_PriceInputFormatter()],
-              decoration: const InputDecoration(hintText: '0'),
+              decoration: InputDecoration(
+                hintText: '0',
+                hintStyle: priceStyle.copyWith(color: t.ink2),
+                // "฿" อยู่หน้าช่องตลอด ไม่ใช่เฉพาะตอนโฟกัสแบบ prefixText
+                // ป้าย "ราคา (บาท)" บอก screen reader แล้ว
+                prefixIcon: ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 14,
+                      end: 6,
+                    ),
+                    child: Text(
+                      '฿',
+                      style: priceStyle.copyWith(
+                        color: t.accentInk(subAccent),
+                      ),
+                    ),
+                  ),
+                ),
+                prefixIconConstraints: const BoxConstraints(),
+              ),
+            ),
+          ),
+          SheetField(
+            label: 'รอบบิล',
+            child: ChoiceRail<BillingCycle>(
+              values: BillingCycle.values,
+              selected: _billingCycle,
+              labelOf: (cycle) => cycle.label,
+              accent: subAccent,
+              onSelect: (cycle) => setState(() => _billingCycle = cycle),
             ),
           ),
           SheetField(
@@ -314,6 +380,18 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
               accent: subAccent,
               onChanged: (value) => setState(() => _nextBillingDate = value!),
             ),
+          ),
+          SheetField(
+            label: 'หมวดหมู่',
+            child: CategoryPicker(
+              selected: _fill.category,
+              onSelect: (value) =>
+                  setState(() => _fill = _fill.pickCategory(value)),
+            ),
+          ),
+          _AutoRenewField(
+            value: _autoRenew,
+            onChanged: (value) => setState(() => _autoRenew = value),
           ),
           SheetField(
             label: 'ช่องทางชำระเงิน',
@@ -341,10 +419,6 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
               decoration: const InputDecoration(hintText: 'เช่น me@email.com'),
             ),
           ),
-          _AutoRenewField(
-            value: _autoRenew,
-            onChanged: (value) => setState(() => _autoRenew = value),
-          ),
           SheetLongTextField(
             controller: _note,
             label: 'หมายเหตุ / การแชร์ค่าบริการ',
@@ -352,17 +426,15 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
             clearLabel: 'ล้างหมายเหตุ',
             minLines: 2,
           ),
+          // ภาพไม่มีช่องสถานะ แต่เป็นทางเดียวที่ย้ายบริการไปหมวดยกเลิกแล้ว
           SheetField(
             label: 'สถานะ',
-            child: _PillGroup(
-              options: [
-                for (final status in SubscriptionStatus.values)
-                  _PillOption(
-                    label: status.label,
-                    selected: _status == status,
-                    onTap: () => setState(() => _status = status),
-                  ),
-              ],
+            child: ChoiceRail<SubscriptionStatus>(
+              values: SubscriptionStatus.values,
+              selected: _status,
+              labelOf: (status) => status.label,
+              accent: subAccent,
+              onSelect: (status) => setState(() => _status = status),
             ),
           ),
         ],
@@ -456,7 +528,7 @@ class _AutoRenewField extends StatelessWidget {
     // สวิตช์ต้องถูกอ่านพร้อมชื่อของมัน ไม่งั้นได้ยินแค่ "สวิตช์ เปิด"
     return MergeSemantics(
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: 20),
         child: Material(
           color: t.inset,
           borderRadius: BorderRadius.circular(radiusInput),
@@ -469,26 +541,26 @@ class _AutoRenewField extends StatelessWidget {
             excludeFromSemantics: true,
             onTap: () => onChanged(!value),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
               child: Row(
                 children: [
-                  Icon(Icons.autorenew_rounded, size: 18, color: t.ink2),
-                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
                       children: [
-                        Text('ต่ออายุอัตโนมัติ', style: text.bodyMedium),
+                        Text('ต่ออายุอัตโนมัติ', style: text.bodyLarge),
                         Text(
                           value
                               ? 'จะถูกตัดเงินอัตโนมัติเมื่อครบรอบ'
                               : 'จะไม่ต่อให้อัตโนมัติ',
-                          style: text.labelSmall!.copyWith(color: t.ink2),
+                          style: text.bodySmall!.copyWith(color: t.ink2),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Switch(
                     value: value,
                     activeThumbColor: subAccent.hex,
@@ -504,90 +576,111 @@ class _AutoRenewField extends StatelessWidget {
   }
 }
 
-/// ปุ่มเลือกวางแถวเดียวเมื่อพอ ถ้าไม่พอเรียงลงมา
-///
-/// ถ้าฝืนวางแถวเดียว ชื่อปุ่มจะหักเป็น "ราย/เดือน" และ "กำลังใช้/งาน"
-class _PillGroup extends StatelessWidget {
-  const _PillGroup({required this.options});
-
-  final List<_PillOption> options;
-
-  /// ระยะขอบซ้ายขวารวมเส้นขอบของปุ่ม
-  static const _chrome = 15.0;
-  static const _gap = 8.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium!;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final perOption =
-            (constraints.maxWidth - _gap * (options.length - 1)) /
-            options.length;
-        final fits = options.every(
-          (option) =>
-              singleLineWidth(context, option.label, style) + _chrome <=
-              perOption,
-        );
-        if (!fits) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: _gap,
-            children: options,
-          );
-        }
-        return Row(
-          spacing: _gap,
-          children: [for (final option in options) Expanded(child: option)],
-        );
-      },
-    );
-  }
-}
-
-/// ปุ่มเลือกหนึ่งใน Segmented control (รอบบิล / สถานะ)
-class _PillOption extends StatelessWidget {
-  const _PillOption({
-    required this.label,
-    required this.selected,
+/// ไอคอนบริการตัวใหญ่ข้างช่องชื่อ แตะเพื่อเปิดตัวเลือกไอคอน
+class _IconButton extends StatelessWidget {
+  const _IconButton({
+    required this.name,
+    required this.category,
+    required this.icon,
     required this.onTap,
   });
 
-  final String label;
-  final bool selected;
+  final String name;
+  final SubCategory category;
+  final String? icon;
   final VoidCallback onTap;
+
+  static const _badge = 26.0;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final foreground = selected ? t.inkOf(subAccent) : t.ink2;
 
     return Semantics(
       button: true,
-      selected: selected,
+      label: 'เปลี่ยนไอคอน ตอนนี้เป็น ${serviceIconLabel(icon)}',
       child: GestureDetector(
-        onTap: onTap,
-        child: MinTapTarget(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? t.surfaceOf(subAccent) : t.surface,
-              border: Border.all(
-                color: selected ? subAccent.hex : t.controlBorder,
-                width: 1.5,
-              ),
-              borderRadius: BorderRadius.circular(radiusInput),
+        onTap: () {
+          hapticSelect(context);
+          onTap();
+        },
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ServiceIconTile(
+              name: name,
+              category: category,
+              icon: icon,
+              size: ServiceIconTile.large,
             ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium!.copyWith(color: foreground),
+            // บอกว่าแตะเปลี่ยนได้ ไม่ใช่รูปเฉย ๆ
+            Positioned(
+              right: -6,
+              bottom: -6,
+              child: ExcludeSemantics(
+                child: Container(
+                  width: _badge,
+                  height: _badge,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: t.solid,
+                    border: Border.all(color: t.surface, width: 3),
+                  ),
+                  child: Icon(Icons.edit_rounded, size: 12, color: t.solidFg),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// บรรทัดใต้ช่องชื่อที่บอกว่าแอปใส่ไอคอนหรือหมวดหมู่ให้เองจากชื่อ
+class _AutoFillNote extends StatelessWidget {
+  const _AutoFillNote({required this.fill});
+
+  final ServiceIconFill fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = fill.filledFrom;
+    if (service == null) return const SizedBox.shrink();
+    final t = context.tokens;
+    final what = switch ((fill.filledIcon, fill.filledCategory)) {
+      (true, true) => 'ไอคอนและหมวดหมู่',
+      (true, false) => 'ไอคอน',
+      _ => 'หมวดหมู่',
+    };
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.check_rounded,
+              size: 14,
+              color: t.accentInk(subAccent),
             ),
           ),
-        ),
+          const SizedBox(width: 6),
+          Expanded(
+            // คนใช้ screen reader ไม่เห็นไอคอนเปลี่ยน ต้องได้ยินตอนที่แอปใส่ให้
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                'ชื่อตรงกับ ${service.name} แอปใส่$whatให้เอง',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall!.copyWith(color: t.ink2),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

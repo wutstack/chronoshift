@@ -66,6 +66,7 @@ class SheetShell extends StatelessWidget {
     this.icon,
     this.closable = false,
     this.onClose,
+    this.fill = false,
     super.key,
   });
 
@@ -83,6 +84,10 @@ class SheetShell extends StatelessWidget {
   /// `null` = ปิด sheet ด้วย Navigator
   final VoidCallback? onClose;
 
+  /// สูงเต็มเท่าที่ sheet สูงได้เสมอ ไม่หดตามเนื้อหา เช่น ตัวเลือกไอคอนที่
+  /// รายการสั้นลงระหว่างค้นหา ถ้าหดตาม sheet จะกระตุกขึ้นลงทุกตัวที่พิมพ์
+  final bool fill;
+
   /// เหนือคีย์บอร์ดเหลือน้อยกว่านี้ หัวข้อจะกินที่จนมองไม่เห็นช่องที่กำลังพิมพ์
   static const _minVisibleHeight = 420.0;
 
@@ -92,9 +97,20 @@ class SheetShell extends StatelessWidget {
     final height = MediaQuery.sizeOf(context).height;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final cramped = keyboard > 0 && height - keyboard < _minVisibleHeight;
+    final maxHeight = cramped ? height : height * 0.9;
+    final body = SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
 
     return Container(
-      constraints: BoxConstraints(maxHeight: cramped ? height : height * 0.9),
+      constraints: BoxConstraints(
+        minHeight: fill ? maxHeight : 0,
+        maxHeight: maxHeight,
+      ),
       decoration: BoxDecoration(
         color: t.surface,
         borderRadius: const BorderRadius.vertical(
@@ -150,15 +166,7 @@ class SheetShell extends StatelessWidget {
                 ),
               ),
           ],
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 6, 18, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
-            ),
-          ),
+          if (fill) Expanded(child: body) else Flexible(child: body),
           ?bottomBar,
         ],
       ),

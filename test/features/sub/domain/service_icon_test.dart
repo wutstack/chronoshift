@@ -238,4 +238,54 @@ void main() {
       expect(normalizeServiceName('ไมโครซอฟท์ 365'), 'ไมโครซอฟท์365');
     });
   });
+
+  group('searchServiceIcons', () {
+    List<String> keys(String query) =>
+        searchServiceIcons(query).map((icon) => icon.key).toList();
+
+    test('คำค้นที่ว่างหลังตัดเครื่องหมาย ได้ทุกบริการตามลำดับเดิม', () {
+      for (final query in ['', '   ', '+ -']) {
+        expect(
+          searchServiceIcons(query),
+          serviceIconCatalog,
+          reason: '"$query"',
+        );
+      }
+    });
+
+    test('ตรงแค่บางส่วนของชื่อก็เจอ ต่างจากการจับคู่ชื่อในฟอร์ม', () {
+      expect(keys('net'), ['netflix']);
+      expect(matchServiceIcon('net'), isNull);
+      expect(keys('flix'), ['netflix']);
+    });
+
+    test('ไม่สนตัวพิมพ์ ช่องว่าง และเครื่องหมาย เหมือนการจับคู่ชื่อ', () {
+      expect(keys('DISNEY+'), ['disney_plus_hotstar']);
+      expect(keys('disney hot'), ['disney_plus_hotstar']);
+      expect(keys('play-station'), ['playstation_plus']);
+    });
+
+    test('เทียบกับชื่อเรียกอื่นรวมชื่อไทย', () {
+      expect(keys('เน็ตฟ'), ['netflix']);
+      expect(keys('hbo'), ['max']);
+      expect(keys('สปอติ'), ['spotify']);
+    });
+
+    test('หลายบริการเรียงตามลำดับของ catalog', () {
+      expect(keys('youtube'), ['youtube_premium', 'youtube_music']);
+      expect(keys('google'), ['gemini', 'google_one']);
+      expect(keys('plus'), [
+        'disney_plus_hotstar',
+        'chatgpt_plus',
+        'notion',
+        'icloud_plus',
+        'dropbox',
+        'playstation_plus',
+      ]);
+    });
+
+    test('ไม่ตรงบริการใดได้รายการว่าง', () {
+      expect(searchServiceIcons('ยิมใกล้บ้าน'), isEmpty);
+    });
+  });
 }

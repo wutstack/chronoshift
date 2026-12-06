@@ -14,6 +14,7 @@ import 'package:chronoshifts/features/sub/domain/billing_schedule.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/domain/repositories/subscription_repository.dart';
 import 'package:chronoshifts/features/sub/domain/subscription_summary.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_tile.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_card.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_form_sheet.dart';
 import 'package:chronoshifts/features/sub/presentation/widgets/subscription_summary_card.dart';
@@ -144,6 +145,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, 'ฟังเพลง');
       await tester.pump();
+      await tester.ensureVisible(find.text('เพลง'));
       await tester.tap(find.text('เพลง'));
       await tester.pump();
       await tester.tap(find.text('บันทึก'));
@@ -417,7 +419,7 @@ void main() {
       expect(find.text('ใส่ชื่อบริการก่อนบันทึก'), findsOneWidget);
     });
 
-    appTestWidgets('ปุ่มยกเลิกเรียก onCancel และไม่บันทึก', (tester) async {
+    appTestWidgets('ปุ่มปิดบนหัวเรียก onCancel และไม่บันทึก', (tester) async {
       var cancelled = 0;
       var saved = 0;
       await pumpInApp(
@@ -428,7 +430,9 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('ยกเลิก'));
+      // โครงฟอร์มร่วม: ปุ่มปิดวงกลมแทนปุ่ม "ยกเลิก" ในแถบล่าง (ticket 04)
+      expect(find.text('ยกเลิก'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pump();
 
       expect(cancelled, 1);
@@ -748,6 +752,311 @@ void main() {
         expect(find.text('25 ธ.ค. 2569'), findsOneWidget);
       },
     );
+  });
+
+  group('SubscriptionFormSheet: ไอคอนบริการ', () {
+    /// ฟอร์มยาวกว่าจอทดสอบ 600 จุด ให้ทั้งฟอร์มอยู่ในจอ
+    void tallView(WidgetTester tester) {
+      tester.view
+        ..physicalSize = const Size(800, 2400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Finder iconButton(String current) =>
+        find.bySemanticsLabel('เปลี่ยนไอคอน ตอนนี้เป็น $current');
+
+    Future<void> tapSave(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label));
+      await tester.pump();
+    }
+
+    appTestWidgets('พิมพ์ชื่อที่รู้จัก แอปใส่ไอคอนและหมวดให้ พร้อมบอก', (
+      tester,
+    ) async {
+      tallView(tester);
+      final semantics = tester.ensureSemantics();
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+      expect(iconButton('ตัวอักษร'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'spotify');
+      await tester.pump();
+
+      expect(iconButton('Spotify'), findsOneWidget);
+      const note = 'ชื่อตรงกับ Spotify แอปใส่ไอคอนและหมวดหมู่ให้เอง';
+      expect(find.text(note), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text(note)),
+        isSemantics(isLiveRegion: true),
+      );
+      expect(
+        tester.getSemantics(find.text('เพลง')),
+        isSemantics(isSelected: true),
+      );
+
+      await tapSave(tester, 'บันทึก');
+      expect(draft?.icon, 'spotify');
+      expect(draft?.category, SubCategory.music);
+      semantics.dispose();
+    });
+
+    appTestWidgets('ชื่อที่ไม่มีในรายการเป็นตัวอักษร ไม่มีบรรทัดบอก', (
+      tester,
+    ) async {
+      tallView(tester);
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'ยิมใกล้บ้าน');
+      await tester.pump();
+
+      expect(find.textContaining('แอปใส่'), findsNothing);
+      expect(find.text('ยิ'), findsOneWidget, reason: 'ตัวแรกของชื่อ');
+      await tapSave(tester, 'บันทึก');
+      expect(draft?.icon, isNull);
+      expect(draft?.category, SubCategory.entertain);
+    });
+
+    appTestWidgets('พิมพ์ต่อจนไม่ตรง ไอคอนกับหมวดกลับเป็นค่าเดิม', (
+      tester,
+    ) async {
+      tallView(tester);
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'iCloud+');
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'iCloud+ ครอบครัว');
+      await tester.pump();
+
+      expect(find.textContaining('แอปใส่'), findsNothing);
+      await tapSave(tester, 'บันทึก');
+      expect(draft?.icon, isNull);
+      expect(draft?.category, SubCategory.entertain);
+    });
+
+    appTestWidgets('เลือกหมวดเองแล้ว พิมพ์ชื่อที่รู้จักได้แค่ไอคอน', (
+      tester,
+    ) async {
+      tallView(tester);
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.tap(find.text('ทำงาน'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'Netflix');
+      await tester.pump();
+
+      expect(
+        find.text('ชื่อตรงกับ Netflix แอปใส่ไอคอนให้เอง'),
+        findsOneWidget,
+      );
+      await tapSave(tester, 'บันทึก');
+      expect(draft?.icon, 'netflix');
+      expect(draft?.category, SubCategory.work);
+    });
+
+    appTestWidgets('เลือกไอคอนเองแล้วพิมพ์ชื่อต่อ ไอคอนไม่เปลี่ยน', (
+      tester,
+    ) async {
+      tallView(tester);
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.tap(iconButton('ตัวอักษร'));
+      await tester.pumpAndSettle();
+      expect(find.text('เลือกไอคอน'), findsOneWidget);
+      await tester.tap(find.text('Max'));
+      await tester.pump();
+      await tester.tap(find.text('ใช้ไอคอน Max'));
+      await tester.pumpAndSettle();
+      expect(iconButton('Max'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'Spotify');
+      await tester.pump();
+
+      expect(iconButton('Max'), findsOneWidget, reason: 'ไม่ทับที่เลือกเอง');
+      expect(
+        find.text('ชื่อตรงกับ Spotify แอปใส่หมวดหมู่ให้เอง'),
+        findsOneWidget,
+      );
+      await tapSave(tester, 'บันทึก');
+      expect(draft?.icon, 'max');
+      expect(draft?.category, SubCategory.music);
+    });
+
+    appTestWidgets('ตัวเลือกไอคอนวาดตัวอักษรจากชื่อที่กำลังพิมพ์', (
+      tester,
+    ) async {
+      tallView(tester);
+      await pumpInApp(tester, SubscriptionFormSheet(onSave: (_) {}));
+
+      await tester.enterText(find.byType(TextField).first, 'ฟิตเนส');
+      await tester.pump();
+      await tester.tap(iconButton('ตัวอักษร'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ฟิ'), findsNWidgets(2), reason: 'ฟอร์มและตัวเลือก');
+    });
+
+    appTestWidgets('ปิดตัวเลือกโดยไม่ยืนยัน ไอคอนเดิมอยู่และยังใส่ให้ได้', (
+      tester,
+    ) async {
+      tallView(tester);
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(onSave: (value) => draft = value),
+      );
+
+      await tester.tap(iconButton('ตัวอักษร'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Max'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('ปิด').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Netflix');
+      await tester.pump();
+
+      await tapSave(tester, 'บันทึก');
+      expect(draft?.icon, 'netflix');
+    });
+
+    appTestWidgets('แก้บริการเดิมที่ไม่มีไอคอน ไม่ใส่ให้จนกว่าจะแก้ชื่อ', (
+      tester,
+    ) async {
+      tallView(tester);
+      final drafts = <SubscriptionDraft>[];
+      final original = _subscription(
+        name: 'Netflix',
+        category: SubCategory.other,
+      );
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(subscription: original, onSave: drafts.add),
+      );
+
+      expect(iconButton('ตัวอักษร'), findsOneWidget);
+      expect(find.textContaining('แอปใส่'), findsNothing);
+      await tapSave(tester, 'บันทึกการแก้ไข');
+      expect(drafts.last.icon, isNull);
+
+      await tester.enterText(find.byType(TextField).first, 'Netflix ');
+      await tester.pump();
+
+      expect(iconButton('Netflix'), findsOneWidget);
+      expect(
+        find.text('ชื่อตรงกับ Netflix แอปใส่ไอคอนให้เอง'),
+        findsOneWidget,
+        reason: 'หมวดที่บันทึกไว้เป็นของผู้ใช้',
+      );
+      await tapSave(tester, 'บันทึกการแก้ไข');
+      expect(drafts.last.icon, 'netflix');
+      expect(drafts.last.category, SubCategory.other);
+    });
+
+    appTestWidgets('แก้บริการที่มีไอคอน บันทึกแล้วไอคอนเดิมไม่หาย', (
+      tester,
+    ) async {
+      tallView(tester);
+      final drafts = <SubscriptionDraft>[];
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription(name: 'ดูหนัง').copyWith(icon: 'viu'),
+          onSave: drafts.add,
+        ),
+      );
+
+      expect(iconButton('Viu'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'Spotify');
+      await tester.pump();
+      await tapSave(tester, 'บันทึกการแก้ไข');
+
+      expect(drafts.single.icon, 'viu');
+    });
+
+    appTestWidgets('key ที่ไม่รู้จักแสดงเป็นตัวอักษรและบันทึกค่าเดิม', (
+      tester,
+    ) async {
+      tallView(tester);
+      SubscriptionDraft? draft;
+      await pumpInApp(
+        tester,
+        SubscriptionFormSheet(
+          subscription: _subscription().copyWith(icon: 'from_newer_app'),
+          onSave: (value) => draft = value,
+        ),
+      );
+
+      expect(iconButton('ตัวอักษร'), findsOneWidget);
+      await tapSave(tester, 'บันทึกการแก้ไข');
+      expect(draft?.icon, 'from_newer_app');
+    });
+
+    appTestWidgets('หัวฟอร์มมีไอคอนของ Sub ราคามี ฿ นำหน้าตลอด', (
+      tester,
+    ) async {
+      tallView(tester);
+      await pumpInApp(tester, SubscriptionFormSheet(onSave: (_) {}));
+
+      expect(
+        find.descendant(
+          of: find.byType(SheetShell),
+          matching: find.byIcon(Icons.credit_card_rounded),
+        ),
+        findsWidgets,
+      );
+      expect(find.text('฿'), findsOneWidget, reason: 'ช่องว่างก็มี');
+      final price = find.byType(TextField).at(1);
+      expect(
+        tester.getTopRight(find.text('฿')).dx,
+        lessThanOrEqualTo(tester.getTopLeft(find.text('0')).dx),
+      );
+      await tester.enterText(price, '1500');
+      await tester.pump();
+      expect(find.text('฿'), findsOneWidget);
+      expect(find.text('1,500'), findsOneWidget);
+    });
+
+    appTestWidgets('รอบบิลและสถานะบอก screen reader ว่าเลือกช่องไหน', (
+      tester,
+    ) async {
+      tallView(tester);
+      final semantics = tester.ensureSemantics();
+      await pumpInApp(tester, SubscriptionFormSheet(onSave: (_) {}));
+
+      for (final (label, selected) in [
+        ('รายวัน', false),
+        ('รายเดือน', true),
+        ('รายปี', false),
+        ('กำลังใช้งาน', true),
+        ('ยกเลิกแล้ว', false),
+      ]) {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(label)),
+          isSemantics(isButton: true, isSelected: selected, hasTapAction: true),
+          reason: label,
+        );
+      }
+      semantics.dispose();
+    });
   });
 
   group('SubscriptionFormSheet กับรอบที่เลยมาแล้ว', () {
@@ -1095,6 +1404,32 @@ void main() {
       expect(find.text('บันเทิง · รายเดือน · ปิดต่ออายุ'), findsOneWidget);
     });
 
+    appTestWidgets('พิมพ์ชื่อที่รู้จัก ไอคอนลงฐานข้อมูลและขึ้นบนการ์ด', (
+      tester,
+    ) async {
+      await pumpToSub(tester);
+
+      await tester.tap(_addButton());
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'เน็ตฟลิกซ์');
+      await tester.pump();
+      await tester.tap(find.text('บันทึก'));
+      await tester.pumpAndSettle();
+
+      // การ์ดอ่านจาก stream ของฐานข้อมูล ไม่ใช่จากฟอร์ม ไอคอนบนการ์ดจึงพิสูจน์
+      // ว่าบันทึกลงไปจริง (อย่ารอ watchAll().first ในเทสต์ที่มี Drift ค้างได้
+      // docs/troubleshooting/flutter-widget-test-teardown-hang.md)
+      expect(find.text('บันเทิง · รายเดือน · ปิดต่ออายุ'), findsOneWidget);
+      final tile = tester.widget<ServiceIconTile>(
+        find.descendant(
+          of: find.byType(SubscriptionCard),
+          matching: find.byType(ServiceIconTile),
+        ),
+      );
+      expect(tile.icon, 'netflix');
+      expect(find.text('N'), findsOneWidget);
+    });
+
     appTestWidgets('แตะการ์ดแล้วแก้ชื่อ รายการเปลี่ยนตามทันที', (tester) async {
       await pumpToSub(tester);
       await tester.tap(_addButton());
@@ -1166,7 +1501,7 @@ void main() {
 
       expect(find.text('Subscription ใหม่'), findsOneWidget);
 
-      await tester.tap(find.text('ยกเลิก'));
+      await tester.tap(find.bySemanticsLabel('ปิด'));
       await tester.pumpAndSettle();
 
       expect(find.text('Subscription ใหม่'), findsNothing);

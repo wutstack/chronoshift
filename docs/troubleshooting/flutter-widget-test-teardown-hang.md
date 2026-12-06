@@ -79,6 +79,8 @@ Flow: เข้า Lens Time → เปิดวันนี้ → เลื่
 
 เคสนี้พบซ้ำใน `offline_session_app_test.dart` ระหว่าง Auth Ticket 05: test พิสูจน์ offline UI อยู่แล้ว แต่มี repository `watchAll().first` ก่อน pump ซึ่งทำให้ full suite ค้างโดยไม่มี assertion fail
 
+พบซ้ำ 2026-12-06 (pop-bento ticket 11) ในเทสต์โฟลว์จริงของ `sub_widgets_test.dart` ที่ `await getIt<SubscriptionRepository>().watchAll().first` หลังบันทึกผ่านฟอร์ม เพื่อดูว่า `icon` ลงฐานข้อมูล รันเดี่ยวค้างจน `timeout 300` ตัด ("did not complete") แก้โดยตรวจจากการ์ดแทน การ์ดอ่านจาก stream ของฐานข้อมูลผ่าน cubit ไอคอนบนการ์ดจึงพิสูจน์ว่าบันทึกลงจริงแล้ว รันแล้วจบใน 1 วินาที
+
 พบซ้ำอีกครั้งระหว่าง pop-bento ticket 08 (2026-12-06): เทสต์แอปเต็มใน `time_widgets_test.dart` ที่ `await getIt<EventRepository>().watchBetween(day, day).first` หลังบันทึกนัด ค้างจน `flutter test` จบเองเมื่อครบ 10 นาที (`--timeout 120s` ไม่ช่วย) แก้โดยตรวจจากสิ่งที่จอแสดงและ `DayCubit.state.date` แทนการอ่านสตรีมในเทสต์
 
 ## Windows: sqlite3.dll ถูกล็อก

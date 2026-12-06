@@ -6,7 +6,7 @@ import 'package:chronoshifts/core/widgets/dashed_border.dart';
 import 'package:chronoshifts/core/widgets/dot_separated_text.dart';
 import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
-import 'package:chronoshifts/features/sub/presentation/sub_category_style.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_tile.dart';
 import 'package:flutter/material.dart';
 
 /// การ์ดบริการหนึ่งใบในหน้า Sub: ไอคอน ชื่อ "หมวด · รอบบิล · ต่ออายุ" และราคา
@@ -29,7 +29,7 @@ class SubscriptionCard extends StatelessWidget {
   final bool highlighted;
 
   /// ไอคอนของบริการ
-  static const iconSize = 44.0;
+  static const double iconSize = ServiceIconTile.card;
   static const _gap = 12.0;
   static const _padding = EdgeInsets.fromLTRB(14, 12, 14, 12);
 
@@ -63,13 +63,7 @@ class SubscriptionCard extends StatelessWidget {
 
           return Row(
             children: [
-              // ตัวอักษรแรกซ้ำกับชื่อ screen reader ไม่ต้องอ่าน
-              ExcludeSemantics(
-                child: _LetterIcon(
-                  subscription: subscription,
-                  cancelled: cancelled,
-                ),
-              ),
+              ServiceIconTile.of(subscription, size: iconSize),
               const SizedBox(width: _gap),
               Expanded(
                 child: Column(
@@ -162,42 +156,3 @@ class SubscriptionCard extends StatelessWidget {
 /// คำของ Auto-renew ตาม `CONTEXT.md`
 String _renewalLabel(bool autoRenew) =>
     autoRenew ? 'ต่ออัตโนมัติ' : 'ปิดต่ออายุ';
-
-/// ตัวอักษรแรกของชื่อบนสีทึบของหมวด แบบการ์ดเล็กใน Today และแถวบริการใน
-/// ปฏิทิน — ticket 11 แทนที่ด้วยไอคอนบริการ
-class _LetterIcon extends StatelessWidget {
-  const _LetterIcon({required this.subscription, required this.cancelled});
-
-  final Subscription subscription;
-  final bool cancelled;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final color = categoryColorOf(subscription.category);
-    final fill = cancelled ? t.sunk : color.hex;
-    // ชื่อบริการถูกตัดช่องว่างและบังคับไม่ว่างไว้แล้วตั้งแต่ชั้น use case
-    // ตัดตามตัวที่ตาเห็น ไม่ใช่ UTF-16 ไม่งั้นอีโมจิตัวแรกจะแตกเป็นสี่เหลี่ยม
-    final initial = subscription.name.characters.first.toUpperCase();
-
-    // กล่องขนาดคงที่ ตัวอักษรขยายตามเครื่องจะล้นกล่อง ชื่อข้าง ๆ ขยายแทน
-    return MediaQuery.withNoTextScaling(
-      child: Container(
-        width: SubscriptionCard.iconSize,
-        height: SubscriptionCard.iconSize,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Text(
-          initial,
-          style: Theme.of(context).textTheme.headlineSmall!.copyWith(
-            color: cancelled ? t.ink2 : t.inkOnFill(fill),
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-    );
-  }
-}

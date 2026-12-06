@@ -1,11 +1,13 @@
 import 'package:chronoshifts/core/theme/app_tokens.dart';
+import 'package:chronoshifts/core/utils/haptics.dart';
 import 'package:chronoshifts/core/widgets/min_tap_target.dart';
-import 'package:chronoshifts/core/widgets/project_dot.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
 import 'package:chronoshifts/features/sub/presentation/sub_category_style.dart';
 import 'package:flutter/material.dart';
 
-/// เลือกหมวดหมู่ของบริการ — เจ็ดหมวดตามต้นแบบ (`CategoryPicker` ใน sheet.jsx)
+/// เลือกหมวดหมู่ของบริการเป็นชิปเจ็ดหมวด (artboard "เพิ่ม Subscription")
+///
+/// ชิปที่เลือกเป็นพื้นทึบสีของหมวด ชิปอื่นเป็นเส้นขอบกับจุดสีของหมวด
 class CategoryPicker extends StatelessWidget {
   const CategoryPicker({
     required this.selected,
@@ -48,24 +50,29 @@ class _Option extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final color = categoryColorOf(category);
-    final foreground = selected ? t.inkOf(color) : t.ink2;
+    final ink = selected ? t.inkOnFill(color.hex) : t.ink;
+    final edge = selected ? t.fillEdgeOf(color) : t.line;
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      widthFactor: 1,
-      heightFactor: 1,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        child: GestureDetector(
-          onTap: onTap,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: category.label,
+      child: GestureDetector(
+        onTap: () {
+          hapticSelect(context);
+          onTap();
+        },
+        child: ExcludeSemantics(
           child: MinTapTarget(
+            alignment: Alignment.centerLeft,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
               decoration: BoxDecoration(
-                color: selected ? t.surfaceOf(color) : t.surface,
+                color: selected ? color.hex : null,
+                // ขอบโปร่งเมื่อไม่ต้องมีขอบ ชิปที่เลือกจะได้ไม่หดลงตาม
+                // ความหนาของขอบ
                 border: Border.all(
-                  color: selected ? t.inkOf(color) : t.line,
+                  color: edge ?? Colors.transparent,
                   width: 1.5,
                 ),
                 borderRadius: BorderRadius.circular(radiusChip),
@@ -73,13 +80,26 @@ class _Option extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ProjectDot(color: color, size: 8),
-                  const SizedBox(width: 6),
-                  Text(
-                    category.label,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall!.copyWith(color: foreground),
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected ? ink : color.hex,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  // จอแคบมากกับตัวอักษรใหญ่ ขึ้นบรรทัดใหม่แทนการล้นชิป
+                  Flexible(
+                    child: Text(
+                      category.label,
+                      style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                        color: ink,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),

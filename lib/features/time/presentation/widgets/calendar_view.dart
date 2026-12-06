@@ -12,7 +12,7 @@ import 'package:chronoshifts/core/widgets/text_width.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
-import 'package:chronoshifts/features/sub/presentation/sub_category_style.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_tile.dart';
 import 'package:chronoshifts/features/time/domain/calendar.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/event_kind_style.dart';
@@ -904,7 +904,7 @@ class _TaskRow extends StatelessWidget {
   }
 }
 
-/// บริการที่ตัดเงินวันนั้น: ตัวอักษรแรกบนสีหมวด ชื่อ รอบบิล และราคา
+/// บริการที่ตัดเงินวันนั้น: ไอคอนบริการ ชื่อ รอบบิล และราคา
 class _ChargeRow extends StatelessWidget {
   const _ChargeRow({
     required this.subscription,
@@ -926,9 +926,6 @@ class _ChargeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
-    final color = categoryColorOf(subscription.category);
-    // ตัดตามตัวที่ตาเห็น ไม่ใช่ UTF-16 เหมือน SubscriptionCard
-    final initial = subscription.name.characters.first.toUpperCase();
     final priceText = formatBaht(subscription.price);
     final priceStyle = text.titleSmall!;
     final price = Text(priceText, maxLines: 1, style: priceStyle);
@@ -941,26 +938,14 @@ class _ChargeRow extends StatelessWidget {
           builder: (context, constraints) {
             final stacked =
                 constraints.maxWidth -
-                    _Tile.size -
+                    ServiceIconTile.small -
                     _gap * 2 -
                     singleLineWidth(context, priceText, priceStyle) <
                 scaledLength(context, _minNameWidth);
 
             return Row(
               children: [
-                // ตัวอักษรแรกซ้ำกับชื่อ screen reader ไม่ต้องอ่าน
-                ExcludeSemantics(
-                  child: _Tile(
-                    fill: color.hex,
-                    child: Text(
-                      initial,
-                      style: text.labelLarge!.copyWith(
-                        color: t.inkOnFill(color.hex),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
+                ServiceIconTile.of(subscription, size: ServiceIconTile.small),
                 const SizedBox(width: _gap),
                 Expanded(
                   child: Column(

@@ -130,6 +130,50 @@ void main() {
       ).called(1);
     });
 
+    test('create ส่งไอคอนที่เลือกต่อให้ use case', () async {
+      when(repository.watchAll).thenAnswer((_) => const Stream.empty());
+      when(
+        () => repository.create(
+          name: any(named: 'name'),
+          category: any(named: 'category'),
+          billingCycle: any(named: 'billingCycle'),
+          price: any(named: 'price'),
+          nextBillingDate: any(named: 'nextBillingDate'),
+          payment: any(named: 'payment'),
+          account: any(named: 'account'),
+          autoRenew: any(named: 'autoRenew'),
+          note: any(named: 'note'),
+          status: any(named: 'status'),
+          icon: any(named: 'icon'),
+        ),
+      ).thenAnswer((_) async => _subscription());
+
+      await buildCubit().create(
+        name: 'Netflix',
+        category: SubCategory.entertain,
+        billingCycle: BillingCycle.monthly,
+        price: 419,
+        nextBillingDate: DateTime(2026, 12, 1),
+        icon: 'netflix',
+      );
+
+      verify(
+        () => repository.create(
+          name: 'Netflix',
+          category: SubCategory.entertain,
+          billingCycle: BillingCycle.monthly,
+          price: 419,
+          nextBillingDate: DateTime(2026, 12, 1),
+          payment: '',
+          account: '',
+          autoRenew: true,
+          note: '',
+          status: SubscriptionStatus.active,
+          icon: 'netflix',
+        ),
+      ).called(1);
+    });
+
     test('update และ delete ส่งต่อให้ use case', () async {
       when(repository.watchAll).thenAnswer((_) => const Stream.empty());
       when(() => repository.update(any())).thenAnswer((_) async {});

@@ -3,6 +3,7 @@ import 'package:chronoshifts/core/widgets/page_enter.dart';
 import 'package:chronoshifts/features/space/domain/entities/project.dart';
 import 'package:chronoshifts/features/space/domain/entities/task.dart';
 import 'package:chronoshifts/features/sub/domain/entities/subscription.dart';
+import 'package:chronoshifts/features/sub/presentation/widgets/service_icon_tile.dart';
 import 'package:chronoshifts/features/time/domain/entities/event.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/calendar_view.dart';
 import 'package:chronoshifts/features/time/presentation/widgets/week_strip.dart';
@@ -144,6 +145,7 @@ void main() {
     bool showCharges = true,
     bool reduceMotion = false,
     ThemeData? theme,
+    List<Subscription>? subscriptions,
   }) async {
     tester.view
       ..devicePixelRatio = 1
@@ -173,7 +175,7 @@ void main() {
             dayEvents: loadingDay ? null : dayEvents ?? _events,
             projects: [_project],
             tasks: _tasks,
-            subscriptions: _subscriptions,
+            subscriptions: subscriptions ?? _subscriptions,
             showCharges: showCharges,
             now: DateTime(2026, 12, 4, 9),
             onShiftMonth: shifts.add,
@@ -406,6 +408,25 @@ void main() {
       expect(find.text('฿419'), findsOneWidget);
       // นัดในกล่องเข้าบอกว่าอยู่กล่องเข้า
       expect(find.text('กล่องเข้า'), findsOneWidget);
+    });
+
+    testWidgets('บริการใช้ไอคอนบริการขนาดเล็กสุด ไม่มีไอคอนเป็นตัวอักษร', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        subscriptions: [
+          _netflix.copyWith(icon: 'netflix'),
+          _service('ยิมใกล้บ้าน', billing: _dec(4)),
+        ],
+      );
+
+      final tiles = tester
+          .widgetList<ServiceIconTile>(find.byType(ServiceIconTile))
+          .toList();
+      expect(tiles.map((tile) => tile.icon), ['netflix', null]);
+      expect(tiles.map((tile) => tile.size).toSet(), {ServiceIconTile.small});
+      expect(find.text('ยิ'), findsOneWidget);
     });
 
     testWidgets('นัดที่ชนหลายใบบอกชื่อครบทุกใบ', (tester) async {
