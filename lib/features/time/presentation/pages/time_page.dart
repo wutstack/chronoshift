@@ -97,18 +97,10 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
           child: PageEnter(
             trigger: view,
             child: switch (view) {
-              TimeView.gantt => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _ViewTitle(Lens.time),
-                  Expanded(
-                    child: _gantt(
-                      projectsState.projects,
-                      tasksState.tasks,
-                      dateOnly(now),
-                    ),
-                  ),
-                ],
+              TimeView.gantt => _gantt(
+                projectsState.projects,
+                tasksState.tasks,
+                dateOnly(now),
               ),
               TimeView.today => _day(
                 projectsState.projects,
@@ -132,15 +124,23 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
   Widget _gantt(List<Project> projects, List<Task> tasks, DateTime today) {
     final dated = tasks.any((t) => t.startDate != null || t.endDate != null);
     if (projects.isEmpty && !dated) {
-      return EmptyState(
-        icon: Icons.view_timeline_outlined,
-        title: 'ยังไม่มีอะไรในตาราง',
-        message: 'สร้างโปรเจกต์ หรือใส่วันที่ให้งานสักใบ แล้วมาดูที่นี่',
-        accent: timeAccent,
-        action: EmptyStateAction(
-          label: 'สร้างโปรเจกต์',
-          onPressed: () => unawaited(openProjectSheet(context)),
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const TimelineHeading(),
+          Expanded(
+            child: EmptyState(
+              icon: Icons.view_timeline_outlined,
+              title: 'ยังไม่มีอะไรในตาราง',
+              message: 'สร้างโปรเจกต์ หรือใส่วันที่ให้งานสักใบ แล้วมาดูที่นี่',
+              accent: timeAccent,
+              action: EmptyStateAction(
+                label: 'สร้างโปรเจกต์',
+                onPressed: () => unawaited(openProjectSheet(context)),
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -182,33 +182,6 @@ class _TimePageState extends State<TimePage> with WidgetsBindingObserver {
       onAddTask: () =>
           unawaited(openTaskSheet(context, defaultDate: day.state.date)),
       onJoinMeeting: (uri) => unawaited(joinMeeting(context, uri)),
-    );
-  }
-}
-
-/// หัวข้อใหญ่ของมุมมองที่ไม่มีวันที่เป็นหัวข้อ (ไทม์ไลน์)
-class _ViewTitle extends StatelessWidget {
-  const _ViewTitle(this.lens);
-
-  final Lens lens;
-
-  @override
-  Widget build(BuildContext context) {
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: Semantics(
-          header: true,
-          headingLevel: 1,
-          child: Text(
-            lens.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.headlineLarge,
-          ),
-        ),
-      ),
     );
   }
 }

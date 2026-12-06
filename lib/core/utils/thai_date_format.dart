@@ -33,6 +33,9 @@ String thaiWeekdayName(DateTime date) =>
 String thaiWeekdayDay(DateTime date) =>
     '${thaiWeekdayName(date)} ${date.day}';
 
+/// ชื่อวันแบบย่อ เช่น `พฤ.` ใช้เป็นหัวคอลัมน์ของไทม์ไลน์
+String thaiWeekdayShort(DateTime date) => DateFormat('E', _thai).format(date);
+
 /// ชื่อวันแบบสั้นที่สุด เช่น `พฤ` ใช้เป็นหัวคอลัมน์ของปฏิทิน
 String thaiWeekdayNarrow(DateTime date) =>
     DateFormat('EEEEE', _thai).format(date);

@@ -210,4 +210,102 @@ void main() {
       expect(groups.single.tasks.single.done, isTrue);
     });
   });
+
+  group('ganttOffscreen', () {
+    // ช่องมองเห็นวันที่ 10 ถึง 15 ของหน้าต่าง
+    GanttSide? side(int offset, int days) => ganttOffscreen(
+      (offset: offset, days: days),
+      from: 10,
+      to: 15,
+    );
+
+    test('แถบที่จบก่อนขอบซ้าย อยู่ฝั่งก่อน', () {
+      expect(side(2, 3), GanttSide.before);
+    });
+
+    test('แถบที่เริ่มหลังขอบขวา อยู่ฝั่งหลัง', () {
+      expect(side(20, 2), GanttSide.after);
+    });
+
+    test('แถบที่จบพอดีขอบซ้ายหรือเริ่มพอดีขอบขวา ไม่เหลือให้เห็น', () {
+      expect(side(8, 2), GanttSide.before);
+      expect(side(15, 1), GanttSide.after);
+    });
+
+    test('เห็นแค่ส่วนเดียวก็นับว่าอยู่ในจอ', () {
+      expect(side(8, 3), isNull, reason: 'ล้นขอบซ้ายมาหนึ่งวัน');
+      expect(side(14, 5), isNull, reason: 'ล้นขอบขวาออกไป');
+      expect(side(12, 1), isNull);
+    });
+
+    test('แถบที่ยาวคร่อมทั้งช่องมอง อยู่ในจอ', () {
+      expect(side(0, 40), isNull);
+    });
+
+    test('ช่องมองค้างกลางวันได้', () {
+      expect(
+        ganttOffscreen((offset: 9, days: 1), from: 9.9, to: 14.9),
+        isNull,
+        reason: 'ยังเห็นปลายวันที่ 9 อยู่หนึ่งในสิบวัน',
+      );
+      expect(
+        ganttOffscreen((offset: 14, days: 1), from: 9.1, to: 14.1),
+        isNull,
+      );
+      expect(
+        ganttOffscreen((offset: 15, days: 1), from: 9.1, to: 14.9),
+        GanttSide.after,
+      );
+    });
+  });
+
+  group('ganttRevealStart', () {
+    test('แถบสั้นกว่าช่องมองอยู่กลางจอ ไม่ว่าจะอยู่ฝั่งไหน', () {
+      // แถบวันที่ 30–31 ในช่องมองกว้าง 6 วัน: กลางแถบคือ 31 ขอบซ้ายคือ 28
+      for (final side in GanttSide.values) {
+        expect(
+          ganttRevealStart(
+            (offset: 30, days: 2),
+            visibleDays: 6,
+            side: side,
+          ),
+          28,
+        );
+      }
+    });
+
+    test('แถบยาวกว่าช่องมองทางขวา โผล่ต้นแถบพร้อมระยะเผื่อ', () {
+      expect(
+        ganttRevealStart(
+          (offset: 30, days: 10),
+          visibleDays: 6,
+          side: GanttSide.after,
+        ),
+        29.5,
+      );
+    });
+
+    test('แถบยาวกว่าช่องมองทางซ้าย โผล่ท้ายแถบพร้อมระยะเผื่อ', () {
+      // ท้ายแถบคือวันที่ 12 (ไม่รวม) ขอบขวาของจอต้องอยู่ที่ 12.5
+      expect(
+        ganttRevealStart(
+          (offset: 2, days: 10),
+          visibleDays: 6,
+          side: GanttSide.before,
+        ),
+        6.5,
+      );
+    });
+
+    test('แถบที่ยาวพอดีช่องมองรวมระยะเผื่อ ยังวางกลางได้', () {
+      expect(
+        ganttRevealStart(
+          (offset: 10, days: 5),
+          visibleDays: 6,
+          side: GanttSide.after,
+        ),
+        9.5,
+      );
+    });
+  });
 }

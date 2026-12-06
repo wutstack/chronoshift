@@ -439,6 +439,73 @@ void main() {
           expectMark(ink, t.bg, 'เส้นประของ Travel block ${color.id}');
         }
       });
+
+      // ticket 07: ไทม์ไลน์
+      test('ไทม์ไลน์: หัวตาราง คอลัมน์ชื่อ และคำอธิบายอ่านออก', () {
+        for (final ground in t.timelineGrounds) {
+          expectText(t.ink2, ground, 'ชื่อวันบนหัวตาราง');
+          expectText(t.ink, ground, 'เลขวันและชื่อเดือน');
+        }
+        expectText(
+          t.timelineTodayInk,
+          over(t.timelineTodayFill, t.timelineDay),
+          'ชื่อวันของวันนี้',
+        );
+        expectText(t.inkOnAccent, todayAccent.hex, 'เลขวันนี้ในวงกลม');
+        expectText(t.ink, t.timelineDay, 'ชื่อโปรเจกต์และชื่องาน');
+        expectText(t.ink2, t.timelineDay, 'กล่องเข้า');
+        expectText(t.ink3, t.timelineDay, 'งานที่เสร็จ และหัวคอลัมน์ชื่อ');
+        expectText(t.ink2, t.bg, 'คำอธิบายสัญลักษณ์');
+        expectText(t.inkOnAccent, todayAccent.hex, 'ปุ่มไปวันนี้');
+        expectText(t.overdueOnInk, t.inkOnAccent, 'ป้ายเลยกำหนด');
+        // เสาร์–อาทิตย์ "เข้มกว่า" ทั้งสองธีม
+        expect(
+          t.timelineWeekend.computeLuminance(),
+          lessThan(t.timelineDay.computeLuminance()),
+          reason: name,
+        );
+        for (final ground in t.timelineGrounds) {
+          expectMark(t.timelineTodayInk, ground, 'เส้นวันนี้');
+        }
+      });
+
+      test('ไทม์ไลน์: แถบ เส้นประ และชิปทุกสีเห็นชัดบนพื้นของราง', () {
+        for (final color in [
+          ...projectColors,
+          inboxColor,
+          for (var hue = 0.0; hue < 360; hue += 30)
+            for (final tone in [0.0, 0.5, 1.0])
+              customPaletteColor(
+                'custom-$hue-$tone',
+                customColorFrom(hue: hue, tone: tone),
+              ),
+        ]) {
+          final band = t.timelineBandEdgeOf(color);
+          final done = t.timelineDoneEdgeOf(color);
+          for (final ground in t.timelineGrounds) {
+            expectMark(
+              t.timelineBarEdgeOf(color) ?? color.hex,
+              ground,
+              'แถบงาน ${color.id}',
+            );
+            expectMark(
+              over(band, ground),
+              ground,
+              'ขอบแถบโปรเจกต์ ${color.id}',
+            );
+            expectMark(
+              over(done, ground),
+              ground,
+              'เส้นประงานเสร็จ ${color.id}',
+            );
+          }
+          expectText(
+            t.timelineChipInkOf(color),
+            t.sunk,
+            'ชิปวันที่ ${color.id}',
+          );
+        }
+      });
     });
   }
 }

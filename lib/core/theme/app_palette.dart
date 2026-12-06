@@ -151,6 +151,9 @@ const _lightSurfaceForContrast = Color(0xFFFFFFFF);
 /// contrast ขั้นต่ำของตัวอักษรขนาดปกติตาม WCAG AA
 const minTextContrast = 4.5;
 
+/// contrast ขั้นต่ำของเส้นขอบและเครื่องหมายที่สื่อความหมายตาม WCAG AA
+const minMarkContrast = 3.0;
+
 final _customColorPattern = RegExp(r'^#[0-9a-fA-F]{6}$');
 
 /// ค่าใน `projects.color` เป็นสีที่เลือกเองในรูปแบบ `#RRGGBB` ไหม

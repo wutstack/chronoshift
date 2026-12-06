@@ -276,6 +276,78 @@ class AppTokens extends ThemeExtension<AppTokens> {
         : white;
   }
 
+  // ── ไทม์ไลน์ (artboard "Time · ไทม์ไลน์") ──────────────────────
+
+  /// พื้นของคอลัมน์ชื่อและคอลัมน์วันธรรมดาบนไทม์ไลน์
+  Color get timelineDay => surface;
+
+  /// คอลัมน์เสาร์–อาทิตย์ เข้มกว่าวันธรรมดาทั้งสองธีม
+  Color get timelineWeekend => dark ? bg : inset;
+
+  /// พื้นจางสี Today ที่ทับคอลัมน์วันนี้ทั้งบนหัวตารางและบนราง
+  Color get timelineTodayFill =>
+      todayAccent.hex.withValues(alpha: dark ? 0.07 : 0.22);
+
+  /// เส้นวันนี้และชื่อวันของวันนี้บนหัวตาราง
+  Color get timelineTodayInk => accentInk(todayAccent);
+
+  /// ทุกพื้นที่แถบบนไทม์ไลน์วางทับได้ เส้นและเครื่องหมายต้องเห็นชัดบนทุกอัน
+  List<Color> get timelineGrounds => [
+    timelineDay,
+    timelineWeekend,
+    Color.alphaBlend(timelineTodayFill, timelineDay),
+    Color.alphaBlend(timelineTodayFill, timelineWeekend),
+  ];
+
+  /// พื้นจางของแถบโปรเจกต์ — สีโปรเจกต์ 16% ตามดีไซน์
+  Color timelineBandOf(PaletteColor color) =>
+      color.hex.withValues(alpha: 0.16);
+
+  /// ขอบของแถบโปรเจกต์
+  ///
+  /// ดีไซน์ใช้สีโปรเจกต์ 40% ซึ่งจางเกิน 3:1 บนพื้นของรางแทบทุกสี (ชมพูได้
+  /// 2.2:1 บนพื้นมืด เขียวมะนาวได้ 1.03:1 บนพื้นขาว) แถบนี้บอกช่วงวันของ
+  /// โปรเจกต์ซึ่งไม่มีที่อื่นบนจอบอก จึงเริ่มที่ 40% แล้วเข้มขึ้นจนเห็นชัด
+  Color timelineBandEdgeOf(PaletteColor color) =>
+      _timelineMark(color, from: 0.4);
+
+  /// เส้นประของแถบงานที่เสร็จแล้ว จางกว่าแถบทึบแต่ยังเห็นชัด 3:1
+  Color timelineDoneEdgeOf(PaletteColor color) =>
+      _timelineMark(color, from: 0.55);
+
+  /// ขอบของแถบงานทึบ
+  ///
+  /// ธีมสว่างเหมือน [swatchBorderOf] ธีมมืดไม่ต้องมีขอบถ้าสีพื้นเห็นชัด
+  /// อยู่แล้ว แบบเดียวกับ [fillEdgeOf] แต่เทียบกับพื้นของรางทุกแบบแทน [bg]
+  Color? timelineBarEdgeOf(PaletteColor color) {
+    if (!dark) return swatchBorderOf(color);
+    return _weakestOnTimeline(color.hex) >= minMarkContrast
+        ? null
+        : color.light;
+  }
+
+  /// ตัวอักษรบนชิปวันที่ที่ขอบไทม์ไลน์ ซึ่งเป็นพื้น [sunk]
+  Color timelineChipInkOf(PaletteColor color) => dark
+      ? readableOn(sunk, color.light, step: 0.02)
+      : readableOn(sunk, color.deep, step: -0.02);
+
+  /// สีโปรเจกต์ที่โปร่งน้อยที่สุดตั้งแต่ [from] ขึ้นไปที่เห็นชัด 3:1 บนทุก
+  /// พื้นของราง ธีมสว่างเริ่มจากเฉดเข้มเพราะสีสดบนพื้นขาวไม่ถึงแม้ทึบเต็ม
+  /// ถ้าทึบเต็มก็ยังไม่ถึง (สีเข้มที่ผู้ใช้กำหนดเองบนพื้นมืด) ใช้เฉดสว่าง
+  Color _timelineMark(PaletteColor color, {required double from}) {
+    final ink = dark ? color.hex : color.deep;
+    for (var step = (from * 20).round(); step <= 20; step++) {
+      final mark = ink.withValues(alpha: step / 20);
+      if (_weakestOnTimeline(mark) >= minMarkContrast) return mark;
+    }
+    return dark ? color.light : color.deep;
+  }
+
+  /// contrast ต่ำสุดของ [mark] เมื่อวางบนพื้นของรางแต่ละแบบ
+  double _weakestOnTimeline(Color mark) => timelineGrounds
+      .map((ground) => contrastRatio(Color.alphaBlend(mark, ground), ground))
+      .reduce((a, b) => a < b ? a : b);
+
   /// สีข้อความ/ไอคอนบนการ์ดสรุปของ Lens Sub ซึ่งวางบนพื้นอ่อนของสี Sub
   Color get subSummaryInk => dark ? subAccent.light : subAccent.deep;
 

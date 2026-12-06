@@ -21,6 +21,8 @@ enum Lens {
     accent: spaceAccent,
     icon: Icons.task_alt_rounded,
   ),
+  // หัวข้อของ Time อยู่ในหน้าเองใต้ตัวสลับ (วันที่ที่เลือก หรือ "ไทม์ไลน์")
+  // ไม่ได้ใช้ [title] ดู `DayHeading` และ `TimelineHeading`
   time(
     path: '/time',
     label: 'Time',

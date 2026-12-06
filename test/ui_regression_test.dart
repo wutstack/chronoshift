@@ -2653,4 +2653,189 @@ void main() {
       }
     }
   });
+  group('ไทม์ไลน์ด้วยฟอนต์จริง (pop-bento ticket 07)', () {
+    // วันพฤหัสบดีที่ 31 ธันวาคม ชิปวันที่ของปีหน้ามีปี พ.ศ. ยาวที่สุด
+    final today = DateTime(2026, 12, 31);
+    Project project(String id, String name, String color) => Project(
+      id: id,
+      name: name,
+      color: color,
+      startDate: DateTime(2026, 12, 20),
+      endDate: DateTime(2027, 1, 20),
+      createdAt: _utc,
+      updatedAt: _utc,
+    );
+    Task task(
+      String title,
+      DateTime start,
+      DateTime end, {
+      String? projectId = 'p1',
+      bool done = false,
+    }) => Task(
+      id: title,
+      title: title,
+      projectId: projectId,
+      startDate: start,
+      endDate: end,
+      done: done,
+      createdAt: _utc,
+      updatedAt: _utc,
+    );
+    final projects = [
+      project('p1', 'รีแบรนด์เว็บไซต์บริษัทและแอปพลิเคชัน', 'purple'),
+      project('p2', 'Pitch Q1', 'pink'),
+    ];
+    final tasks = [
+      task(
+        'ส่งแบบร่างหน้าแรกให้ลูกค้าตรวจ',
+        DateTime(2026, 12, 18),
+        DateTime(2026, 12, 30),
+      ),
+      task('ต่อพาสปอร์ต', DateTime(2026, 12, 30), DateTime(2026, 12, 30)),
+      task(
+        'ออกแบบโลโก้',
+        DateTime(2026, 12, 29),
+        DateTime(2027, 1, 2),
+        done: true,
+      ),
+      task(
+        'สรุปงานไตรมาสที่แล้ว',
+        DateTime(2026, 11, 2),
+        DateTime(2026, 11, 28),
+      ),
+      task(
+        'ทดสอบซิงก์ข้ามเครื่อง',
+        DateTime(2027, 1, 25),
+        DateTime(2027, 1, 28),
+        projectId: 'p2',
+      ),
+      task(
+        'จองตั๋วคอนเสิร์ต',
+        DateTime(2027, 1, 12),
+        DateTime(2027, 1, 12),
+        projectId: null,
+      ),
+    ];
+
+    /// ข้อความแสดงครบ: ไม่ถูกตัดด้วย ellipsis และกว้างพอสำหรับทั้งบรรทัด
+    void expectWhole(WidgetTester tester, String text) {
+      final paragraphs = tester.allRenderObjects
+          .whereType<RenderParagraph>()
+          .where((p) => p.text.toPlainText() == text)
+          .toList();
+      expect(paragraphs, isNotEmpty, reason: text);
+      for (final paragraph in paragraphs) {
+        expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+        expect(
+          paragraph.size.width,
+          greaterThanOrEqualTo(
+            paragraph.getMaxIntrinsicWidth(double.infinity) - 0.5,
+          ),
+          reason: '$text ถูกตัด',
+        );
+      }
+    }
+
+    for (final (themeName, theme) in [
+      ('สว่าง', buildLightTheme()),
+      ('มืด', buildDarkTheme()),
+    ]) {
+      for (final width in [320.0, 360.0]) {
+        for (final (scaleName, scaler) in [
+          ('1.0', TextScaler.noScaling),
+          ('1.3', const TextScaler.linear(1.3)),
+          ('แบบ Android 14', const NonlinearScaler()),
+        ]) {
+          testWidgets(
+            'ธีม$themeName $width × $scaleName ไม่ล้นและไม่ตัดคำ',
+            (tester) async {
+              _setView(tester, width: width, height: 900);
+              await tester.pumpWidget(
+                _app(
+                  Builder(
+                    builder: (context) => MediaQuery(
+                      data: MediaQuery.of(
+                        context,
+                      ).copyWith(textScaler: scaler),
+                      child: GanttView(
+                        projects: projects,
+                        tasks: tasks,
+                        today: today,
+                        onOpenProject: (_) {},
+                        onOpenTask: (_) {},
+                      ),
+                    ),
+                  ),
+                  theme: theme,
+                ),
+              );
+              await tester.pump();
+
+              expect(tester.takeException(), isNull);
+              for (final whole in [
+                'ไทม์ไลน์',
+                '2 โปรเจกต์ ·',
+                '6 งานที่มีวันที่',
+                'โปรเจกต์ / งาน',
+                'ช่วงโปรเจกต์',
+                'งาน',
+                'เสร็จแล้ว',
+                'วันนี้',
+                // ชิปของงานก่อนช่วงที่เห็นและหลังช่วงที่เห็น
+                '28 พ.ย.',
+                '25 ม.ค. 2570',
+                'เลยกำหนด',
+                'พฤ.',
+                'ม.ค.',
+                '31',
+              ]) {
+                expectWhole(tester, whole);
+              }
+              // ช่องวันกว้าง 36 ทุกคำบนหัวตารางต้องพอในช่อง
+              for (final label in ['พฤ.', 'อา.', 'ม.ค.', '31']) {
+                final paragraph = tester.renderObject<RenderParagraph>(
+                  find.text(label).first,
+                );
+                expect(
+                  paragraph.getMaxIntrinsicWidth(double.infinity),
+                  lessThanOrEqualTo(36),
+                  reason: label,
+                );
+              }
+
+              // เลื่อนจนวันนี้หลุดจอ ปุ่มไปวันนี้ขึ้นโดยไม่ทับหัวข้อ และตาราง
+              // ไม่ขยับ เพราะปุ่มจองที่ไว้ตั้งแต่ตอนซ่อน (ที่ 320 × 1.3
+              // คำบรรยายต้องตัดบรรทัดเผื่อปุ่ม)
+              final grid = find
+                  .descendant(
+                    of: find.byType(GanttView),
+                    matching: find.byType(Scrollable),
+                  )
+                  .at(1);
+              final gridTop = tester.getTopLeft(grid).dy;
+              tester
+                  .widget<Scrollable>(
+                    find
+                        .descendant(
+                          of: find.byType(GanttView),
+                          matching: find.byType(Scrollable),
+                        )
+                        .at(2),
+                  )
+                  .controller!
+                  .jumpTo(0);
+              await tester.pump();
+              expect(tester.takeException(), isNull);
+              expectWhole(tester, 'ไปวันนี้');
+              final button = tester.getRect(find.text('ไปวันนี้'));
+              final title = tester.getRect(find.text('ไทม์ไลน์'));
+              expect(button.overlaps(title), isFalse);
+              expect(button.right, lessThanOrEqualTo(width));
+              expect(tester.getTopLeft(grid).dy, gridTop);
+            },
+          );
+        }
+      }
+    }
+  });
 }

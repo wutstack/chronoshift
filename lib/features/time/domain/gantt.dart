@@ -95,3 +95,48 @@ List<TaskGroup> ganttGroups({
 }
 
 int _daysBetween(DateTime from, DateTime to) => to.difference(from).inDays;
+
+/// ฝั่งที่แถบหลุดออกไปนอกช่วงที่เห็นบนไทม์ไลน์
+enum GanttSide {
+  /// อยู่ก่อนขอบซ้ายของช่องมอง (อดีตกว่าที่เห็น)
+  before,
+
+  /// อยู่หลังขอบขวาของช่องมอง (อนาคตกว่าที่เห็น)
+  after,
+}
+
+/// แถบอยู่นอกช่วงที่เห็นทั้งแถบไหม คืนฝั่งที่มันอยู่ หรือ `null` เมื่อยังเห็น
+/// อย่างน้อยบางส่วน
+///
+/// [from] กับ [to] คือขอบซ้ายและขวาของช่องมอง นับเป็นวันจากขอบซ้ายของ
+/// หน้าต่างแบบเดียวกับ `offset` ของ [GanttSpan] เป็นทศนิยมได้ เพราะเลื่อน
+/// ค้างกลางวันได้ แถบที่จบพอดีขอบนับว่าอยู่นอกจอ เพราะไม่เหลืออะไรให้เห็น
+GanttSide? ganttOffscreen(
+  GanttSpan span, {
+  required double from,
+  required double to,
+}) {
+  if (span.offset + span.days <= from) return GanttSide.before;
+  if (span.offset >= to) return GanttSide.after;
+  return null;
+}
+
+/// ขอบซ้ายของช่องมอง (นับเป็นวัน) ที่ควรเลื่อนไปเมื่อแตะชิปของแถบที่อยู่นอกจอ
+///
+/// แถบที่สั้นพอวางในช่องมองได้พร้อม [margin] สองข้างอยู่กลางจอ แถบที่ยาวกว่า
+/// ช่องมองโผล่ฝั่งที่ใกล้ช่องมองเดิม ([side] คือฝั่งที่แถบอยู่) จะได้ไม่กระโดด
+/// ข้ามทั้งแถบไปอีกปลาย คนเรียกต้องตัดผลให้อยู่ในช่วงที่เลื่อนได้เอง
+double ganttRevealStart(
+  GanttSpan span, {
+  required double visibleDays,
+  required GanttSide side,
+  double margin = 0.5,
+}) {
+  if (span.days + margin * 2 <= visibleDays) {
+    return span.offset + span.days / 2 - visibleDays / 2;
+  }
+  return switch (side) {
+    GanttSide.after => span.offset - margin,
+    GanttSide.before => span.offset + span.days + margin - visibleDays,
+  };
+}

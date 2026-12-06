@@ -134,7 +134,7 @@ Future<void> addEvent(WidgetTester tester, String title) async {
   await tapSave(tester);
 }
 
-/// วงกลมสีน้ำเงินรอบเลขวันของ "วันนี้" บนหัวตาราง
+/// วงกลมสี Today รอบเลขวันของ "วันนี้" บนหัวตาราง
 Finder todayMarker() => find.descendant(
   of: find.byType(GanttView),
   matching: find.byWidgetPredicate(
@@ -142,9 +142,13 @@ Finder todayMarker() => find.descendant(
         w is Container &&
         w.decoration is BoxDecoration &&
         (w.decoration! as BoxDecoration).shape == BoxShape.circle &&
-        (w.decoration! as BoxDecoration).color == timeAccent.hex,
+        (w.decoration! as BoxDecoration).color == todayAccent.hex,
   ),
 );
+
+/// ปุ่ม "ไปวันนี้" ที่เห็นและแตะได้ — ตอนวันนี้อยู่ในจอปุ่มยังจองที่ไว้
+/// แต่ซ่อนและแตะไม่ได้
+Finder goTodayButton() => find.text('ไปวันนี้').hitTestable();
 
 void main() {
   late ProjectRepository projects;
@@ -314,7 +318,10 @@ void main() {
       final weekend = find.descendant(
         of: find.byType(GanttView),
         matching: find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == tokens.inset && w.child == null,
+          (w) =>
+              w is ColoredBox &&
+              w.color == tokens.timelineWeekend &&
+              w.child == null,
         ),
       );
 
@@ -333,7 +340,7 @@ void main() {
       );
 
       await pumpToTime(tester);
-      expect(find.text('ไปวันนี้'), findsNothing);
+      expect(goTodayButton(), findsNothing);
 
       final track = tester
           .widget<Scrollable>(
@@ -348,13 +355,13 @@ void main() {
       final atToday = track.offset;
       track.jumpTo(0);
       await tester.pump();
-      expect(find.text('ไปวันนี้'), findsOneWidget);
+      expect(goTodayButton(), findsOneWidget);
 
-      await tester.tap(find.text('ไปวันนี้'));
-      await tester.pump();
+      await tester.tap(goTodayButton());
+      await tester.pumpAndSettle();
 
       expect(track.offset, atToday);
-      expect(find.text('ไปวันนี้'), findsNothing);
+      expect(goTodayButton(), findsNothing);
     });
 
     appTestWidgets('แตะชื่องานแล้วไป Space ที่กรองโปรเจกต์ของงานนั้น', (

@@ -136,20 +136,26 @@ class DayHeading extends StatelessWidget {
   }
 }
 
-/// ปุ่ม "กลับมาวันนี้" พื้นทึบสี Today แบบเดียวกับปุ่มไปวันนี้ของไทม์ไลน์
+/// ปุ่มพื้นทึบสี Today พากลับไปวันนี้ — "กลับมาวันนี้" ของวันนี้/นัดหมาย และ
+/// "ไปวันนี้" ของไทม์ไลน์
 class BackToTodayButton extends StatelessWidget {
-  const BackToTodayButton({required this.onTap, super.key});
+  const BackToTodayButton({
+    required this.onTap,
+    this.label = defaultLabel,
+    super.key,
+  });
 
   final VoidCallback onTap;
+  final String label;
 
-  static const label = 'กลับมาวันนี้';
+  static const defaultLabel = 'กลับมาวันนี้';
   static const _padding = EdgeInsets.symmetric(horizontal: 16, vertical: 9);
 
   static TextStyle _style(BuildContext context) =>
       Theme.of(context).textTheme.labelLarge!;
 
   /// ความกว้างของปุ่ม ณ ขนาดตัวอักษรปัจจุบัน
-  static double widthOf(BuildContext context) =>
+  static double widthOf(BuildContext context, {String label = defaultLabel}) =>
       singleLineWidth(context, label, _style(context)) + _padding.horizontal;
 
   @override
