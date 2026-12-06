@@ -151,6 +151,23 @@ void main() {
       expect(results.single?.start, DateTime(2026, 12, 23));
     });
 
+    testWidgets('วันที่ปีอื่น ปุ่มยืนยันมีปี พ.ศ. กลับปีนี้แล้วปีหายไป', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        mode: AppDatePickerMode.single,
+        start: DateTime(2027, 1, 4),
+      );
+
+      expect(find.text('ใช้ 4 ม.ค. 2570'), findsOneWidget);
+      expect(find.bySemanticsLabel('ใช้ 4 ม.ค. 2570'), findsOneWidget);
+
+      await tester.tap(find.text('วันนี้'));
+      await tester.pumpAndSettle();
+      expect(find.text('ใช้ 4 ธ.ค.'), findsOneWidget);
+    });
+
     testWidgets('ปุ่มปิดคืน null ไม่เปลี่ยนค่า', (tester) async {
       final results = await _open(
         tester,
@@ -432,8 +449,28 @@ void main() {
         tester.getSemantics(_tile(DateRangeField.end)),
         isSemantics(isSelected: true),
       );
-      // วันจบข้ามปีมีปี พ.ศ. กำกับ
+      // วันจบข้ามปีมีปี พ.ศ. กำกับ ทั้งในช่องและบนปุ่มยืนยัน
       expect(find.text('อ. 5 ม.ค. 2570'), findsOneWidget);
+      expect(find.text('ใช้ 20 พ.ย. – 5 ม.ค. 2570'), findsOneWidget);
+    });
+
+    testWidgets('ช่วงในปีอื่น ปุ่มยืนยันมีปี พ.ศ. ทุกแบบ', (tester) async {
+      await _open(
+        tester,
+        mode: AppDatePickerMode.range,
+        start: DateTime(2027, 1, 3),
+        end: DateTime(2027, 1, 8),
+        clearable: true,
+      );
+      expect(find.text('ใช้ 3–8 ม.ค. 2570'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('ล้างวันเริ่ม'));
+      await tester.pumpAndSettle();
+      expect(find.text('ใช้วันจบ 8 ม.ค. 2570'), findsOneWidget);
+
+      await tester.tap(pickerDay('20'));
+      await tester.pumpAndSettle();
+      expect(find.text('ใช้วันเริ่ม 20 ม.ค. 2570'), findsOneWidget);
     });
 
     testWidgets('เปิดจากช่องวันจบ ตั้งช่องวันจบตั้งแต่แรก', (tester) async {

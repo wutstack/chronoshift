@@ -73,6 +73,29 @@ String? thaiRange(DateTime? start, DateTime? end) {
   return '${thaiDay(start)} – ${thaiDay(end)}';
 }
 
+/// ช่วงวันที่แบบ [thaiRange] ที่ใส่ปี พ.ศ. ให้วันที่ไม่ใช่ปีของ [today]
+/// ตามกติกาเดียวกับ [thaiDayOfYear] คืน `null` เมื่อไม่มีวันที่ทั้งสองฝั่ง
+///
+/// - `3–8 ธ.ค.` — ปีนี้
+/// - `3–8 ม.ค. 2570` — ปีอื่นทั้งช่วง ใส่ปีครั้งเดียวท้ายช่วง
+/// - `28 ธ.ค. – 3 ม.ค. 2570` — ข้ามปี ใส่ปีเฉพาะฝั่งที่ไม่ใช่ปีนี้
+String? thaiRangeOfYear(
+  DateTime? start,
+  DateTime? end, {
+  required DateTime today,
+}) {
+  if (start == null || end == null) {
+    final day = start ?? end;
+    return day == null ? null : thaiDayOfYear(day, today: today);
+  }
+  if (start.year != end.year) {
+    return '${thaiDayOfYear(start, today: today)} – '
+        '${thaiDayOfYear(end, today: today)}';
+  }
+  final range = thaiRange(start, end)!;
+  return start.year == today.year ? range : '$range ${buddhistYear(start)}';
+}
+
 /// ตัดเวลาออกจาก [DateTime] เหลือแต่วันในปฏิทิน
 ///
 /// กติกาเรื่องวันแทบทุกข้อในแอปต้องเทียบกันที่ระดับวัน ไม่ใช่ระดับวินาที

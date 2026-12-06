@@ -1883,6 +1883,83 @@ void main() {
       });
     }
 
+    for (final width in [320.0, 360.0, 390.0]) {
+      for (final (scaleName, scaler) in [
+        ('100%', TextScaler.noScaling),
+        ('130%', const TextScaler.linear(1.3)),
+        ('แบบ Android 14', const NonlinearScaler()),
+      ]) {
+        testWidgets(
+          'ปุ่มยืนยันที่มีปี พ.ศ. ไม่ถูกย่อ ไม่สลับที่ $width $scaleName',
+          (tester) async {
+            /// เปิดตัวเลือกช่วงวันที่ แล้วคืนว่าสองปุ่มวางคู่กันไหม
+            /// [mayShrink] = คำยาวเกินปุ่มเต็มแถว ยอมให้ `FittedBox` ย่อได้
+            Future<bool> besides(
+              DateTime start,
+              DateTime end,
+              String label, {
+              bool mayShrink = false,
+            }) async {
+              await pump(
+                tester,
+                AppDatePickerSheet(
+                  key: ValueKey(label),
+                  mode: AppDatePickerMode.range,
+                  start: start,
+                  end: end,
+                  clearable: true,
+                  today: DateTime(2026, 12, 4),
+                ),
+                width: width,
+                scaler: scaler,
+                theme: buildDarkTheme(),
+              );
+              expect(tester.takeException(), isNull);
+              if (!mayShrink) {
+                expect(shrinkOf(tester, find.text(label)), 1, reason: label);
+              }
+              final clear = find.text('ยังไม่กำหนดวันที่').last;
+              expect(shrinkOf(tester, clear), 1);
+              final clearRect = tester.getRect(clear);
+              final confirmRect = tester.getRect(find.text(label));
+              expect(clearRect.overlaps(confirmRect), isFalse);
+              return (clearRect.center.dy - confirmRect.center.dy).abs() < 1;
+            }
+
+            final short = await besides(
+              DateTime(2027, 1, 3),
+              DateTime(2027, 1, 8),
+              'ใช้ 3–8 ม.ค. 2570',
+            );
+            final long = await besides(
+              DateTime(2027, 11, 30),
+              DateTime(2027, 12, 31),
+              'ใช้ 30 พ.ย. – 31 ธ.ค. 2570',
+            );
+            expect(
+              long,
+              short,
+              reason:
+                  'เลือกวันในปีเดียวกันแล้วปุ่มต้องไม่สลับระหว่างวางคู่กับซ้อน',
+            );
+            await besides(
+              DateTime(2026, 12, 28),
+              DateTime(2027, 1, 3),
+              'ใช้ 28 ธ.ค. – 3 ม.ค. 2570',
+            );
+            // ช่วงที่เริ่มปีหน้าแล้วจบปีถัดไป มีปีสองฝั่ง ยาวเกินปุ่มเต็มแถวที่
+            // 320/360 × 130% จึงย่อลง เกิดยาก ยอมให้ย่อแต่ต้องไม่ล้นไม่ทับ
+            await besides(
+              DateTime(2027, 12, 28),
+              DateTime(2028, 1, 3),
+              'ใช้ 28 ธ.ค. 2570 – 3 ม.ค. 2571',
+              mayShrink: true,
+            );
+          },
+        );
+      }
+    }
+
     for (final width in [320.0, 360.0]) {
       for (final (scaleName, scaler) in [
         ('100%', TextScaler.noScaling),

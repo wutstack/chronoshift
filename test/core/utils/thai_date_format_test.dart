@@ -65,6 +65,58 @@ void main() {
     });
   });
 
+  group('thaiRangeOfYear', () {
+    final today = DateTime(2026, 12, 4);
+    String? range(DateTime? start, DateTime? end) =>
+        thaiRangeOfYear(start, end, today: today);
+
+    test('ไม่มีวันที่ทั้งคู่ คืน null', () {
+      expect(range(null, null), isNull);
+    });
+
+    test('ปีนี้ไม่มีปีกำกับ เหมือน thaiRange', () {
+      expect(range(DateTime(2026, 12, 3), DateTime(2026, 12, 8)), '3–8 ธ.ค.');
+      expect(
+        range(DateTime(2026, 11, 30), DateTime(2026, 12, 6)),
+        '30 พ.ย. – 6 ธ.ค.',
+      );
+      expect(range(DateTime(2026, 12, 3), null), '3 ธ.ค.');
+    });
+
+    test('มีข้างเดียวในปีอื่น ใส่ปีให้วันนั้น', () {
+      expect(range(DateTime(2027, 1, 4), null), '4 ม.ค. 2570');
+      expect(range(null, DateTime(2027, 1, 4)), '4 ม.ค. 2570');
+      expect(range(DateTime(2025, 1, 4), null), '4 ม.ค. 2568');
+    });
+
+    test('ทั้งช่วงอยู่ปีอื่น ใส่ปีครั้งเดียวท้ายช่วง', () {
+      expect(
+        range(DateTime(2027, 1, 3), DateTime(2027, 1, 8)),
+        '3–8 ม.ค. 2570',
+      );
+      expect(
+        range(DateTime(2027, 1, 30), DateTime(2027, 2, 4)),
+        '30 ม.ค. – 4 ก.พ. 2570',
+      );
+      expect(range(DateTime(2027, 1, 4), DateTime(2027, 1, 4)), '4 ม.ค. 2570');
+    });
+
+    test('ข้ามปี ใส่ปีเฉพาะฝั่งที่ไม่ใช่ปีนี้', () {
+      expect(
+        range(DateTime(2026, 12, 28), DateTime(2027, 1, 3)),
+        '28 ธ.ค. – 3 ม.ค. 2570',
+      );
+      expect(
+        range(DateTime(2025, 12, 28), DateTime(2026, 1, 3)),
+        '28 ธ.ค. 2568 – 3 ม.ค.',
+      );
+      expect(
+        range(DateTime(2027, 12, 28), DateTime(2028, 1, 3)),
+        '28 ธ.ค. 2570 – 3 ม.ค. 2571',
+      );
+    });
+  });
+
   group('พ.ศ.', () {
     test('buddhistYear บวก 543 จากปี ค.ศ.', () {
       expect(buddhistYear(DateTime(2026, 6, 9)), 2569);

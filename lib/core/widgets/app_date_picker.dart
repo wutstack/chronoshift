@@ -162,18 +162,18 @@ class _AppDatePickerSheetState extends State<AppDatePickerSheet> {
     setState(() => _month = addMonths(_month, months));
   }
 
+  /// ใส่ปี พ.ศ. ให้วันที่ไม่ใช่ปีนี้ แบบเดียวกับช่องวันเริ่ม/วันจบ
+  /// ปีอยู่บนหัวเดือนก็จริง แต่หัวเดือนบอกแค่เดือนที่กำลังดู ไม่ใช่วันที่เลือก
   String? get _confirmLabel {
-    final start = _start;
-    final end = _end;
-    if (start != null && end != null) return 'ใช้ ${thaiRange(start, end)}';
-    if (start != null) {
-      return _isRange
-          ? 'ใช้วันเริ่ม ${thaiDay(start)}'
-          : 'ใช้ ${thaiDay(start)}';
-    }
-    if (end != null) return 'ใช้วันจบ ${thaiDay(end)}';
-    return null;
+    final dates = thaiRangeOfYear(_start, _end, today: _today);
+    if (dates == null) return null;
+    if (_isRange && _end == null) return 'ใช้วันเริ่ม $dates';
+    if (_isRange && _start == null) return 'ใช้วันจบ $dates';
+    return 'ใช้ $dates';
   }
+
+  bool get _confirmShowsYear =>
+      [_start, _end].any((day) => day != null && day.year != _today.year);
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +186,7 @@ class _AppDatePickerSheetState extends State<AppDatePickerSheet> {
       closable: true,
       bottomBar: _PickerBar(
         confirmLabel: _confirmLabel,
+        confirmShowsYear: _confirmShowsYear,
         accent: widget.accent,
         onConfirm: () => navigator.pop<DateRangeValue>(_value),
         onClear: widget.clearable
@@ -1030,6 +1031,7 @@ class _DayCell extends StatelessWidget {
 class _PickerBar extends StatelessWidget {
   const _PickerBar({
     required this.confirmLabel,
+    required this.confirmShowsYear,
     required this.accent,
     required this.onConfirm,
     required this.onClear,
@@ -1037,6 +1039,9 @@ class _PickerBar extends StatelessWidget {
 
   /// `null` = ยังไม่ได้เลือกวัน ปุ่มยืนยันกดไม่ได้
   final String? confirmLabel;
+
+  /// คำยืนยันมีปี พ.ศ. (วันที่อยู่ปีอื่น)
+  final bool confirmShowsYear;
   final PaletteColor accent;
   final VoidCallback onConfirm;
   final VoidCallback? onClear;
@@ -1044,9 +1049,11 @@ class _PickerBar extends StatelessWidget {
   static const _gap = 10.0;
   static const _labelPadding = 32.0;
 
-  /// คำยืนยันที่ยาวที่สุดที่เกิดได้ วัดกับตัวนี้ด้วยปุ่มจะไม่สลับไปมาระหว่าง
-  /// คู่กันกับซ้อนกันตอนผู้ใช้แตะวัน
+  /// คำยืนยันที่ยาวที่สุดของปีเดียว วัดกับตัวนี้ด้วยปุ่มจะไม่สลับไปมาระหว่าง
+  /// คู่กันกับซ้อนกันตอนผู้ใช้แตะวันในปีเดียวกัน ช่วงข้ามปีที่มีปีสองฝั่ง
+  /// ยาวกว่านี้ ปุ่มวัดกับคำจริงแทน
   static const _longestConfirm = 'ใช้ 30 พ.ย. – 31 ธ.ค.';
+  static const _longestConfirmWithYear = 'ใช้ 30 พ.ย. – 31 ธ.ค. 2570';
 
   @override
   Widget build(BuildContext context) {
@@ -1087,7 +1094,9 @@ class _PickerBar extends StatelessWidget {
                         singleLineWidth(context, label ?? '', text.titleSmall!),
                         singleLineWidth(
                           context,
-                          _longestConfirm,
+                          confirmShowsYear
+                              ? _longestConfirmWithYear
+                              : _longestConfirm,
                           text.titleSmall!,
                         ),
                       ) +
