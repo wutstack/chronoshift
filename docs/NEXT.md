@@ -1,12 +1,12 @@
 # ต้องทำอะไรต่อ
 
-อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `1866f4b` บน branch `pop-bento` (ต่อจาก `e011ee9` ของ `main`) · แผน Pop Bento, ticket 01–12 อยู่บน branch นี้ ยังไม่ merge · ticket 13 commit แล้วบน branch นี้
+อัปเดตล่าสุด: 2026-12-06 · HEAD ตอนเขียน: `0c16bc9` บน `main` · Pop Bento ticket 01–13 merge เข้า `main` แล้ว (fast-forward จาก branch `pop-bento` ซึ่งต่อจาก `e011ee9`) และ push แล้ว 2026-12-06
 
 อ่านไฟล์นี้ก่อนถ้ากลับมาแล้วจำไม่ได้ว่าค้างอยู่ตรงไหน
 
 ## สรุปสั้น
 
-มีชุดที่เปิดอยู่ 1 ชุด: **Pop Bento — ดีไซน์ใหม่ทั้งแอป** ที่ `docs/pop-bento-tickets/` (12 ใบ — 01 theme, 02 Today/shell, 03 Space และ 04 ฟอร์มงาน/โปรเจกต์ + ตัวเลือกวันที่ เสร็จแล้ว 2026-12-05 · 05 ฟอร์มนัด + ตัวเลือกเวลา + คำเตือนนัดชนในฟอร์ม 06 แถบสัปดาห์ + ตารางนัดรายชั่วโมง + แถบเตือนนัดชน 07 ไทม์ไลน์ และ 08 ปฏิทินรายเดือนของ Time เสร็จแล้ว 2026-12-06 · 09 Sub ตัดเงินถัดไป, 10 ข้อมูลไอคอนบริการ (Drift v8, Supabase, sync, export รุ่น 2, catalog) และ 11 ไอคอนบริการบนจอ + ตัวเลือกไอคอน + ฟอร์ม Subscription เสร็จแล้ว 2026-12-06 · 12 ฉลองเคลียร์งานวันนี้ครบ + ตรวจการเคลื่อนไหวทั้งแอป เสร็จแล้ว 2026-12-06 ครบทั้งชุด · 13 เพิ่มหลังปิดชุดจากข้อสังเกตของเจ้าของงาน 2026-12-06: ทุก Lens ไล่ขึ้นและนับตัวเลขทุกครั้งที่เข้า, เข้า Time เปิดนัดหมายของวันนี้, หัววันที่สองบรรทัด, แถบสัปดาห์เลื่อนตามนิ้ว, กล่อง bento แบบ B — done 2026-12-06 เจ้าของงานดูบนเครื่องสี่รอบแล้วสั่ง commit)
+ไม่มีชุดที่เปิดอยู่ ชุดที่ปิดล่าสุดคือ **Pop Bento — ดีไซน์ใหม่ทั้งแอป** ที่ `docs/pop-bento-tickets/` (ยังไม่ได้ย้ายไป `docs/done-tickets/` แบบชุดอื่น ดูขั้นต่อไปข้อ 3) merge เข้า `main` แล้ว 2026-12-06 (13 ใบ — 01 theme, 02 Today/shell, 03 Space และ 04 ฟอร์มงาน/โปรเจกต์ + ตัวเลือกวันที่ เสร็จแล้ว 2026-12-05 · 05 ฟอร์มนัด + ตัวเลือกเวลา + คำเตือนนัดชนในฟอร์ม 06 แถบสัปดาห์ + ตารางนัดรายชั่วโมง + แถบเตือนนัดชน 07 ไทม์ไลน์ และ 08 ปฏิทินรายเดือนของ Time เสร็จแล้ว 2026-12-06 · 09 Sub ตัดเงินถัดไป, 10 ข้อมูลไอคอนบริการ (Drift v8, Supabase, sync, export รุ่น 2, catalog) และ 11 ไอคอนบริการบนจอ + ตัวเลือกไอคอน + ฟอร์ม Subscription เสร็จแล้ว 2026-12-06 · 12 ฉลองเคลียร์งานวันนี้ครบ + ตรวจการเคลื่อนไหวทั้งแอป เสร็จแล้ว 2026-12-06 ครบทั้งชุด · 13 เพิ่มหลังปิดชุดจากข้อสังเกตของเจ้าของงาน 2026-12-06: ทุก Lens ไล่ขึ้นและนับตัวเลขทุกครั้งที่เข้า, เข้า Time เปิดนัดหมายของวันนี้, หัววันที่สองบรรทัด, แถบสัปดาห์เลื่อนตามนิ้ว, กล่อง bento แบบ B — done 2026-12-06 เจ้าของงานดูบนเครื่องสี่รอบแล้วสั่ง commit)
 ดีไซน์อนุมัติแล้ว (ADR-0009) ภาพอยู่บน canvas https://claude.ai/artifact/SEEhNFbNPNK7S4WFMfPpuh ลำดับ ticket อยู่ท้าย `spec.md` ของชุด
 
 ชุดอื่นปิดครบทุกใบและย้ายไปไว้ใน `docs/done-tickets/` แล้ว
@@ -24,7 +24,7 @@ merge branch `dod-followups` เข้า `main` แล้ว (fast-forward) แ
 | Phase 2 foundation — Sync/RLS → Export/Import → Delete Account | `docs/done-tickets/syncrls-tickets/` 01–09 | done ทุกใบ ผ่าน Android smoke แล้ว ใบสุดท้าย (09 ลบบัญชี) ผ่าน 2026-12-04 |
 | Today (หน้าแรก) + ปรับหน้าตา | `docs/done-tickets/today-tickets/` 01–04 | done ทุกใบ (02–04 ผ่าน Android smoke) · หน้าตาชั่วคราว ถูกแทนที่ด้วย Pop Bento |
 | ข้อสังเกตจาก DoD ของ v1 | `docs/done-tickets/dod-followup-tickets/` 01–02 | done ทุกใบ ผ่าน Android smoke 2026-12-05 · merge เข้า `main` แล้ว |
-| Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/pop-bento-tickets/` 01–13 | **ครบทุกใบ รอ merge** · 13 done 2026-12-06 (การเคลื่อนไหวทุกครั้งที่เข้า Lens + กล่อง bento แบบ B, ผ่าน Android smoke) · 01–04 done (ผ่าน Android smoke 2026-12-05) · 05–09 done (ผ่าน Android smoke 2026-12-06) · 10 done 2026-12-06 (ข้อมูลล้วน ไม่มี UI จึงไม่มี smoke) · 11 done 2026-12-06 (ผ่าน Android smoke รวมซิงก์ข้ามสองเครื่อง) · 12 done 2026-12-06 (ผ่าน Android smoke) · ADR-0009 |
+| Pop Bento — ดีไซน์ใหม่ทั้งแอป | `docs/pop-bento-tickets/` 01–13 | done ทุกใบ · merge เข้า `main` แล้ว 2026-12-06 (`0c16bc9`) · 13 done 2026-12-06 (การเคลื่อนไหวทุกครั้งที่เข้า Lens + กล่อง bento แบบ B, ผ่าน Android smoke) · 01–04 done (ผ่าน Android smoke 2026-12-05) · 05–09 done (ผ่าน Android smoke 2026-12-06) · 10 done 2026-12-06 (ข้อมูลล้วน ไม่มี UI จึงไม่มี smoke) · 11 done 2026-12-06 (ผ่าน Android smoke รวมซิงก์ข้ามสองเครื่อง) · 12 done 2026-12-06 (ผ่าน Android smoke) · ADR-0009 |
 
 งานที่เข้ามาหลังปิด ticket 08 (ต.ค.–ธ.ค.): redesign Space และ polish Time/Sub/ตั้งค่า/บัญชี
 (`2935485`, `f605933`), ลบบัญชี (`9f172f9`), แก้ปัญหาเปิดแอปตอนออฟไลน์แล้วซิงก์ล้ม (`92089c2`),
@@ -67,8 +67,9 @@ gh run view <run-id> --log-failed
 
 1. ~~ทำ CI ให้เขียว~~ — เสร็จแล้ว 2026-12-05 ดูหัวข้อ CI ด้านบน
 2. ~~Merge branch `dod-followups` เข้า `main`~~ — เสร็จแล้ว 2026-12-05 (fast-forward และ push แล้ว)
-3. **ทำชุด Pop Bento** — `docs/pop-bento-tickets/` 01–04 เสร็จแล้ว 2026-12-05 และ 05–12 เสร็จแล้ว 2026-12-06 ครบทั้งชุด ticket 12 อยู่ที่ `11dcef0` ที่เหลือคือเปิด PR / merge `pop-bento` เข้า `main` ให้ CI รัน (ยังไม่เคยรันบน branch นี้) รายการการเคลื่อนไหวทั้งหมดของแอปพร้อมที่อยู่ในโค้ดอยู่ท้าย `12-celebration-and-motion-audit.md`
-   **ข้อมูลในแอปบน AVD หายแล้ว** ระหว่าง smoke ของ 12 (`flutter run --profile` ถอนแอปเดิมเพราะ version code ต่ำกว่า ดู `docs/troubleshooting/avd-smoke-device-quirks.md` ข้อ 4) smoke รอบหน้าต้องสร้างข้อมูลใหม่ หรือนำเข้า `Download/today-seed.json` ที่ยังอยู่ในเครื่อง
+3. ~~ทำชุด Pop Bento~~ — เสร็จครบ 13 ใบ (01–04 วันที่ 2026-12-05, 05–13 วันที่ 2026-12-06) merge `pop-bento` เข้า `main` แบบ fast-forward และ push แล้ว 2026-12-06 (`0c16bc9`) CI รันจาก push เข้า `main` ครั้งนี้เป็นครั้งแรกของโค้ดชุดนี้ ยังไม่ได้ดูผล รายการการเคลื่อนไหวทั้งหมดของแอปอยู่ท้าย `12-celebration-and-motion-audit.md` และส่วนที่เปลี่ยนใน ticket 13 อยู่ท้าย `13-motion-on-every-entry-and-bento-fill.md`
+   ที่ยังค้าง: ดูผล CI ของ `0c16bc9` และย้าย `docs/pop-bento-tickets/` ไปไว้ใน `docs/done-tickets/` แบบชุดอื่น (ต้องแก้ลิงก์ใน `AGENTS.md`, `docs/spec-v1.md` ฯลฯ ที่ชี้มาที่โฟลเดอร์นี้ด้วย)
+   ข้อมูลในแอปบน AVD ตอนนี้เป็นของเจ้าของงานที่สร้างใหม่หลังข้อมูลหายระหว่าง smoke ของ 12 (`flutter run --profile` ถอนแอปเดิมเพราะ version code ต่ำกว่า ดู `docs/troubleshooting/avd-smoke-device-quirks.md` ข้อ 4) smoke ของ 13 ใช้ข้อมูลนี้โดยไม่แก้หรือลบ ลงทับด้วย APK release แบบ `--split-per-abi` เท่านั้น
    migration `20261206000100_subscription_icon.sql` ของ ticket 10 ขึ้นโปรเจกต์ Supabase จริงแล้ว 2026-12-06 (`supabase db push --remote` — CLI รุ่นใหม่ต้องใส่ `--remote` ดู `docs/supabase-deployment.md`) แอปที่มีไอคอนบริการลงบนเครื่องที่ login อยู่ได้แล้ว · workflow `ci` ทำงานเฉพาะ push เข้า `main` และ pull request branch `pop-bento` ยังไม่มี PR ผล CI ของ ticket 10–11 จะเห็นตอนเปิด PR หรือ merge
    ใช้จริงบนโทรศัพท์ (ข้อ 4) ทำไปพร้อมกันได้ ถ้าเจอว่าอะไรในดีไซน์ไม่เวิร์คให้แก้ spec ของชุดก่อนทำ ticket ที่เกี่ยว
    ข้อสังเกต 2 ข้อจาก smoke ของ 04 ที่เจ้าของงานสั่งให้ทำก่อน 05 ปิดแล้ว 2026-12-06:
